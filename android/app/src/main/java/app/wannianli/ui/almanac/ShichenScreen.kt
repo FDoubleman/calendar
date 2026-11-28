@@ -265,7 +265,7 @@ private fun YiJiLine(iconRes: Int, text: String, topPadding: androidx.compose.ui
     var lines by remember { mutableIntStateOf(1) }
     Row(
         modifier = Modifier.fillMaxWidth().padding(top = topPadding),
-        verticalAlignment = Alignment.Top,
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         Image(
             painter = painterResource(iconRes),
@@ -281,7 +281,7 @@ private fun YiJiLine(iconRes: Int, text: String, topPadding: androidx.compose.ui
             onTextLayout = { lines = it.lineCount },
             modifier = Modifier
                 .padding(start = 12.dp)
-                .offset(y = (-0.86).dp)
+                .offset(y = if (lines <= 1) (-0.86).dp else 0.dp)
                 .height(if (lines <= 1) 20.dp else (20.9 * lines).dp),
         )
     }
