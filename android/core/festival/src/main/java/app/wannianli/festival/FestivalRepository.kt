@@ -201,6 +201,42 @@ object DayLabelResolver {
      */
     private val GRID_HIDDEN = setOf("大学生节")
 
+    /**
+     * 月历格节日短名表，逐条照抄官方 `cn.etouch.ecalendar.tools.notice.b.f21470a`
+     * （APK 10.1.0，`:13-33`）。官方只在名称超过 4 字时命中该表。
+     */
+    private val SHORT_NAMES = mapOf(
+        "消费者权益日" to "消费者日",
+        "世界知识产权日" to "产权日",
+        "世界微笑日" to "微笑日",
+        "国际家庭日" to "家庭日",
+        "中国旅游日" to "旅游日",
+        "世界环境保护日" to "环境日",
+        "世界环境日" to "环境日",
+        "国际奥林匹克日" to "奥林匹克",
+        "中国航海日" to "航海日",
+        "全国律师咨询日" to "律师日",
+        "抗日战争胜利纪念日" to "抗战胜利",
+        "九一八纪念日" to "九一八",
+        "中国农民丰收节" to "丰收节",
+        "中国烈士纪念日" to "烈士纪念",
+        "世界保健日" to "保健日",
+        "南京大屠杀死难者国家公祭日" to "公祭日",
+        "日本无条件投降日" to "日本投降",
+    )
+
+    /**
+     * 月历格最终文案：先查短名表，再硬截断到 4 个字。
+     *
+     * 官方在 `MyMonthView.java:2779-2780` 对**任何**非空标签做 `substring(0, 4)`（按字符数，不是
+     * 按像素宽度），所以 `澳门回归纪念日` 显示为 `澳门回归`、`辛亥革命纪念日` 显示为 `辛亥革命`；
+     * 表内名称先缩写成 `公祭日` / `消费者日` 等，避免被截成 `南京大屠`。
+     */
+    private fun gridText(text: String): String {
+        val mapped = SHORT_NAMES[text] ?: text
+        return if (mapped.length > 4) mapped.substring(0, 4) else mapped
+    }
+
     fun resolve(
         info: DayInfo,
         festivals: FestivalRepository,
@@ -213,20 +249,20 @@ object DayLabelResolver {
         val normal = festivalList.firstOrNull()
 
         if (preferTermOverFestival && term != null) {
-            return DayLabel(term, DayLabelKind.SOLAR_TERM)
+            return DayLabel(gridText(term), DayLabelKind.SOLAR_TERM)
         }
-        important?.let { return DayLabel(it.name, DayLabelKind.IMPORTANT_FESTIVAL) }
-        term?.let { return DayLabel(it, DayLabelKind.SOLAR_TERM) }
-        normal?.let { return DayLabel(it.name, DayLabelKind.FESTIVAL) }
+        important?.let { return DayLabel(gridText(it.name), DayLabelKind.IMPORTANT_FESTIVAL) }
+        term?.let { return DayLabel(gridText(it), DayLabelKind.SOLAR_TERM) }
+        normal?.let { return DayLabel(gridText(it.name), DayLabelKind.FESTIVAL) }
         // 数九 / 三伏：官方只在「交九 / 交伏」当天在格子里标时令（`CnJieQiManager:getShuJiuOrShufu`
         // 只在该段第 1 天返回 strArr[0]，`n.java:820` 写入 f4662u），其余日子继续显示农历日；
         // 其中「二九」按官方写成「冬二九」（`MyMonthView.java:2770`）。
-        SeasonalPeriods.gridLabelOf(info.date)?.let { return DayLabel(it, DayLabelKind.SEASONAL) }
+        SeasonalPeriods.gridLabelOf(info.date)?.let { return DayLabel(gridText(it), DayLabelKind.SEASONAL) }
 
         return if (info.lunar.day == 1) {
-            DayLabel(info.lunar.monthName, DayLabelKind.LUNAR_MONTH)
+            DayLabel(gridText(info.lunar.monthName), DayLabelKind.LUNAR_MONTH)
         } else {
-            DayLabel(info.lunar.dayName, DayLabelKind.LUNAR_DAY)
+            DayLabel(gridText(info.lunar.dayName), DayLabelKind.LUNAR_DAY)
         }
     }
 

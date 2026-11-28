@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -393,152 +394,150 @@ private fun DayMiniCard(label: String, day: DailyForecast, modifier: Modifier = 
 @Composable
 private fun HourlyCard(hourly: List<HourlyForecast>, air: AirQuality?) {
     if (hourly.isEmpty()) return
-    val columnWidth = 52.dp
-    val chartHeight = 132.dp
+    val itemWidth = 64.dp
+    val chartHeight = 158.dp
+    val temps = hourly.map { it.temp }
+    val maxTemp = temps.max()
+    val minTemp = temps.min()
 
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 12.dp)
-            .clip(RoundedCornerShape(AppDimen.CardRadius))
+            .padding(horizontal = 10.dp)
+            .clip(RoundedCornerShape(12.dp))
             .background(AppColor.CardBg)
-            .padding(vertical = 12.dp),
+            .padding(top = 12.dp, bottom = 12.dp),
     ) {
-        SectionTitle("24小时预报")
-        Spacer(Modifier.height(8.dp))
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(chartHeight)
-                .horizontalScroll(rememberScrollState()),
-        ) {
-            Box(Modifier.width(columnWidth * hourly.size)) {
-                HourlyCurve(hourly, chartHeight)
-                Row(Modifier.fillMaxWidth()) {
-                    hourly.forEach { item ->
-                        Column(
-                            modifier = Modifier.width(columnWidth).fillMaxSize(),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                        ) {
-                            Text(item.timeLabel.take(2), fontSize = 10.sp, color = AppColor.TextSecondary)
-                            Spacer(Modifier.height(2.dp))
-                            Text(WeatherIcon.emoji(item.icon), fontSize = 13.sp)
-                            Spacer(Modifier.weight(1f))
-                            Text(
-                                text = "${item.temp}°",
-                                fontSize = 12.sp,
-                                color = AppColor.TextPrimary,
+        Text(
+            "24小时预报",
+            fontSize = 18.sp,
+            fontWeight = FontWeight.Bold,
+            color = AppColor.TextPrimary,
+            modifier = Modifier.padding(horizontal = 12.dp),
+        )
+        Spacer(Modifier.height(3.dp))
+
+        Row(Modifier.fillMaxWidth()) {
+            // 左侧刻度：最高温 / 最低温（官方 `tv_high` / `tv_low`）
+            Column(
+                modifier = Modifier
+                    .width(44.dp)
+                    .height(chartHeight)
+                    .padding(start = 10.dp, top = 2.dp),
+            ) {
+                Text("${maxTemp}°", fontSize = 13.sp, color = Color(0xFF333333))
+                Spacer(Modifier.height(52.dp))
+                Text("${minTemp}°", fontSize = 13.sp, color = Color(0xFF333333))
+            }
+
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .height(chartHeight)
+                    .horizontalScroll(rememberScrollState()),
+            ) {
+                val totalWidth = itemWidth * hourly.size
+                Box(Modifier.width(totalWidth).height(chartHeight)) {
+                    HourlyChart(
+                        hourly = hourly,
+                        itemWidth = itemWidth,
+                        height = chartHeight,
+                        maxTemp = maxTemp,
+                        minTemp = minTemp,
+                    )
+                }
+            }
+        }
+
+        Spacer(Modifier.height(10.dp))
+        if (air != null) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
+                verticalAlignment = Alignment.Bottom,
+            ) {
+                Text("空气", fontSize = 10.sp, color = AppColor.TextSecondary, modifier = Modifier.width(30.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(air.category, fontSize = 10.sp, color = aqiColor(air.level))
+                    Spacer(Modifier.height(3.dp))
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(10.dp)
+                            .clip(RoundedCornerShape(5.dp)),
+                    ) {
+                        repeat(10) {
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxSize()
+                                    .background(aqiColor(air.level).copy(alpha = 0.28f + 0.06f * it)),
                             )
-                            if (item.pop > 0) {
-                                Text("${item.pop}%", fontSize = 9.sp, color = Color(0xFF4E9DE6))
-                            } else {
-                                Spacer(Modifier.height(11.dp))
-                            }
-                            Spacer(Modifier.height(4.dp))
                         }
                     }
                 }
             }
         }
 
-        // 空气质量色带（当前 AQI，整条同色；和风 24h 接口不含逐时 AQI）
-        if (air != null) {
-            Spacer(Modifier.height(10.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text("空气", fontSize = 10.sp, color = AppColor.TextSecondary, modifier = Modifier.width(28.dp))
-                Row(
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(8.dp)
-                        .clip(RoundedCornerShape(4.dp)),
-                ) {
-                    repeat(8) {
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .fillMaxSize()
-                                .background(aqiColor(air.level).copy(alpha = 0.25f + 0.09f * it)),
-                        )
-                    }
-                }
-                Spacer(Modifier.width(8.dp))
-                Text(air.category, fontSize = 10.sp, color = aqiColor(air.level))
-            }
-        }
-
-        // 风力条（逐时 windScale）
-        val winds = hourly.map { scaleLevel(it.windScale) }
-        val maxWind = (winds.maxOrNull() ?: 1).coerceAtLeast(1)
+        val currentWind = hourly.firstOrNull()?.windScale?.let { scaleLevel(it) } ?: 0
         Spacer(Modifier.height(8.dp))
         Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text("风力", fontSize = 10.sp, color = AppColor.TextSecondary, modifier = Modifier.width(28.dp))
-            Row(
-                modifier = Modifier.weight(1f).height(24.dp),
-                horizontalArrangement = Arrangement.spacedBy(2.dp),
-                verticalAlignment = Alignment.Bottom,
-            ) {
-                winds.forEach { level ->
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .height((4 + level * 12 / maxWind.coerceAtLeast(1) * 4).dp.coerceIn(4.dp, 20.dp))
-                            .clip(RoundedCornerShape(2.dp))
-                            .background(Color(0xFF7FB2E5).copy(alpha = 0.55f)),
-                    )
-                }
-            }
-            Spacer(Modifier.width(8.dp))
-            Text("${hourly.map { scaleLevel(it.windScale) }.maxOrNull() ?: 0}级", fontSize = 10.sp, color = AppColor.TextSecondary)
+            Text("风力", fontSize = 10.sp, color = AppColor.TextSecondary, modifier = Modifier.width(30.dp))
+            Text("${currentWind}级", fontSize = 10.sp, color = AppColor.TextSecondary, modifier = Modifier.width(26.dp))
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .height(10.dp)
+                    .clip(RoundedCornerShape(5.dp))
+                    .background(Color(0xFFEDEDED)),
+            )
         }
     }
 }
 
-/** 「1-3」→ 3（取上限）。 */
-private fun scaleLevel(scale: String): Int =
-    scale.split('-', '~').mapNotNull { it.trim().toIntOrNull() }.maxOrNull() ?: 1
-
-/** 温度曲线：折线 + 渐变填充 + 节点圆点。 */
+/**
+ * 官方 `Today24HourView` 的核心视觉：温度曲线 + 面积渐变 + 当前小时气泡 + 逐时天气图标 + 2 小时刻度。
+ * 横向宽度 = 24 × 64dp，可左右滑动。
+ */
 @Composable
-private fun HourlyCurve(hourly: List<HourlyForecast>, height: androidx.compose.ui.unit.Dp) {
-    val temps = hourly.map { it.temp }
-    val min = (temps.min())
-    val max = (temps.max())
-    val span = (max - min).coerceAtLeast(1)
-    val topPad = 46f
-    val bottomPad = 40f
-
+private fun HourlyChart(
+    hourly: List<HourlyForecast>,
+    itemWidth: androidx.compose.ui.unit.Dp,
+    height: androidx.compose.ui.unit.Dp,
+    maxTemp: Int,
+    minTemp: Int,
+) {
+    val span = (maxTemp - minTemp).coerceAtLeast(1)
     Canvas(Modifier.fillMaxSize()) {
         val w = size.width
         val h = size.height
-        val colW = w / hourly.size
-        val usable = h - topPad - bottomPad
-        fun yOf(temp: Int): Float = topPad + (1f - (temp - min).toFloat() / span) * usable
+        val colW = itemWidth.toPx()
+        val top = 36.dp.toPx()
+        val bottom = 88.dp.toPx()
+        fun yOf(temp: Int): Float = bottom - (temp - minTemp).toFloat() / span * (bottom - top)
+        val points = hourly.mapIndexed { i, item ->
+            Offset((i + 0.5f) * colW, yOf(item.temp))
+        }
 
-        val points = hourly.mapIndexed { i, item -> Offset((i + 0.5f) * colW, yOf(item.temp)) }
-
-        // 渐变填充
+        // 面积渐变
         val fill = Path().apply {
-            moveTo(points.first().x, h - bottomPad)
+            moveTo(points.first().x, bottom)
             points.forEach { lineTo(it.x, it.y) }
-            lineTo(points.last().x, h - bottomPad)
+            lineTo(points.last().x, bottom)
             close()
         }
         drawPath(
             path = fill,
             brush = Brush.verticalGradient(
-                listOf(Color(0x334E9DE6), Color(0x004E9DE6)),
-                startY = topPad,
-                endY = h - bottomPad,
+                listOf(Color(0x334FB6F7), Color(0x004FB6F7)),
+                startY = top,
+                endY = bottom,
             ),
         )
 
-        // 折线（二次贝塞尔平滑）
+        // 平滑曲线
         val line = Path().apply {
             moveTo(points.first().x, points.first().y)
             for (i in 1 until points.size) {
@@ -550,12 +549,53 @@ private fun HourlyCurve(hourly: List<HourlyForecast>, height: androidx.compose.u
             val last = points.last()
             lineTo(last.x, last.y)
         }
-        drawPath(line, Color(0xFF4E9DE6), style = Stroke(width = 2.2f, cap = StrokeCap.Round))
+        drawPath(line, Color(0xFF4FB6F7), style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round))
 
-        // 节点
-        points.forEach { drawCircle(Color(0xFF4E9DE6), radius = 2.6f, center = it) }
+        // 当前小时白心蓝点
+        drawCircle(Color.White, radius = 4.dp.toPx(), center = points.first())
+        drawCircle(Color(0xFF4FB6F7), radius = 2.5.dp.toPx(), center = points.first())
+    }
+
+    // 当前小时气泡（官方蓝色圆角框）
+    Row(
+        modifier = Modifier
+            .offset(x = 4.dp, y = 2.dp)
+            .clip(RoundedCornerShape(10.dp))
+            .background(Color(0xFF4FB6F7))
+            .padding(horizontal = 9.dp, vertical = 5.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        val firstHour = hourly.first().timeLabel.substringBefore(':').toIntOrNull() ?: 0
+        Text(
+            "${firstHour}点 ${hourly.first().temp}°${hourly.first().text}",
+            fontSize = 12.sp,
+            color = Color.White,
+        )
+    }
+
+    // 逐时天气图标 + 每 2 小时时间刻度
+    hourly.forEachIndexed { index, item ->
+        if (index % 2 == 0) {
+            Text(
+                text = item.timeLabel,
+                fontSize = 11.sp,
+                color = Color(0xFF555555),
+                modifier = Modifier.offset(x = itemWidth * index + 8.dp, y = 138.dp),
+            )
+        }
+        if (index % 2 == 0) {
+            Text(
+                text = WeatherIcon.emoji(item.icon),
+                fontSize = 20.sp,
+                modifier = Modifier.offset(x = itemWidth * index + 18.dp, y = 92.dp),
+            )
+        }
     }
 }
+
+/** 「1-3」→ 3（取上限）。 */
+private fun scaleLevel(scale: String): Int =
+    scale.split('-', '~').mapNotNull { it.trim().toIntOrNull() }.maxOrNull() ?: 1
 
 // ------------------------------------------------------------------- 15 日
 

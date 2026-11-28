@@ -94,13 +94,22 @@ final class CoreTests: XCTestCase {
         XCTAssertEqual(SeasonalPeriods.gridLabelOf(fu.moFu), "末伏")
 
         // 段中「时令」详情仍给段名
-        XCTAssertEqual(SeasonalPeriods.labelOf(SolarDate(2027, 1, 10)), "二九")
+        XCTAssertEqual(SeasonalPeriods.labelOf(SolarDate(2027, 1, 10)), "三九")
         XCTAssertNil(SeasonalPeriods.gridLabelOf(SolarDate(2026, 5, 1)))
     }
 
     func testFestivalLabel() {
-        let label = FestivalRepository.shared.labelOf(LunarEngine.dayOf(SolarDate(2027, 3, 15)))
-        XCTAssertEqual(label.text, "消费者权益日")
+        // 月历格：官方短名表 + 4 字硬截断（tools/notice/b.f21470a、MyMonthView.java:2779-2780）
+        func gridLabel(_ y: Int, _ m: Int, _ d: Int) -> String {
+            FestivalRepository.shared.labelOf(LunarEngine.dayOf(SolarDate(y, m, d))).text
+        }
+        XCTAssertEqual(gridLabel(2027, 3, 15), "消费者日")
+        XCTAssertEqual(gridLabel(2026, 12, 20), "澳门回归")
+        XCTAssertEqual(gridLabel(2026, 12, 13), "公祭日")
+        XCTAssertEqual(gridLabel(2026, 7, 1), "建党节")
+        XCTAssertEqual(gridLabel(2026, 10, 10), "辛亥革命")
+        XCTAssertEqual(gridLabel(2026, 9, 3), "抗战胜利")
+        XCTAssertEqual(gridLabel(2026, 7, 11), "航海日")
     }
 
     func testHoliday2027SpringFestival() {

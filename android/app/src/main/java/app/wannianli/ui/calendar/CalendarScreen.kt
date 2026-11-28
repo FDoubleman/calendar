@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
@@ -596,9 +597,12 @@ private fun MiniCardsRow(
     onWellness: () -> Unit,
 ) {
     val shichen = remember { currentShichen() }
+    // 官方 `view_home_weather_function_card.xml`：白底容器 + 顶部 5dp + 三卡 62dp + 底部 10dp。
     Row(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 10.dp, end = 10.dp, top = 5.dp, bottom = 10.dp),
+        horizontalArrangement = Arrangement.spacedBy(5.dp),
     ) {
         WeatherMiniCard(Modifier.weight(1f), weather, onOpenWeather)
         LuckyMiniCard(Modifier.weight(1f), onOpenAuspicious)
@@ -606,24 +610,24 @@ private fun MiniCardsRow(
     }
 }
 
-/** 官方三小卡统一：高约 62dp，白→米白渐变，细暖边。 */
+/** 官方三小卡：`#FFF8EC → #F5F8FD` 竖向渐变、10dp 圆角、无描边。 */
 @Composable
 private fun MiniCardBox(
     modifier: Modifier = Modifier,
+    topPadding: Dp = 6.dp,
     onClick: () -> Unit,
     content: @Composable androidx.compose.foundation.layout.BoxScope.() -> Unit,
 ) {
     Box(
         modifier = modifier
             .height(62.dp)
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(10.dp))
             .background(
-                Brush.verticalGradient(listOf(Color(0xFFFFFFFF), Color(0xFFFDF7EF)))
+                Brush.verticalGradient(listOf(Color(0xFFFFF8EC), Color(0xFFF5F8FD)))
                     .let { if (AppColor.isDark) Brush.verticalGradient(listOf(AppColor.WarmCardBg, AppColor.WarmCardBg)) else it },
             )
-            .border(0.8.dp, AppColor.WarmCardBorder, RoundedCornerShape(12.dp))
             .clickable(onClick = onClick)
-            .padding(horizontal = 10.dp, vertical = 8.dp),
+            .padding(start = 8.dp, end = 8.dp, top = topPadding, bottom = 6.dp),
         content = content,
     )
 }
@@ -634,67 +638,82 @@ private fun WeatherMiniCard(
     weather: WeatherSnapshot?,
     onClick: () -> Unit,
 ) {
-    MiniCardBox(modifier, onClick) {
-        if (weather != null) {
-            Text(
-                text = "${weather.now.temp}°",
-                fontSize = 24.sp,
-                color = Color(0xFF1F7BE5),
-                fontWeight = FontWeight.Medium,
-                modifier = Modifier.align(Alignment.TopStart),
+    MiniCardBox(modifier, topPadding = 6.dp, onClick = onClick) {
+        Text(
+            text = weather?.let { "${it.now.temp}°" } ?: "—°",
+            fontSize = 24.sp,
+            color = Color(0xFF007AFF),
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier.align(Alignment.TopStart),
+        )
+        val iconRes = weather?.now?.icon?.let { weatherCardIconRes(it) }
+        if (iconRes != null) {
+            Image(
+                painter = painterResource(iconRes),
+                contentDescription = "天气",
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .size(30.dp),
+                contentScale = androidx.compose.ui.layout.ContentScale.Fit,
             )
-            Text(
-                text = app.wannianli.weather.WeatherIcon.emoji(weather.now.icon),
-                fontSize = 22.sp,
-                modifier = Modifier.align(Alignment.TopEnd),
-            )
-            Text(
-                text = weather.now.text,
-                fontSize = 13.sp,
-                color = AppColor.TextPrimary,
-                modifier = Modifier.align(Alignment.BottomStart),
-            )
-            Row(
-                modifier = Modifier.align(Alignment.BottomEnd),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text("📍", fontSize = 9.sp)
-                Text(weather.city.name, fontSize = 11.sp, color = AppColor.TextSecondary)
-                Text(" ›", fontSize = 11.sp, color = AppColor.TextTertiary)
-            }
         } else {
             Text(
-                text = "—°",
-                fontSize = 24.sp,
-                color = Color(0xFF1F7BE5),
-                fontWeight = FontWeight.Medium,
-                modifier = Modifier.align(Alignment.TopStart),
+                text = weather?.now?.icon?.let { app.wannianli.weather.WeatherIcon.emoji(it) } ?: "🌤️",
+                fontSize = 26.sp,
+                modifier = Modifier.align(Alignment.TopEnd),
             )
-            Text("🌤️", fontSize = 22.sp, modifier = Modifier.align(Alignment.TopEnd))
-            Text("天气", fontSize = 13.sp, color = AppColor.TextPrimary, modifier = Modifier.align(Alignment.BottomStart))
-            Text(" ›", fontSize = 11.sp, color = AppColor.TextTertiary, modifier = Modifier.align(Alignment.BottomEnd))
+        }
+        Text(
+            text = weather?.now?.text ?: "天气",
+            fontSize = 13.sp,
+            color = Color(0xFF222222),
+            maxLines = 1,
+            modifier = Modifier.align(Alignment.BottomStart),
+        )
+        Row(
+            modifier = Modifier.align(Alignment.BottomEnd),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (weather != null) {
+                Image(
+                    painter = painterResource(R.drawable.home_weather_location),
+                    contentDescription = null,
+                    modifier = Modifier.size(12.dp),
+                )
+                Spacer(Modifier.width(2.dp))
+                Text(
+                    text = weatherCityLabel(weather.city.name),
+                    fontSize = 13.sp,
+                    color = Color(0xFF666666),
+                    maxLines = 1,
+                    modifier = Modifier.widthIn(max = 70.dp),
+                )
+                Spacer(Modifier.width(4.dp))
+            }
+            Image(
+                painter = painterResource(R.drawable.home_function_more),
+                contentDescription = null,
+                modifier = Modifier.size(11.dp),
+            )
         }
     }
 }
 
 @Composable
 private fun LuckyMiniCard(modifier: Modifier, onClick: () -> Unit) {
-    MiniCardBox(modifier, onClick) {
-        Image(
-            painter = painterResource(R.drawable.ic_tile_ji),
-            contentDescription = null,
-            modifier = Modifier
-                .height(30.dp)
-                .align(Alignment.TopStart),
-        )
-        Text(
-            text = "查吉日",
-            fontSize = 14.sp,
-            color = AppColor.TextPrimary,
-            modifier = Modifier.align(Alignment.BottomStart),
-        )
-        Text("›", fontSize = 12.sp, color = AppColor.TextTertiary, modifier = Modifier.align(Alignment.BottomEnd))
-    }
+    FunctionMiniCard(
+        modifier = modifier,
+        title = "查吉日",
+        onClick = onClick,
+        icon = {
+            Image(
+                painter = painterResource(R.drawable.ic_tile_ji),
+                contentDescription = null,
+                modifier = Modifier.height(30.dp).widthIn(max = 64.dp),
+                contentScale = androidx.compose.ui.layout.ContentScale.Fit,
+            )
+        },
+    )
 }
 
 @Composable
@@ -703,36 +722,94 @@ private fun ShichenMiniCard(
     shichen: ShichenMoment,
     onClick: () -> Unit,
 ) {
-    MiniCardBox(modifier, onClick) {
-        Row(
-            modifier = Modifier.align(Alignment.TopStart),
-            verticalAlignment = Alignment.Top,
-        ) {
-            Text(
-                text = calligraphy(shichen.name),
-                fontSize = 24.sp,
-                color = Color(0xFF2B1A13),
-                fontFamily = CalligraphyFont,
-            )
-            Spacer(Modifier.width(3.dp))
+    FunctionMiniCard(
+        modifier = modifier,
+        title = shichen.action,
+        onClick = onClick,
+        icon = {
+            Row(verticalAlignment = Alignment.Top) {
+                Text(
+                    text = calligraphy(shichen.name),
+                    fontSize = 22.sp,
+                    color = Color(0xFF2B1A13),
+                    fontFamily = CalligraphyFont,
+                )
+                Spacer(Modifier.width(3.dp))
+                Box(
+                    modifier = Modifier
+                        .padding(top = 3.dp)
+                        .clip(RoundedCornerShape(2.dp))
+                        .background(Color(0xFFCF3B2E))
+                        .padding(horizontal = 2.dp, vertical = 1.dp),
+                ) {
+                    Text(shichen.name.first().toString(), fontSize = 7.sp, color = Color.White)
+                }
+            }
+        },
+    )
+}
+
+/** 官方 `item_home_function_slot.xml`：8dp 左右、4dp 上、6dp 下；图标区 32dp；标题行 18dp。 */
+@Composable
+private fun FunctionMiniCard(
+    modifier: Modifier,
+    title: String,
+    onClick: () -> Unit,
+    icon: @Composable () -> Unit,
+) {
+    MiniCardBox(modifier, topPadding = 4.dp, onClick = onClick) {
+        Column(Modifier.fillMaxSize()) {
             Box(
-                modifier = Modifier
-                    .padding(top = 3.dp)
-                    .clip(RoundedCornerShape(2.dp))
-                    .background(Color(0xFFCF3B2E))
-                    .padding(horizontal = 2.dp, vertical = 1.dp),
+                modifier = Modifier.fillMaxWidth().height(32.dp),
+                contentAlignment = Alignment.CenterStart,
+            ) { icon() }
+            Spacer(Modifier.height(2.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth().height(18.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(shichen.name.first().toString(), fontSize = 7.sp, color = Color.White)
+                Text(
+                    text = title,
+                    fontSize = 13.sp,
+                    color = Color(0xFF2B2B2B),
+                    maxLines = 1,
+                    modifier = Modifier.weight(1f),
+                )
+                Image(
+                    painter = painterResource(R.drawable.home_function_more),
+                    contentDescription = null,
+                    modifier = Modifier.size(11.dp),
+                )
             }
         }
-        Text(
-            text = shichen.action,
-            fontSize = 14.sp,
-            color = AppColor.TextPrimary,
-            fontWeight = FontWeight.Medium,
-            modifier = Modifier.align(Alignment.BottomStart),
-        )
-        Text("›", fontSize = 12.sp, color = AppColor.TextTertiary, modifier = Modifier.align(Alignment.BottomEnd))
+    }
+}
+
+private val BEIJING_DISTRICTS = setOf(
+    "海淀", "朝阳", "丰台", "石景山", "通州", "昌平", "大兴", "顺义", "房山", "门头沟", "怀柔", "平谷", "密云", "延庆",
+)
+
+private fun weatherCityLabel(name: String): String =
+    if (name in BEIJING_DISTRICTS) "${name}区" else name
+
+/** 和风 icon code → APK 官方天气图标（`icon_weather_calendar_*`）。 */
+private fun weatherCardIconRes(code: String): Int? {
+    val c = code.toIntOrNull() ?: return null
+    val night = c in 150..153
+    return when (c) {
+        100, 150 -> if (night) R.drawable.icon_weather_calendar_sunny_n else R.drawable.icon_weather_calendar_sunny
+        101, 102, 103, 151, 152, 153 ->
+            if (night) R.drawable.icon_weather_calendar_mostlycloudy_n else R.drawable.icon_weather_calendar_mostlycloudy
+        104, 154 -> R.drawable.icon_weather_calendar_cloudy
+        300, 301, 305, 309, 310 -> R.drawable.icon_weather_calendar_chancerain
+        302, 303, 304 -> R.drawable.icon_weather_calendar_storm
+        306, 307, 308, 311, 312, 315, 316, 317, 318, 399 -> R.drawable.icon_weather_calendar_rain
+        313 -> R.drawable.icon_weather_calendar_icyrain
+        400, 401 -> R.drawable.icon_weather_calendar_chancesnow
+        402, 403, 404, 405, 406, 407, 408, 409, 410, 456, 457, 499 -> R.drawable.icon_weather_calendar_snow
+        500, 501, 509, 510, 511, 512, 513, 514, 515 -> R.drawable.icon_weather_calendar_fog
+        503, 504, 507, 508 -> R.drawable.icon_weather_calendar_dust
+        else -> null
     }
 }
 

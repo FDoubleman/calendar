@@ -186,6 +186,8 @@ private fun AppRoot() {
                             onOpenCompass = { route = Route.Compass },
                             onOpenShichen = { route = Route.Shichen(date) },
                             onOpenBaihua = { route = Route.Baihua(date) },
+                            onOpenSchedule = { iso -> route = Route.Schedule(iso) },
+                            onOpenAuspicious = { route = Route.Auspicious },
                         )
 
                         Tab.WEATHER -> WeatherScreen(vm = weatherVm)

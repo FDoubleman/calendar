@@ -64,35 +64,26 @@ struct MiniCardsRow: View {
     private var shichen: ShichenNow { ShichenNow.current() }
 
     var body: some View {
-        HStack(spacing: 8) {
-            Button { selection = 2 } label: {
-                weatherCard
-            }
-            .buttonStyle(.plain)
+        HStack(spacing: 5) {
+            Button { selection = 2 } label: { weatherCard }
+                .buttonStyle(.plain)
 
             NavigationLink(value: AppRoute.auspicious) {
-                miniBox {
+                functionCard(title: "查吉日") {
                     Image("ic_tile_ji")
                         .resizable()
                         .interpolation(.high)
                         .aspectRatio(contentMode: .fit)
                         .frame(height: 30)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    Spacer(minLength: 0)
-                    HStack {
-                        Text("查吉日").font(.system(size: 14)).foregroundStyle(AppColor.textPrimary)
-                        Spacer()
-                        ApkIconView(.rowArrow)
-                    }
                 }
             }
             .buttonStyle(.plain)
 
             Button { selection = 3 } label: {
-                miniBox {
+                functionCard(title: shichen.action) {
                     HStack(alignment: .top, spacing: 3) {
                         Text(Calligraphy.text(shichen.name))
-                            .font(Calligraphy.font(24))
+                            .font(Calligraphy.font(22))
                             .foregroundStyle(Color(hex: 0x2B1A13))
                         Text(String(shichen.name.prefix(1)))
                             .font(.system(size: 7))
@@ -103,67 +94,97 @@ struct MiniCardsRow: View {
                             .clipShape(RoundedRectangle(cornerRadius: 2, style: .continuous))
                             .padding(.top, 3)
                     }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    Spacer(minLength: 0)
-                    HStack {
-                        Text(shichen.action)
-                            .font(.system(size: 14, weight: .medium))
-                            .foregroundStyle(AppColor.textPrimary)
-                        Spacer()
-                        ApkIconView(.rowArrow)
-                    }
                 }
             }
             .buttonStyle(.plain)
         }
-        .padding(.horizontal, 10)
+        .padding(.leading, 10)
+        .padding(.trailing, 10)
+        .padding(.top, 5)
+        .padding(.bottom, 10)
     }
 
     private var weatherCard: some View {
-        miniBox {
-            if let s = weather.snapshot {
-                HStack(alignment: .top) {
-                    Text("\(s.now.temp)°")
-                        .font(.system(size: 24, weight: .medium))
-                        .foregroundStyle(Color(hex: 0x1F7BE5))
+        miniShell(topPadding: 6) {
+            VStack(spacing: 0) {
+                HStack(alignment: .bottom, spacing: 0) {
+                    Text(weather.snapshot.map { "\($0.now.temp)°" } ?? "—°")
+                        .font(.system(size: 24, weight: .bold))
+                        .foregroundStyle(Color(hex: 0x007AFF))
                     Spacer()
-                    WeatherIconView(code: s.now.icon, size: 22)
+                    WeatherIconView(code: weather.snapshot?.now.icon ?? "104", size: 30)
                 }
                 Spacer(minLength: 0)
-                HStack(alignment: .bottom) {
-                    Text(s.now.text).font(.system(size: 13)).foregroundStyle(AppColor.textPrimary)
-                    Spacer()
-                    Text("📍\(s.city.name)")
-                        .font(.system(size: 11))
-                        .foregroundStyle(AppColor.textSecondary)
-                    ApkIconView(.rowArrow)
-                }
-            } else {
-                HStack(alignment: .top) {
-                    Text("—°")
-                        .font(.system(size: 24, weight: .medium))
-                        .foregroundStyle(Color(hex: 0x1F7BE5))
-                    Spacer()
-                    WeatherIconView(code: "104", size: 22)
-                }
-                Spacer(minLength: 0)
-                HStack {
-                    Text("天气").font(.system(size: 13)).foregroundStyle(AppColor.textPrimary)
-                    Spacer()
-                    ApkIconView(.rowArrow)
+                HStack(spacing: 2) {
+                    Text(weather.snapshot?.now.text ?? "天气")
+                        .font(.system(size: 13))
+                        .foregroundStyle(Color(hex: 0x222222))
+                        .lineLimit(1)
+                    Spacer(minLength: 4)
+                    if let s = weather.snapshot {
+                        Image("home_weather_location")
+                            .resizable()
+                            .frame(width: 12, height: 12)
+                        Text(Self.cityLabel(s.city.name))
+                            .font(.system(size: 13))
+                            .foregroundStyle(Color(hex: 0x666666))
+                            .lineLimit(1)
+                            .frame(maxWidth: 70, alignment: .leading)
+                    }
+                    Image("home_function_more")
+                        .resizable()
+                        .frame(width: 11, height: 11)
+                        .padding(.leading, 2)
                 }
             }
+            .padding(.horizontal, 8)
+            .padding(.vertical, 6)
         }
     }
 
-    private func miniBox<Content: View>(@ViewBuilder content: () -> Content) -> some View {
-        VStack(alignment: .leading, spacing: 5) {
-            content()
+    private func functionCard<Icon: View>(title: String, @ViewBuilder icon: () -> Icon) -> some View {
+        miniShell(topPadding: 4) {
+            VStack(alignment: .leading, spacing: 2) {
+                HStack { icon(); Spacer(minLength: 0) }
+                    .frame(height: 32)
+                HStack(spacing: 0) {
+                    Text(title)
+                        .font(.system(size: 13))
+                        .foregroundStyle(Color(hex: 0x2B2B2B))
+                        .lineLimit(1)
+                    Spacer(minLength: 0)
+                    Image("home_function_more")
+                        .resizable()
+                        .frame(width: 11, height: 11)
+                }
+                .frame(height: 18)
+            }
+            .padding(.horizontal, 8)
+            .padding(.top, 4)
+            .padding(.bottom, 6)
         }
-        .padding(.horizontal, 10)
-        .padding(.vertical, 8)
-        .frame(maxWidth: .infinity, minHeight: 62, maxHeight: 62, alignment: .topLeading)
-        .warmCardStyle()
+    }
+
+    private func miniShell<Content: View>(topPadding: CGFloat, @ViewBuilder content: () -> Content) -> some View {
+        content()
+            .frame(maxWidth: .infinity, minHeight: 62, maxHeight: 62, alignment: .topLeading)
+            .background(
+                LinearGradient(
+                    colors: [Color(hex: 0xFFF8EC), Color(hex: 0xF5F8FD)],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+            )
+            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+    }
+
+    private static let beijingDistricts: Set<String> = [
+        "海淀", "朝阳", "丰台", "石景山", "通州", "昌平", "大兴", "顺义", "房山",
+        "门头沟", "怀柔", "平谷", "密云", "延庆",
+    ]
+
+    private static func cityLabel(_ name: String) -> String {
+        beijingDistricts.contains(name) ? "\(name)区" : name
     }
 }
 

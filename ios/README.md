@@ -34,7 +34,8 @@
   （星期行与月历随内容上滑整块收起，对齐官方 `VerticalPagerView`；卡片区至少一屏高，月历可 100% 滚出）、
   横向翻月（LazyHStack + 分页滚动，1901–2100）、
   每格公历 + 农历/节日/节气/数九三伏、日期四态（今日实心红块 + 白字 / 今日未选中 50% 透明 / 选中非今日红描边 / 普通）、
-  休班角标、书法摘要卡（干支 + 周次 + 宜忌）、三小卡（实时天气 / 查吉日 / 当前时辰）、实用工具宫格、时历养生卡、近期节日卡
+  休班角标、书法摘要卡（干支 + 周次 + 宜忌）、三小卡（实时天气 / 查吉日 / 当前时辰）、实用工具宫格、时历养生卡、近期节日卡；
+  小字优先级同官方：重要节日/节日（绿）> 节气（红）> 数九三伏（仅交九/交伏当天，二九写作冬二九）> 初一月名（红）> 农历日
 - **新建**：右上「＋」进入 6 Tab 多类型新建（记事/日程/记账/生日/纪念日/记上班），前四类可保存
 - **今日一览**：点选中日期进入，亭台头图 + 日历卡 + 书法农历/宜忌 + 今日天气 + 今日美好 + 分享今日
 - **时历养生**：12 时辰表盘（APK 四层素材）+ 当前时辰宜忌 + 养生建议
@@ -55,7 +56,7 @@ xcodebuild -project WanNianLi.xcodeproj -scheme WanNianLi \
   -sdk iphonesimulator -destination 'platform=iOS Simulator,name=iPhone 17 Pro' \
   -derivedDataPath build build
 
-# 单元测试（CoreTests 8 个黄金用例，与 Android verify_almanac.py 对齐）+ UI 手势测试（日历整页滚动 2 个）
+# 单元测试（CoreTests 9 个：8 个黄历黄金用例 + 数九/三伏交九首日制）+ UI 手势测试（日历整页滚动 2 个）
 xcodebuild -project WanNianLi.xcodeproj -scheme WanNianLi \
   -sdk iphonesimulator -destination 'platform=iOS Simulator,name=iPhone 17 Pro' \
   -derivedDataPath build test
@@ -67,7 +68,7 @@ xcrun simctl launch booted app.wannianli.ios -tab 0
 xcrun simctl io booted screenshot shot.png
 ```
 
-测试结果：`CoreTests` 8/8、`LiveApiTests` 2/2、`CalendarScrollUITests` 2/2 全绿。
+测试结果：`CoreTests` 9/9、`LiveApiTests` 2/2、`CalendarScrollUITests` 2/2 全绿。
 `CoreTests` 覆盖 2026-11-27 黄历全字段、2027-03-15、1900/2000/2024/2020 闰月/2033 闰冬月、
 1901–2100 农历⇄公历往返、2025 三伏、2027 春节调休；`CalendarScrollUITests` 用真实手势验证
 「月历随页上滑整块收起 / 下滑恢复 / 横向翻月仍可用」。

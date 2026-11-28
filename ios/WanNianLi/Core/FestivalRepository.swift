@@ -132,20 +132,52 @@ final class FestivalRepository {
     /// 官方月历不渲染的节日（与 Android `GRID_HIDDEN` 保持一致）。
     private static let gridHidden: Set<String> = ["大学生节"]
 
+    /// 月历格节日短名表，逐条照抄官方 `cn.etouch.ecalendar.tools.notice.b.f21470a`
+    /// （APK 10.1.0，`:13-33`）；官方只在名称超过 4 字时命中。
+    private static let shortNames: [String: String] = [
+        "消费者权益日": "消费者日",
+        "世界知识产权日": "产权日",
+        "世界微笑日": "微笑日",
+        "国际家庭日": "家庭日",
+        "中国旅游日": "旅游日",
+        "世界环境保护日": "环境日",
+        "世界环境日": "环境日",
+        "国际奥林匹克日": "奥林匹克",
+        "中国航海日": "航海日",
+        "全国律师咨询日": "律师日",
+        "抗日战争胜利纪念日": "抗战胜利",
+        "九一八纪念日": "九一八",
+        "中国农民丰收节": "丰收节",
+        "中国烈士纪念日": "烈士纪念",
+        "世界保健日": "保健日",
+        "南京大屠杀死难者国家公祭日": "公祭日",
+        "日本无条件投降日": "日本投降",
+    ]
+
+    /// 月历格最终文案：先查短名表，再硬截断到 4 个字。
+    /// 官方 `MyMonthView.java:2779-2780` 对任何非空标签 `substring(0,4)`，
+    /// 所以 `澳门回归纪念日` → `澳门回归`、`辛亥革命纪念日` → `辛亥革命`。
+    private static func gridText(_ text: String) -> String {
+        let mapped = shortNames[text] ?? text
+        return mapped.count > 4 ? String(mapped.prefix(4)) : mapped
+    }
+
     /// 月历小字：重要节日 > 节日 > 节气 > 数九三伏 > 初一月名 > 农历日。
     func labelOf(_ info: DayInfo) -> DayLabel {
         let list = festivalsOf(info).filter { !Self.gridHidden.contains($0.name) }
         if let important = list.first(where: { $0.important }) {
-            return DayLabel(text: important.name, kind: .importantFestival)
+            return DayLabel(text: Self.gridText(important.name), kind: .importantFestival)
         }
-        if let term = info.solarTerm { return DayLabel(text: term, kind: .solarTerm) }
-        if let normal = list.first { return DayLabel(text: normal.name, kind: .festival) }
+        if let term = info.solarTerm { return DayLabel(text: Self.gridText(term), kind: .solarTerm) }
+        if let normal = list.first { return DayLabel(text: Self.gridText(normal.name), kind: .festival) }
         // 数九 / 三伏：只在「交九 / 交伏」当天标时令（官方 `CnJieQiManager:getShuJiuOrShufu`
         // 只在该段第 1 天返回 strArr[0]，`n.java:820` 写入 f4662u），其余日子显示农历日；
         // 其中「二九」按官方写成「冬二九」（`MyMonthView.java:2770`）。
-        if let seasonal = SeasonalPeriods.gridLabelOf(info.date) { return DayLabel(text: seasonal, kind: .seasonal) }
-        if info.lunar.day == 1 { return DayLabel(text: info.lunar.monthName, kind: .lunarMonth) }
-        return DayLabel(text: info.lunar.dayName, kind: .lunarDay)
+        if let seasonal = SeasonalPeriods.gridLabelOf(info.date) {
+            return DayLabel(text: Self.gridText(seasonal), kind: .seasonal)
+        }
+        if info.lunar.day == 1 { return DayLabel(text: Self.gridText(info.lunar.monthName), kind: .lunarMonth) }
+        return DayLabel(text: Self.gridText(info.lunar.dayName), kind: .lunarDay)
     }
 
     func festivalText(_ info: DayInfo) -> String? { festivalsOf(info).first?.name }
