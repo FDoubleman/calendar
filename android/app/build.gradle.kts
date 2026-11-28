@@ -58,6 +58,7 @@ dependencies {
     implementation(project(":core:weather"))
 
     implementation(platform("androidx.compose:compose-bom:2024.10.01"))
+    implementation("androidx.compose.animation:animation") // R23：摘要卡 AnimatedContent 平移动画
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.ui:ui-graphics")
     implementation("androidx.compose.ui:ui-tooling-preview")

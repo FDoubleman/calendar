@@ -78,14 +78,49 @@ struct CalendarScreen: View {
 
     @State private var scrollTopTick = 0
 
+    /// 摘要卡切换方向：`true` = 新日期更大（旧卡向左滑出、新卡从右滑入）。
+    /// 官方 `LifeTimeLineAlmanacWeatherNewCard.java:844-860` 的 `isNextDate()` 用
+    /// 「卡片当前显示日期」与新日期比较决定方向（`:444-457` 再据此选 in/out 动画）。
+    @State private var cardSlideForward = true
+
+    /// 点「补位日期」后才有的临时高亮日：官方 `h0.java:306-315` 点相邻月补位格时，
+    /// 先给目标月页 `setDate(f9266l=点击日)` 再翻页，同时旧页 clicked 格本身也留着选中态
+    /// （`MyMonthView.onSingleTapUp` 先写 nowView_date）。原版旧页补位格 + 新页目标日都有红框。
+    ///
+    /// 注意它只用于「点补位」这一条路径：不能用「全局 selectedDate 是否在本页 42 格」来替代，
+    /// 否则选中 11/30 左滑到 12 月时，12 月页首行的 11/30 补位格会先画红框、到站再跳到 12/1。
+    @State private var pendingFillerDate: SolarDate?
+
     /// 官方逻辑：选中日期 == 今天 → 「今」INVISIBLE（占位保留），否则 VISIBLE
     /// （`ECalendarFragment.java:660-708`，`main_backToday_Button01`）。
     private var showToday: Bool { selectedDate != SolarDate.today }
 
+    /// 修改选中日期的**唯一入口**：先按新旧日期比较算好摘要卡滑动方向，再写 `selectedDate`，
+    /// 保证 `SlidingAlmanacSummaryCard` 在动画开始那一帧拿到的方向就是正确的。
+    /// 官方方向判定见 `LifeTimeLineAlmanacWeatherNewCard.java:844-860`。
+    private func selectDate(_ newDate: SolarDate) {
+        if newDate != selectedDate {
+            cardSlideForward = newDate.epochDay > selectedDate.epochDay
+        }
+        selectedDate = newDate
+    }
+
+    /// 官方翻月到站后的选中日（`h0.java:118-190`，`MyFlowViewHorizontal.a` 回调）：
+    /// 月份变了 → f9266l 归 0 → `i14 = i13 != 0 ? i13 : 1`，即选中 1 号；
+    /// 若新月份是今天所在月 → f9266l = 今天日号（`h0.java:144-146`），即选中今天。
+    /// 不再保留原日号（旧实现 `min(selectedDate.day, daysInMonth)` 与官方不符）。
+    private static func settledDate(inMonthOf id: Int) -> SolarDate {
+        let m = date(fromMonthID: id)
+        let today = SolarDate.today
+        let day = (m.year == today.year && m.month == today.month) ? today.day : 1
+        return SolarDate(m.year, m.month, min(day, SolarDate.daysInMonth(m.year, m.month)))
+    }
+
     /// 官方「今」按钮点击（`ECalendarFragment.java:2410-2435`）：归位到今天、隐藏按钮、
     /// 若在日页则回到月历屏。这里等价为「选中今天 + 翻回本月 + 滚回顶部」。
     private func goToday() {
-        selectedDate = SolarDate.today
+        pendingFillerDate = nil
+        selectDate(SolarDate.today)
         currentMonthID = Self.monthID(for: SolarDate.today)
         scrollTopTick += 1
     }
@@ -108,20 +143,30 @@ struct CalendarScreen: View {
                             weekHeader
                             monthPager
 
-                            VStack(spacing: 10) {
+                            // 间距对齐官方（真机 1260px@3.5x 实测）：
+                            // 月历区底 → 摘要卡 15dp（月历页底部留白 10dp + 卡片 marginTop 5dp）；
+                            // 摘要卡 → 三小卡 7dp（三小卡行 marginTop 5dp + 列表项间隔 2dp）；
+                            // 三小卡 → 实用工具 10dp（行自身 paddingBottom 10dp）。
+                            VStack(spacing: 0) {
                                 NavigationLink(value: AppRoute.day(selectedDate)) {
-                                    AlmanacSummaryCard(date: selectedDate)
+                                    // 官方摘要卡切换是 ViewFlipper 新旧两卡反向平移动画：
+                                    // 旧卡内容在动画期间保持旧日期，不能被原地换字。
+                                    // 方向 `cardSlideForward` 由 `selectDate(_:)` 统一算好。
+                                    SlidingAlmanacSummaryCard(date: selectedDate, forward: cardSlideForward)
                                 }
                                 .buttonStyle(.plain)
+                                Spacer().frame(height: 2)
                                 MiniCardsRow(date: selectedDate, selection: $selection)
                                 ToolsGrid()
+                                Spacer().frame(height: 10)
                                 NavigationLink(value: AppRoute.wellness) {
                                     WellnessCard()
                                 }
                                 .buttonStyle(.plain)
+                                Spacer().frame(height: 10)
                                 UpcomingFestivalsCard(date: selectedDate)
                             }
-                            .padding(.top, 6)
+                            .padding(.top, 15)
                             .padding(.bottom, 90)
                             .frame(minHeight: geo.size.height, alignment: .top)
                             .id(Self.cardsAnchor)
@@ -146,16 +191,34 @@ struct CalendarScreen: View {
         .sheet(isPresented: $showMonthPicker) {
             MonthPickerSheet(year: shownYear, month: shownMonth) { year, month in
                 showMonthPicker = false
-                currentMonthID = Self.monthID(for: SolarDate(year, month, 1))
-                selectedDate = SolarDate(year, month, min(selectedDate.day, SolarDate.daysInMonth(year, month)))
+                let id = Self.monthID(for: SolarDate(year, month, 1))
+                // 与官方一致：月份选择器只负责翻月，选中日由「翻月到站」的官方规则统一决议
+                // （`h0.java:118-190`：今天所在月取今天、否则 1 号），不保留原日号。
+                // 月份没变时 `onChange(of: currentMonthID)` 不会触发，这里补一次同样规则。
+                if id == currentMonthID {
+                    selectDate(Self.settledDate(inMonthOf: id))
+                } else {
+                    currentMonthID = id
+                }
             }
         }
         .onChange(of: currentMonthID) { _, newValue in
             guard let newValue else { return }
             let m = Self.date(fromMonthID: newValue)
-            if selectedDate.year != m.year || selectedDate.month != m.month {
-                selectedDate = SolarDate(m.year, m.month, min(selectedDate.day, SolarDate.daysInMonth(m.year, m.month)))
+            // 点补位日期触发的翻页：旧页补位格的红框要撑过整段翻页动画，等 ScrollView 到站
+            // （约 0.3s）后再清空，避免旧页在动画中途闪回「今天/1 号」红框。
+            // 官方旧页 nowView_date 在点击时已设为补位日、翻页全程不变（`h0.java:306-315`）。
+            if let pending = pendingFillerDate {
+                Task { @MainActor in
+                    try? await Task.sleep(for: .milliseconds(450))
+                    if pendingFillerDate == pending { pendingFillerDate = nil }
+                }
             }
+            // `selectedDate` 已经落在新月份里时不动：点补位日期是「先 selectDate、再 currentMonthID」，
+            // 官方该路径在点击回调里已把 f9266l 设为点击日（`h0.java:306-315`），到站后 z11 判定为
+            // 未换月、保留点击日，所以这里也要保留（否则点击 11/29 这类补位日会被改成今天/1 号）。
+            guard selectedDate.year != m.year || selectedDate.month != m.month else { return }
+            selectDate(Self.settledDate(inMonthOf: newValue))
         }
     }
 
@@ -250,9 +313,16 @@ struct CalendarScreen: View {
                         month: m.month,
                         areaHeight: Metrics.monthAreaHeight,
                         selectedDate: selectedDate,
+                        pendingFillerDate: pendingFillerDate,
+                        today: SolarDate.today,
                         onSelect: { cell in
-                            // 与官方一致：点补位日期 → 翻到它所在的月并选中，而不是选中一个看不见的日子。
-                            selectedDate = cell.info.date
+                            // 与官方一致：点补位日期 → 必须先选中该日、再翻到它所在的月
+                            // （`h0.java:306-315`：先 `getNextView()/getPreView().setDate(f9266l)`
+                            // 再 `scrollToNextScreen()/scrollToPreScreen()`）。
+                            // 顺序保持「先 selectedDate 再 currentMonthID」：这样旧页补位格立刻有红框，
+                            // 新页目标日也带红框（SPEC §1.2）。
+                            pendingFillerDate = cell.inCurrentMonth ? nil : cell.info.date
+                            selectDate(cell.info.date)
                             if !cell.inCurrentMonth {
                                 currentMonthID = Self.monthID(for: cell.info.date)
                             }
@@ -260,6 +330,14 @@ struct CalendarScreen: View {
                     )
                     .frame(maxWidth: .infinity)
                     .containerRelativeFrame(.horizontal)
+                    // 官方翻月整页 alpha 渐变（`MyFlowViewHorizontal.java:143-155`）：拖动/回弹全程
+                    // 旧页 alpha = max(0.1, 1-拖动比例)、新页 alpha = max(0.1, 拖动比例)，
+                    // 到站时当前页 alpha = 1（`:99-101 OnScrollEnd` 复位）。
+                    // `.scrollTransition` 的 `phase.value` 就是「本页相对视口的页偏移」(±1)，abs 后
+                    // 与官方同一公式；只作用在月格内容上，星期行/顶栏（它们在 Pager 外）不动。
+                    .scrollTransition(.interactive, axis: .horizontal) { content, phase in
+                        content.opacity(max(0.1, 1 - abs(phase.value)))
+                    }
                     .id(id)
                 }
             }
@@ -278,11 +356,41 @@ private struct MonthGridView: View {
     let month: Int
     /// 固定区高，行高按当月行数均分（官方 `MyMonthView.cellHeight = 320dp / 行数`）。
     let areaHeight: CGFloat
+    /// 全局选中的日期（可能不在本页 42 格里）。
     let selectedDate: SolarDate
+    /// 点补位日期时的临时高亮日（见 `CalendarScreen.pendingFillerDate`）。
+    let pendingFillerDate: SolarDate?
+    /// 今天（用于「本页是今天所在月 → 预选今天」规则）。
+    let today: SolarDate
     let onSelect: (MonthCell) -> Void
 
     private var cells: [MonthCell] {
         LunarEngine.monthGrid(year, month, weekStart: .sunday)
+    }
+
+    /// 本页 42 格（含前后补位格）的选中日 —— 复刻官方相邻页「翻出来之前就已画好选中框」。
+    ///
+    /// 官方 `h0.java:246-251` / `:269-274`：相邻月 View 的数据回调是 `setData(arrayList, 1)`，
+    /// 即相邻页提前按 **1 号**画好红框；而当前月 `h0.java:205-228` 用 `setData(arrayList, f9266l)`
+    /// （当前选中日号）。回到今天所在月时 `h0.java:144-146` 把 f9266l 设成今天。
+    /// 点补位日期时 `h0.java:306-315` 会先把目标页 `setDate(f9266l=点击日)` 再翻页。
+    ///
+    /// 规则（顺序不能变）：
+    /// 1) 本页月份 == 全局选中日所在月份 → 用全局选中日（当前页/回弹页保持原选中态）；
+    /// 2) `pendingFillerDate` 非空且落在本页 42 格里 → 用它（**仅**点补位日期路径：旧页补位格
+    ///    在翻页全程保持红框、目标页也画点击日）；
+    /// 3) 本页是今天所在月 → 今天；
+    /// 4) 其它页 → 1 号。
+    ///
+    /// 不能沿用「全局选中日在本页 42 格（含补位）→ 用它」：选中 11/30 左滑到 12 月时，12 月首行
+    /// 的 11/30 是补位格，会让进入中的 12 月页先画 11/30 红框、到站再跳到 12/1（原版进入页应为 1 号）。
+    private var pageSelectedDate: SolarDate {
+        if selectedDate.year == year && selectedDate.month == month { return selectedDate }
+        if let pending = pendingFillerDate, cells.contains(where: { $0.info.date == pending }) {
+            return pending
+        }
+        if year == today.year && month == today.month { return today }
+        return SolarDate(year, month, 1)
     }
 
     var body: some View {
@@ -294,7 +402,7 @@ private struct MonthGridView: View {
                     ForEach(row) { cell in
                         DayCellView(
                             cell: cell,
-                            selectedDate: selectedDate,
+                            selectedDate: pageSelectedDate,
                             compact: rows.count >= 6,
                             onSelect: onSelect
                         )

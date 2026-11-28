@@ -8,27 +8,46 @@ struct AlmanacSummaryCard: View {
 
     var body: some View {
         let d = detail
-        VStack(alignment: .leading, spacing: 5) {
+        // 行距对齐官方卡内节奏（真机实测：大字行底→干支 178px、干支→周次 258px，均相对卡顶）；
+        // 本卡大字 33pt 行盒比官方 30sp 略高、按钮 29dp 又成为首行最高元素，故 4/5pt 收一点，
+        // 把卡高拉回官方 342px（97.7dp）。
+        VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .center) {
                 Text(Calligraphy.text(d.day.lunarDisplay))
                     .font(Calligraphy.font(33))
                     .foregroundStyle(AppColor.accentSoft)
                 Spacer()
-                HStack(spacing: 4) {
-                    ApkIconView(.schedule)
-                    Text("日程查询").font(.system(size: 12)).foregroundStyle(Color(hex: 0x222222))
-                    ApkIconView(.rowArrow)
+                // 「日程查询」按钮：官方为白底圆角矩形（不是胶囊）+ 日历图标。
+                // 官方真机 1260px@3.5x 实测：容器 346×101px ≈ 99×29dp，圆角 ~3dp，
+                // 填充 #FFFDF8、1px 描边 #F5EDE1，图标 ~20dp、文字 14sp #5C423A。
+                HStack(spacing: 0) {
+                    Text("📅").font(.system(size: 20))
+                    Spacer().frame(width: 6)
+                    Text("日程查询")
+                        .font(.system(size: 14))
+                        .foregroundStyle(Color(hex: 0x5C423A))
+                    Spacer().frame(width: 4)
+                    Text("›")
+                        .font(.system(size: 14))
+                        .foregroundStyle(Color(hex: 0x5C423A))
                 }
-                .padding(.horizontal, 10)
-                .padding(.vertical, 5)
-                .background(Color.white)
-                .clipShape(Capsule())
-                .overlay(Capsule().stroke(AppColor.warmCardBorder, lineWidth: 0.8))
+                .padding(.horizontal, 4)
+                .padding(.vertical, 3)
+                .background(Color(hex: 0xFFFDF8))
+                .clipShape(RoundedRectangle(cornerRadius: 3, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 3, style: .continuous)
+                        .stroke(Color(hex: 0xF5EDE1), lineWidth: 0.5)
+                )
             }
+
+            Spacer().frame(height: 4)
 
             Text("\(d.day.ganzhi.year)年 \(d.day.ganzhi.month)月 \(d.day.ganzhi.day)日[属\(d.day.zodiac)]")
                 .font(.system(size: 13))
                 .foregroundStyle(AppColor.textPrimary)
+
+            Spacer().frame(height: 5)
 
             HStack(spacing: 4) {
                 Text("第\(d.day.weekOfYear)周  \(d.day.weekName)")
@@ -55,6 +74,48 @@ struct AlmanacSummaryCard: View {
     }
 }
 
+/// 摘要卡滑动切换容器 —— 对齐官方 `ViewFlipper` 的新旧卡反向平移动画。
+///
+/// 证据（`jadx_out/sources/cn/etouch/ecalendar/tools/life/LifeTimeLineAlmanacWeatherNewCard.java`）：
+/// - 卡片容器是 `ViewFlipper`（`:798-825`，4 个同构卡片 View 循环复用）；
+/// - `performMonthSwitch()`（`:863-951`）里 `mIsAnimating` 时忽略新切换，日期变化时先 `updateViewData`
+///   写隐藏子卡再 `post` 切换（`:444-465`）；
+/// - 方向：`isNextDate(y,m,d)`（`:844-860`）与新卡**当前显示日期**比较，新 > 旧走
+///   `card_slide_in_right`（fromXDelta 100%p→0）+ `card_slide_out_left`（0→-100%p），否则反向；
+/// - `res/anim/card_slide_*.xml`：`duration=360`、纯 `<translate>`、无 alpha；
+/// - 位移 `%p` = parent 宽度 = 整行宽度（含卡片左右 10dp 留白）；ViewFlipper 裁剪超出容器的部分。
+///
+/// SwiftUI 等价实现：按 `date` 重建 identity（`.id(date)`），旧视图走 removal transition、新视图走
+/// insertion transition —— 移除动画期间旧卡仍是「旧日期」的视图，不会被原地换字。
+/// 方向由调用方在改 `selectedDate` 之前算好（见 `CalendarScreen.selectDate(_:)`），
+/// 与官方「先比较新旧日期再切卡」一致。
+struct SlidingAlmanacSummaryCard: View {
+    /// 新卡日期。
+    let date: SolarDate
+    /// 方向：新日期更大 → 旧卡向左滑出、新卡从右滑入；否则相反。
+    let forward: Bool
+
+    /// Android View Animation 默认 `AccelerateDecelerateInterpolator`
+    /// `(cos((t+1)π)/2 + 0.5)` 的等价三次贝塞尔近似 `(0.4, 0, 0.6, 1)` + 官方 360ms 时长。
+    private static let slideAnimation = Animation.timingCurve(0.4, 0.0, 0.6, 1.0, duration: 0.36)
+
+    var body: some View {
+        ZStack {
+            AlmanacSummaryCard(date: date)
+                .id(date)
+                .transition(
+                    .asymmetric(
+                        insertion: .move(edge: forward ? .trailing : .leading),
+                        removal: .move(edge: forward ? .leading : .trailing)
+                    )
+                )
+        }
+        .animation(Self.slideAnimation, value: date)
+        // 官方 ViewFlipper 裁剪：滑出/滑入的卡片被限制在整行容器内，不盖到上下相邻卡片。
+        .clipped()
+    }
+}
+
 /// 三小卡：实时天气 / 查吉日 / 当前时辰养生（未时 → 清小肠）。
 struct MiniCardsRow: View {
     let date: SolarDate
@@ -64,39 +125,53 @@ struct MiniCardsRow: View {
     private var shichen: ShichenNow { ShichenNow.current() }
 
     var body: some View {
-        HStack(spacing: 5) {
+        // 卡宽对齐官方 `HomeWeatherFunctionCardView.setDefaultWeights()`（jadx `:1776-1793`）：
+        // 2 个功能卡时天气槽 weight=2、功能区 weight=2 → 天气占整行一半、功能卡各占四分之一；
+        // 功能槽自带 5dp 左边距（`item_home_function_slot.xml` layout_marginStart）。
+        // 官方真机 1260px@3.5x 实测：天气 595px=170dp、功能卡各 280px=80dp、间距 18px≈5dp。
+        HStack(spacing: 0) {
             Button { selection = 2 } label: { weatherCard }
                 .buttonStyle(.plain)
+                .frame(maxWidth: .infinity)
 
-            NavigationLink(value: AppRoute.auspicious) {
-                functionCard(title: "查吉日") {
-                    Image("ic_tile_ji")
-                        .resizable()
-                        .interpolation(.high)
-                        .aspectRatio(contentMode: .fit)
-                        .frame(height: 30)
-                }
-            }
-            .buttonStyle(.plain)
-
-            Button { selection = 3 } label: {
-                functionCard(title: shichen.action) {
-                    HStack(alignment: .top, spacing: 3) {
-                        Text(Calligraphy.text(shichen.name))
-                            .font(Calligraphy.font(22))
-                            .foregroundStyle(Color(hex: 0x2B1A13))
-                        Text(String(shichen.name.prefix(1)))
-                            .font(.system(size: 7))
-                            .foregroundStyle(.white)
-                            .padding(.horizontal, 2)
-                            .padding(.vertical, 1)
-                            .background(Color(hex: 0xCF3B2E))
-                            .clipShape(RoundedRectangle(cornerRadius: 2, style: .continuous))
-                            .padding(.top, 3)
+            HStack(spacing: 0) {
+                NavigationLink(value: AppRoute.auspicious) {
+                    functionCard(title: "查吉日") {
+                        Image("ic_tile_ji")
+                            .resizable()
+                            .interpolation(.high)
+                            .aspectRatio(contentMode: .fit)
+                            .frame(height: 30)
                     }
                 }
+                .buttonStyle(.plain)
+                .padding(.leading, 5)
+                .frame(maxWidth: .infinity, alignment: .leading)
+
+                Button { selection = 3 } label: {
+                    functionCard(title: shichen.action) {
+                        // 官方为「时辰书法 + 红色小方角标」（实测书法 ink 153×75px≈43.7×21.4dp，
+                        // 角标 23×27px≈6.6×7.7dp、红 #BA0C09、白字，垂直贴书法下沿）。
+                        HStack(alignment: .bottom, spacing: 3) {
+                            Text(Calligraphy.text(shichen.name))
+                                .font(Calligraphy.font(23))
+                                .foregroundStyle(Color(hex: 0x0D0C0C))
+                            Text(String(shichen.name.prefix(1)))
+                                .font(.system(size: 5.5))
+                                .foregroundStyle(.white)
+                                .padding(.horizontal, 0.5)
+                                .padding(.vertical, 0.25)
+                                .background(Color(hex: 0xBA0C09))
+                                .clipShape(RoundedRectangle(cornerRadius: 1.5, style: .continuous))
+                                .padding(.bottom, 1)
+                        }
+                    }
+                }
+                .buttonStyle(.plain)
+                .padding(.leading, 5)
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .buttonStyle(.plain)
+            .frame(maxWidth: .infinity)
         }
         .padding(.leading, 10)
         .padding(.trailing, 10)

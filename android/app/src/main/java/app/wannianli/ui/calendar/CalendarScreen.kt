@@ -1,5 +1,11 @@
 package app.wannianli.ui.calendar
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.Easing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -46,8 +52,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.Font
@@ -55,6 +63,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.wannianli.AppContainer
@@ -75,6 +84,9 @@ import app.wannianli.ui.wellness.WellnessData
 import app.wannianli.weather.WeatherSnapshot
 import kotlinx.coroutines.launch
 import java.time.LocalTime
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.cos
 
 /**
  * 日历页：顶部月份栏 + 星期行 + 横向翻月网格 + 黄历摘要卡 + 三小卡 + 实用工具。
@@ -114,8 +126,18 @@ fun CalendarScreen(
     var showMonthPicker by remember { mutableStateOf(false) }
     val wellnessRequester = remember { BringIntoViewRequester() }
 
-    val shownYear = baseYear + pagerState.currentPage / 12
-    val shownMonth = pagerState.currentPage % 12 + 1
+    // R25 边界修复：点「补位日期」时显式记录被点的相邻月日期。
+    // 只有这条路径允许把红框画在本页的「补位格」上（官方 `h0.e.a:306-315` 先 setDate(f9266l)
+    // 再启动翻页；`MyMonthView.onSingleTapUp:3443-3474` 先改 nowView_date）。
+    // 普通翻月/回弹时必须为 null：否则「全局选中日」会误命中相邻月网格的补位格
+    // （例如选中 11/30 滑到 12 月，12 月首行含 11/30 补位，红框会被画在补位格而不是 12/1）。
+    var fillerPicked by remember { mutableStateOf<SolarDate?>(null) }
+
+    // 顶栏年月用 settledPage：官方 `h0.java:118-190`（MyFlowViewHorizontal 的 OnScrollEnd 回调）
+    // 到站后才 `m()/n()` 刷新标题，翻页/拖动过程中标题保持旧月份不变（`orig_swipe_next_late_f44.png`
+    // 里翻页接近完成时标题仍是 11 月）——与「星期行/顶栏不动」的官方动画一致。
+    val shownYear = baseYear + pagerState.settledPage / 12
+    val shownMonth = pagerState.settledPage % 12 + 1
 
     // 翻月后的默认选中日：与官方一致 —— 默认选该月 1 号，回到「今天所在月」则选今天。
     // 官方证据（jadx `cn/etouch/ecalendar/h0.java`）：
@@ -132,6 +154,9 @@ fun CalendarScreen(
             val day = if (year == today.year && month == today.month) today.day else 1
             onSelectDate(SolarDate(year, month, day))
         }
+        // 补位点选只在「点补位 → 翻到目标月」这一轮有效：到站处理完选中日即清空，
+        // 之后普通翻月/回弹不得再把补位格当选中（见 fillerPicked 声明处 R25 说明）。
+        fillerPicked = null
     }
 
     fun jumpTo(y: Int, m: Int) {
@@ -182,32 +207,59 @@ fun CalendarScreen(
                         .fillMaxWidth()
                         .height(AppDimen.MonthAreaHeight),
                 ) { page ->
-                    MonthGrid(
-                        year = baseYear + page / 12,
-                        month = page % 12 + 1,
-                        weekStart = weekStart,
-                        areaHeight = AppDimen.MonthAreaHeight,
-                        selectedDate = selectedDate,
-                        today = today,
-                        onSelectDate = onSelectDate,
-                        onOpenDay = onOpenDay,
-                        onPickOutOfMonth = { date ->
-                            // 与官方一致：点补位日期不是"选中一个看不见的日子"，而是翻到它所在的月
-                            // 并把它设为选中（docs/02 §2.5）。
-                            onSelectDate(date)
-                            jumpTo(date.year, date.month)
+                    // 官方 `MyFlowViewHorizontal.scrollToCustom()`（jadx `common/MyFlowViewHorizontal.java:143-155`）：
+                    // 拖动/回弹/滚动动画全程，旧页 alpha = 1 - 拖动比例、新页 alpha = 拖动比例；
+                    // `setViewAlpha()` 把 alpha 下限钳到 0.1（`:169-190`），滚动结束当前页复位 1（`:99-101`）。
+                    // 该 alpha 作用在整块 `MyMonthView`（月格内容）上——星期行在 Pager 外面，不参与渐变。
+                    //
+                    // 页相对视口的位置（单位：页）= page - currentPage - currentPageOffsetFraction。
+                    // 偏移符号与 Compose 1.7 的约定一致：`PagerMeasure.kt:436-443` 里
+                    // currentPageOffsetFraction = (snapOffset - 当前页 offset) / 页宽（向前拖时为正）。
+                    Box(
+                        modifier = Modifier.fillMaxSize().graphicsLayer {
+                            val pageOffset =
+                                (page - pagerState.currentPage) - pagerState.currentPageOffsetFraction
+                            alpha = (1f - abs(pageOffset)).coerceAtLeast(0.1f)
                         },
-                    )
+                    ) {
+                        MonthGrid(
+                            year = baseYear + page / 12,
+                            month = page % 12 + 1,
+                            weekStart = weekStart,
+                            areaHeight = AppDimen.MonthAreaHeight,
+                            selectedDate = selectedDate,
+                            today = today,
+                            fillerPicked = fillerPicked,
+                            onSelectDate = onSelectDate,
+                            onOpenDay = onOpenDay,
+                            onPickOutOfMonth = { date ->
+                                // 与官方一致：点补位日期不是"选中一个看不见的日子"，而是翻到它所在的月
+                                // 并把它设为选中（docs/02 §2.5）。fillerPicked 让旧页补位格 + 目标页
+                                // 在翻页全程都带红框；到站后由 LaunchedEffect(settledPage) 清空。
+                                fillerPicked = date
+                                onSelectDate(date)
+                                jumpTo(date.year, date.month)
+                            },
+                        )
+                    }
                 }
 
                 Column(Modifier.fillMaxWidth().heightIn(min = viewportHeight)) {
-                    Spacer(Modifier.height(2.dp))
-                    AlmanacSummaryCard(
+                    // 摘要卡上边距 15dp = 官方月历页底部留白 10dp + 卡片自身 marginTop 5dp。
+                    // 证据：`VerticalPagerView.calculateTheValue()` 月历页高 = 320dp + 28dp
+                    // （星期行 18dp + 底部 10dp）；`life_timeline_almanac_weather_new.xml`
+                    // `life_content_layout` marginTop=5dp。本地月历区 = 18dp + 320dp，故留 15dp。
+                    // 真机 1260px@3.5x 实测：官方卡顶 1542px，本地原为 1498px（差 44px≈12.6dp）。
+                    Spacer(Modifier.height(15.dp))
+                    // 日期变化时按官方 ViewFlipper 方式左右平移切换（不是原地改文字）。
+                    AlmanacSummaryCardSwitcher(
                         date = selectedDate,
-                        onOpen = { onOpenDay(selectedDate) },
-                        onOpenSchedule = { onOpenSchedule(selectedDate) },
+                        onOpen = onOpenDay,
+                        onOpenSchedule = onOpenSchedule,
                     )
-                    Spacer(Modifier.height(10.dp))
+                    // 摘要卡 ↔ 三小卡：官方 7dp = 三小卡行 marginTop 5dp + 列表项间隔 2dp。
+                    // （真机实测卡底 1884px → 小卡顶 1909px，25px≈7.1dp。）
+                    Spacer(Modifier.height(2.dp))
                     MiniCardsRow(
                         date = selectedDate,
                         weather = weather,
@@ -215,7 +267,8 @@ fun CalendarScreen(
                         onOpenAuspicious = onOpenAuspicious,
                         onWellness = onWellness,
                     )
-                    Spacer(Modifier.height(12.dp))
+                    // 三小卡行自带 10dp paddingBottom，官方下一张卡（实用工具）紧随其后。
+                    // （真机实测小卡底 2126px → 工具卡顶 2161px，35px≈10dp。）
                     ToolsGrid(
                         onOpenFestivalList = onOpenFestivalList,
                         onOpenDateCalc = onOpenDateCalc,
@@ -387,12 +440,36 @@ private fun MonthGrid(
     areaHeight: Dp,
     selectedDate: SolarDate,
     today: SolarDate,
+    /** 点「补位日期」路径下被点的相邻月日期；普通翻月时为 null（R25 边界修复）。 */
+    fillerPicked: SolarDate?,
     onSelectDate: (SolarDate) -> Unit,
     onOpenDay: (SolarDate) -> Unit,
     onPickOutOfMonth: (SolarDate) -> Unit,
 ) {
-    val weeks = remember(year, month, weekStart) {
-        LunarEngine.monthGrid(year, month, weekStart).chunked(7)
+    val cells = remember(year, month, weekStart) {
+        LunarEngine.monthGrid(year, month, weekStart)
+    }
+    val weeks = remember(cells) { cells.chunked(7) }
+    // 选中日按「页」预选，不对全局 selectedDate 做响应：
+    // 官方相邻月 View 在翻出来之前就已 `setData(list, 1)`（选中 1 号）——
+    // `h0.java:246-251`（上一月 View）/`:269-274`（下一月 View）；今天所在月取今天（`h0.java:144-146`、`c():554-560`）。
+    // 这样翻月动画一开始，新月页就已经画好红框；OnScrollEnd 到站再改全局选中日时，视觉效果不跳变。
+    val picked = fillerPicked
+    val pageSelectedDate = remember(cells, selectedDate, today, year, month, picked) {
+        when {
+            // ① 本页月份 == 全局选中日的月份 → 用全局选中日（含本页内真实日期的月末/月初）。
+            selectedDate.year == year && selectedDate.month == month -> selectedDate
+            // ② 点「补位日期」：旧页补位格 + 目标页 42 格内都要立刻有红框
+            //    （官方 `MyMonthView.onSingleTapUp:3443-3474` 先改 nowView_date，
+            //     `h0.e.a:306-315` 先 setDate + 再启动翻页）。
+            //    只有这条显式路径允许把红框画在补位格上——不能直接拿全局 selectedDate 匹配 42 格，
+            //    否则选 11/30 滑到 12 月时，12 月首页会误把红框画在 11/30 补位格（R25 边界 bug）。
+            picked != null && cells.any { it.info.date == picked } -> picked
+            // ③ 本页是今天所在月 → 今天（翻回本月时选中今天，而不是 1 号）。
+            year == today.year && month == today.month -> today
+            // ④ 其它月 → 1 号。
+            else -> SolarDate(year, month, 1)
+        }
     }
     val cellHeight = areaHeight / weeks.size.coerceAtLeast(1)
     // 官方 `MyMonthView`：`marginLeftAndRigh = 2dp`，`cellWidth = (viewWidth - 2*2dp)/7`
@@ -404,7 +481,7 @@ private fun MonthGrid(
                     DayCell(
                         modifier = Modifier.weight(1f),
                         cell = cell,
-                        selected = cell.info.date == selectedDate,
+                        selected = cell.info.date == pageSelectedDate,
                         today = cell.info.date == today,
                         compact = weeks.size >= 6,
                         onClick = {
@@ -565,6 +642,62 @@ private fun DayCell(
 
 // ---------------------------------------------------------------- 黄历摘要卡
 
+/**
+ * Android View Animation 默认插值器 `AccelerateDecelerateInterpolator.getInterpolation()`：
+ * `(cos((t+1)π) + 1) / 2`。
+ *
+ * 官方 `card_slide_*.xml` 只写了 `<translate>`、未指定 interpolator，
+ * `Animation.ensureInterpolator()` 会取默认的 AccelerateDecelerateInterpolator
+ * （jadx `tools/life/LifeTimeLineAlmanacWeatherNewCard.java:444-465`、`res/anim/card_slide_in_right.xml`）。
+ */
+private val ViewAnimationAccelerateDecelerate = Easing { t ->
+    (cos((t.toDouble() + 1.0) * PI) / 2.0 + 0.5).toFloat()
+}
+
+/**
+ * 摘要卡切换容器 —— 对齐官方 `ViewFlipper` 的左右平移动画
+ * （jadx `tools/life/LifeTimeLineAlmanacWeatherNewCard.java:444-465`、`:844-860`、`:863-951`）：
+ *
+ * - 方向：按「新日期 vs 卡片当前显示日期」比较（官方 `isNextDate()`）：
+ *   日期变大 → 旧卡向左滑出、新卡从右滑入；日期变小则反向。
+ * - 时长 360ms、缓动 = AccelerateDecelerate；**纯平移、无透明度渐变**；
+ * - 位移 = 100%p（ViewFlipper = 整行宽度，含卡片左右 10dp 留白），超出容器部分裁剪。
+ *
+ * 卡片内部回调使用 AnimatedContent 传进来的 `d`（该张卡自己的日期），不能用外部全局 selectedDate，
+ * 否则旧卡在滑出过程中会被渲染成新日期的内容。
+ */
+@Composable
+private fun AlmanacSummaryCardSwitcher(
+    date: SolarDate,
+    onOpen: (SolarDate) -> Unit,
+    onOpenSchedule: (SolarDate) -> Unit,
+) {
+    AnimatedContent(
+        targetState = date,
+        modifier = Modifier.fillMaxWidth().clipToBounds(),
+        transitionSpec = {
+            val forward = targetState.epochDay > initialState.epochDay
+            val spec = tween<IntOffset>(durationMillis = 360, easing = ViewAnimationAccelerateDecelerate)
+            if (forward) {
+                // 新日期更大：新卡从右侧滑入，旧卡向左滑出（card_slide_in_right / card_slide_out_left）。
+                slideInHorizontally(spec) { width -> width } togetherWith
+                    slideOutHorizontally(spec) { width -> -width }
+            } else {
+                // 新日期更小：新卡从左侧滑入，旧卡向右滑出（card_slide_in_left / card_slide_out_right）。
+                slideInHorizontally(spec) { width -> -width } togetherWith
+                    slideOutHorizontally(spec) { width -> width }
+            }
+        },
+        label = "AlmanacSummaryCard",
+    ) { d ->
+        AlmanacSummaryCard(
+            date = d,
+            onOpen = { onOpen(d) },
+            onOpenSchedule = { onOpenSchedule(d) },
+        )
+    }
+}
+
 @Composable
 private fun AlmanacSummaryCard(
     date: SolarDate,
@@ -597,24 +730,31 @@ private fun AlmanacSummaryCard(
                     fontWeight = FontWeight.Normal,
                 )
                 Spacer(Modifier.weight(1f))
-                // 「日程查询」按钮（官方为白底胶囊 + 日历图标）
+                // 「日程查询」按钮：官方为白底圆角矩形（不是胶囊）+ 日历图标。
+                // 真机 1260px@3.5x 实测（`compare/R23/orig_calendar_202612_settled.png`）：
+                // 容器 346×101px ≈ 99×29dp，圆角 ~3dp，填充 #FFFDF8、1px 描边 #F5EDE1，
+                // 图标 ~20dp、文字 14sp #5C423A（实测 ink 45px≈12.9dp）、右侧 chevron 同色。
                 Row(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(Color.White)
+                        .clip(RoundedCornerShape(3.dp))
+                        .background(Color(0xFFFFFDF8))
                         .clickable(onClick = onOpenSchedule)
-                        .border(0.8.dp, AppColor.WarmCardBorder, RoundedCornerShape(16.dp))
-                        .padding(horizontal = 10.dp, vertical = 5.dp),
+                        .border(0.5.dp, Color(0xFFF5EDE1), RoundedCornerShape(3.dp))
+                        .padding(horizontal = 4.dp, vertical = 3.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text("📅", fontSize = 11.sp)
+                    Text("📅", fontSize = 20.sp)
+                    Spacer(Modifier.width(6.dp))
+                    Text("日程查询", fontSize = 14.sp, color = Color(0xFF5C423A))
                     Spacer(Modifier.width(4.dp))
-                    Text("日程查询", fontSize = 12.sp, color = AppColor.TextPrimary)
-                    Text(" ›", fontSize = 12.sp, color = AppColor.TextTertiary)
+                    Text("›", fontSize = 14.sp, color = Color(0xFF5C423A))
                 }
             }
 
-            Spacer(Modifier.height(5.dp))
+            // 行距对齐官方卡内节奏（真机实测：大字行底→干支 178px、干支→周次 258px，均相对卡顶）。
+            // 本卡大字 33sp 的行盒比官方 30sp 略高、按钮 29dp 又成为首行最高元素，
+            // 故此处 5dp/7dp 各收 1~2dp，把卡高拉回官方的 342px（97.7dp）。
+            Spacer(Modifier.height(4.dp))
 
             // 官方 `tv_festival`：干支 + 生肖（截图逐字为「丙午年 己亥月 丙午日[属马]」）
             Text(
@@ -624,7 +764,7 @@ private fun AlmanacSummaryCard(
                 color = AppColor.TextPrimary,
             )
 
-            Spacer(Modifier.height(7.dp))
+            Spacer(Modifier.height(5.dp))
 
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
@@ -676,15 +816,20 @@ private fun MiniCardsRow(
 ) {
     val shichen = remember { currentShichen() }
     // 官方 `view_home_weather_function_card.xml`：白底容器 + 顶部 5dp + 三卡 62dp + 底部 10dp。
+    // 卡宽：`HomeWeatherFunctionCardView.setDefaultWeights()`（jadx `:1776-1793`）在 2 个功能卡时
+    // 天气槽 weight=2、功能区 weight=2（`Math.max(1f, count)`），即天气占整行一半、每个功能卡再平分
+    // 另一半；功能槽自带 5dp 左边距（`item_home_function_slot.xml` layout_marginStart）。
+    // 真机实测（1260px@3.5x）：天气 595px=170dp、功能卡各 280px=80dp、卡间距 18px≈5dp。
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .padding(start = 10.dp, end = 10.dp, top = 5.dp, bottom = 10.dp),
-        horizontalArrangement = Arrangement.spacedBy(5.dp),
     ) {
         WeatherMiniCard(Modifier.weight(1f), weather, onOpenWeather)
-        LuckyMiniCard(Modifier.weight(1f), onOpenAuspicious)
-        ShichenMiniCard(Modifier.weight(1f), shichen, onWellness)
+        Row(Modifier.weight(1f)) {
+            LuckyMiniCard(Modifier.weight(1f).padding(start = 5.dp), onOpenAuspicious)
+            ShichenMiniCard(Modifier.weight(1f).padding(start = 5.dp), shichen, onWellness)
+        }
     }
 }
 
@@ -805,22 +950,24 @@ private fun ShichenMiniCard(
         title = shichen.action,
         onClick = onClick,
         icon = {
-            Row(verticalAlignment = Alignment.Top) {
+            // 官方为「时辰书法 + 红色小方角标」（真机实测：书法 ink 153×75px≈43.7×21.4dp，
+            // 角标 23×27px≈6.6×7.7dp、红 #BA0C09、白字，垂直方向贴书法下沿）。
+            Row(verticalAlignment = Alignment.Bottom) {
                 Text(
                     text = calligraphy(shichen.name),
-                    fontSize = 22.sp,
-                    color = Color(0xFF2B1A13),
+                    fontSize = 23.sp,
+                    color = Color(0xFF0D0C0C),
                     fontFamily = CalligraphyFont,
                 )
                 Spacer(Modifier.width(3.dp))
                 Box(
                     modifier = Modifier
-                        .padding(top = 3.dp)
-                        .clip(RoundedCornerShape(2.dp))
-                        .background(Color(0xFFCF3B2E))
-                        .padding(horizontal = 2.dp, vertical = 1.dp),
+                        .padding(bottom = 1.dp)
+                        .clip(RoundedCornerShape(1.5.dp))
+                        .background(Color(0xFFBA0C09))
+                        .padding(horizontal = 0.5.dp, vertical = 0.25.dp),
                 ) {
-                    Text(shichen.name.first().toString(), fontSize = 7.sp, color = Color.White)
+                    Text(shichen.name.first().toString(), fontSize = 5.5.sp, color = Color.White)
                 }
             }
         },
