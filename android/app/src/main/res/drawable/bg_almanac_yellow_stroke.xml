@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 官方 res/drawable/bg_almanac_yellow_stroke.xml：2dp #F7D5B2 描边 + #FFF7ED 填充 -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android">
+    <stroke
+        android:width="2.0dip"
+        android:color="@color/off_color_F7D5B2" />
+    <solid android:color="@color/off_color_FFF7ED" />
+</shape>

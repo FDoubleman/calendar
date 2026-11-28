@@ -64,8 +64,14 @@ data class AlmanacDetail(
     val zhiWei: String,
     /** 冲煞，含干支，如「冲猪(己亥)煞东」。 */
     val chongSha: String,
+    /** 冲煞（无空格、无干支），如「冲猪煞东」；官方白话文页 `a().substring(0,2)+substring(6,8)`。 */
+    val chongShaPlain: String,
+    /** 冲煞白话解释（官方 `d.c()`，含换行）。 */
+    val chongShaExplain: String,
     /** 星宿，如「娄金狗」。 */
     val xingXiu: String,
+    /** 星宿全称，如「娄金狗宿星」（官方 `d.m()`）。 */
+    val xingXiuFull: String,
     /** 星宿吉凶。 */
     val xingXiuLucky: Boolean,
     /** 今日胎神，如「碓磨床房内东」。 */

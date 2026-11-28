@@ -44,6 +44,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.PlatformTextStyle
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Constraints
@@ -218,16 +220,18 @@ fun OfficialAlmanacPage(
                 .padding(start = 10.dp, end = 10.dp, top = 10.dp)
                 .clip(RoundedCornerShape(12.dp))
                 .background(White)
-                .clickable(onClick = onOpenGuide)
                 .padding(bottom = 12.dp),
         ) {
             Column(Modifier.fillMaxWidth()) {
-                Txt(
+                Text(
                     text = "每日黄历指南",
-                    size = 17f,
                     color = C2B2B2B,
-                    bold = true,
-                    lineHeight = 20.3f,
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.Bold,
+                    lineHeight = 20.3.sp,
+                    maxLines = 1,
+                    // 官方 tvTodayAlmanacTitle 显式 includeFontPadding="false"
+                    style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false)),
                     modifier = Modifier.padding(start = 12.dp, top = 10.dp),
                 )
                 Spacer(Modifier.height(12.dp))

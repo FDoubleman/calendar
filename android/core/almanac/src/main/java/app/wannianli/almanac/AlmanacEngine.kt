@@ -113,6 +113,20 @@ object AlmanacEngine {
     fun chongShaShort(dayNum: Int): String =
         "冲" + ZODIAC[(dayNum + 6).mod(12)] + " 煞" + FANGWEI[(dayNum + 3).mod(4)]
 
+    /** 冲煞（无空格无干支），如「冲猪煞东」：官方白话文页取 `a()` 的 [0,2)+[6,8)。 */
+    fun chongShaPlain(dayNum: Int): String =
+        "冲" + ZODIAC[(dayNum + 6).mod(12)] + "煞" + FANGWEI[(dayNum + 3).mod(4)]
+
+    /** 冲煞白话（官方 `d.c()`）：两行，方位后带「方」。 */
+    fun chongShaExplain(dayNum: Int): String {
+        val z = ZODIAC[(dayNum + 6).mod(12)]
+        val d = FANGWEI[(dayNum + 3).mod(4)]
+        return "本日对属" + z + "的人不太有利。\n本日煞神方位在" + d + "方，向" + d + "方行事要小心。"
+    }
+
+    /** 星宿全称，如「娄金狗宿星」（官方 `d.m()`）。 */
+    fun xingXiuFull(dayNum: Int): String = xingXiu(dayNum).first + "宿星"
+
     /** 彭祖百忌（天干一句 + 地支一句）。 */
     fun pengZu(dayNum: Int): String = PENGZU_GAN[dayNum.mod(10)] + " " + PENGZU_ZHI[dayNum.mod(12)]
 
@@ -213,7 +227,10 @@ object AlmanacEngine {
             jianChu = jianChu(monthIdx, dayNum),
             zhiWei = zhiWei(monthIdx, dayNum),
             chongSha = chongSha(dayNum),
+            chongShaPlain = chongShaPlain(dayNum),
+            chongShaExplain = chongShaExplain(dayNum),
             xingXiu = xingXiuName,
+            xingXiuFull = xingXiuFull(dayNum),
             xingXiuLucky = xingXiuLucky,
             taiShen = taiShen(dayNum),
             pengZu = pengZu(dayNum),

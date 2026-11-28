@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="utf-8"?>
+﻿<?xml version="1.0" encoding="utf-8"?>
 <!--
   官方「中华万年历」v10.1.0 黄历 Tab 用到的颜色 / 尺寸 / 文案。
   数值全部取自反编译产物 apktool_out/res/values/{colors,dimens,strings}.xml 与
@@ -91,4 +91,11 @@
     <string name="off_today_almanac_guide">每日黄历指南</string>
     <string name="off_tab_almanac">黄历</string>
     <string name="off_tab_fortune">好运</string>
+    <!-- 黄历「现代文（白话文）」页 -->
+    <color name="off_color_F7D5B2">#fff7d5b2</color>
+    <color name="off_color_FFF7ED">#fffff7ed</color>
+    <color name="off_color_8c3006">#ff8c3006</color>
+    <color name="off_color_dc915b">#ffdc915b</color>
+    <color name="off_color_4A923E">#ff4a923e</color>
+    <color name="off_color_d44429">#ffd44429</color>
 </resources>
