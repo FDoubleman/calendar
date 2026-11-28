@@ -356,7 +356,9 @@ private fun MonthGrid(
         LunarEngine.monthGrid(year, month, weekStart).chunked(7)
     }
     val cellHeight = areaHeight / weeks.size.coerceAtLeast(1)
-    Column(modifier = Modifier.fillMaxWidth()) {
+    // 官方 `MyMonthView`：`marginLeftAndRigh = 2dp`，`cellWidth = (viewWidth - 2*2dp)/7`
+    // （`MyMonthView.java:208`、`:2386`、绘制起点 `:1307`）。星期行仍是整宽 7 等分。
+    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp)) {
         weeks.forEach { week ->
             Row(Modifier.fillMaxWidth().height(cellHeight)) {
                 week.forEach { cell ->

@@ -245,6 +245,8 @@ private struct MonthGridView: View {
     }
 
     var body: some View {
+        // 官方 `MyMonthView`：`marginLeftAndRigh = 2dp`，`cellWidth = (viewWidth - 2*2dp)/7`
+        // （`MyMonthView.java:208`、`:2386`、绘制起点 `:1307`）。星期行仍是整宽 7 等分。
         VStack(spacing: 0) {
             ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
                 HStack(spacing: 0) {
@@ -262,6 +264,7 @@ private struct MonthGridView: View {
             }
             Spacer(minLength: 0)
         }
+        .padding(.horizontal, 2)
     }
 
     private var rows: [[MonthCell]] {
