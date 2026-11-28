@@ -429,7 +429,7 @@ private fun YiJiCard(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
-            Row(verticalAlignment = Alignment.Top, modifier = Modifier.padding(top = 8.13.dp, bottom = 10.dp)) {
+            Row(verticalAlignment = Alignment.Top, modifier = Modifier.padding(top = 8.13.dp, bottom = 6.4.dp)) {
                 Image(
                     painter = painterResource(R.drawable.huangli_img_yi),
                     contentDescription = null,
