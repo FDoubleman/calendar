@@ -65,12 +65,14 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -549,6 +551,13 @@ private val AvenirMedium = FontFamily(Font(R.font.avenir_medium))
 private val DayNumberFontSize = 25.sp
 
 /**
+ * R32：官方摘要卡/工具卡在 XML 里统一 `includeFontPadding="false"`（+ 必要时显式 lineHeight），
+ * Compose 默认会按系统字体度量加字体内边距，不同机型 CJK 字体度量不同会把后续卡片整体下推
+ * （真机 vs 模拟器实测累计差 63px）。摘要卡/工具卡文本用此样式固定行盒。
+ */
+private val NoFontPadding = PlatformTextStyle(includeFontPadding = false)
+
+/**
  * 官方文字基线（`MyMonthView.drawRow()`，jadx `common/MyMonthView.java`）：
  * - 行顶 `f16 = cellHeight * row + 1.5 * twodp`（`twodp` = 2dp）→ **行首 + 3dp**；`:1297`
  * - 公历号基线 `f27 = f16 + textSize_gongli + padding` = 行首 + 3 + 25 + 5 = **行首 + 33dp**；`:1414`
@@ -803,23 +812,27 @@ private fun AlmanacSummaryCard(
             .fillMaxWidth()
             .padding(horizontal = 10.dp)
             .clip(RoundedCornerShape(AppDimen.CardRadius))
-            .background(
-                Brush.verticalGradient(
-                    listOf(Color(0xFFFDF7EF), Color(0xFFFBF1E4)),
-                ).let { if (AppColor.isDark) Brush.verticalGradient(listOf(AppColor.WarmCardBg, AppColor.WarmCardBg)) else it },
-            )
-            .border(1.dp, AppColor.WarmCardBorder, RoundedCornerShape(AppDimen.CardRadius))
+            // R32：官方 `life_content_layout` 为纯色 `#fff8ec`（shape_solidColor），无描边；
+            // 旧实现用了 #FDF7EF→#FBF1E4 渐变 + 1dp 边框，真机采样卡内底色 (254,248,237)，
+            // 纯色 #FFF8EC 与之一致（截图色彩偏移前）。
+            .background(if (AppColor.isDark) AppColor.WarmCardBg else Color(0xFFFFF8EC))
             .clickable(onClick = onOpen)
-            .padding(horizontal = 14.dp, vertical = 10.dp),
+            // R32：官方卡内左右内边距 10dp（真机大字 ink 起点 78px = 卡左 35 + 43≈12.3dp，
+            // 含字形左侧留白），底部 padding 6dp（官方 inner paddingBottom 20px≈5.7dp）。
+            .padding(start = 10.dp, end = 10.dp, top = 10.dp, bottom = 9.dp),
     ) {
         Column {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = calligraphy(detail.day.lunarDisplay),
-                    fontSize = 33.sp,
-                    color = AppColor.AccentSoft,
-                    fontFamily = CalligraphyFont,
-                    fontWeight = FontWeight.Normal,
+                    // R32：官方大字行 ink 高 97px@3.5x ≈ 27.7dp，字号 30dp；旧实现 33sp 实测 ink 107px。
+                    style = TextStyle(
+                        fontSize = 30.sp,
+                        color = AppColor.AccentSoft,
+                        fontFamily = CalligraphyFont,
+                        fontWeight = FontWeight.Normal,
+                        platformStyle = NoFontPadding,
+                    ),
                 )
                 Spacer(Modifier.weight(1f))
                 // 「日程查询」按钮：官方为白底圆角矩形（不是胶囊）+ 日历图标。
@@ -835,7 +848,13 @@ private fun AlmanacSummaryCard(
                         .padding(horizontal = 4.dp, vertical = 3.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text("📅", fontSize = 20.sp)
+                    // R32：官方按钮左侧是位图日历图标（从原版真机截图抠出，深棕色线性图标），
+                    // 不是 emoji；emoji 在部分机型渲染成彩色/黑白字形，尺寸也不稳定。
+                    Image(
+                        painter = painterResource(R.drawable.home_summary_schedule),
+                        contentDescription = null,
+                        modifier = Modifier.size(20.dp),
+                    )
                     Spacer(Modifier.width(6.dp))
                     Text("日程查询", fontSize = 14.sp, color = Color(0xFF5C423A))
                     Spacer(Modifier.width(4.dp))
@@ -843,20 +862,23 @@ private fun AlmanacSummaryCard(
                 }
             }
 
-            // 行距对齐官方卡内节奏（真机实测：大字行底→干支 178px、干支→周次 258px，均相对卡顶）。
-            // 本卡大字 33sp 的行盒比官方 30sp 略高、按钮 29dp 又成为首行最高元素，
-            // 故此处 5dp/7dp 各收 1~2dp，把卡高拉回官方的 342px（97.7dp）。
-            Spacer(Modifier.height(4.dp))
+            // 行距对齐官方卡内节奏（真机 ink：大字底 1681 → 干支顶 1725 = 44px≈12.6dp；
+            // 干支底 1768 → 周次顶 1808 = 40px≈11.4dp）。
+            Spacer(Modifier.height(7.dp))
 
-            // 官方 `tv_festival`：干支 + 生肖（截图逐字为「丙午年 己亥月 丙午日[属马]」）
+            // 官方 `tv_festival`：干支 + 生肖（截图逐字为「丙午年 己亥月 丙午日[属马]」），
+            // 13dp / #888888（旧实现误用 #222）。
             Text(
                 text = "${detail.day.ganzhi.year}年 ${detail.day.ganzhi.month}月 " +
                     "${detail.day.ganzhi.day}日[属${detail.day.zodiac}]",
-                fontSize = 13.sp,
-                color = AppColor.TextPrimary,
+                style = TextStyle(
+                    fontSize = 13.sp,
+                    color = if (AppColor.isDark) AppColor.TextSecondary else Color(0xFF888888),
+                    platformStyle = NoFontPadding,
+                ),
             )
 
-            Spacer(Modifier.height(5.dp))
+            Spacer(Modifier.height(6.dp))
 
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
@@ -866,29 +888,53 @@ private fun AlmanacSummaryCard(
                         detail.day.weekName,
                         LunarEngine.daysBetween(today, date),
                     ),
-                    fontSize = 12.sp,
-                    color = AppColor.TextSecondary,
+                    // 官方 `tv_more_info`：13dp / #222222（旧实现 12sp / #8A8A8A）。
+                    style = TextStyle(
+                        fontSize = 13.sp,
+                        color = AppColor.TextPrimary,
+                        platformStyle = NoFontPadding,
+                    ),
                 )
-                Spacer(Modifier.weight(1f))
-                YiJiTag("宜", AppColor.YiGreen, AppColor.YiBg)
-                Spacer(Modifier.width(4.dp))
+                Spacer(Modifier.width(6.dp))
+                // 官方 `iv_home_yi` / `iv_home_ji`：18dp 位图印章，不是文字 tag。
+                Image(
+                    painter = painterResource(R.drawable.home_summary_yi),
+                    contentDescription = "宜",
+                    modifier = Modifier.size(18.dp),
+                )
+                Spacer(Modifier.width(2.dp))
                 Text(
                     // 官方：今天最多 3 词 / 6 码点；其它日期最多 2 词 / 4 码点（单字词跳过）。
                     text = homeYiJiDescription(detail.yi, if (isToday) 6 else 4, if (isToday) 3 else 2),
-                    fontSize = 11.5.sp,
-                    color = AppColor.YiGreen,
+                    style = TextStyle(
+                        fontSize = 13.sp,
+                        color = AppColor.TextPrimary,
+                        platformStyle = NoFontPadding,
+                    ),
                     maxLines = 1,
                 )
-                Spacer(Modifier.width(8.dp))
-                YiJiTag("忌", AppColor.JiRed, AppColor.JiBg)
-                Spacer(Modifier.width(4.dp))
+                Spacer(Modifier.width(6.dp))
+                Image(
+                    painter = painterResource(R.drawable.home_summary_ji),
+                    contentDescription = "忌",
+                    modifier = Modifier.size(18.dp),
+                )
+                Spacer(Modifier.width(2.dp))
                 Text(
                     text = homeYiJiDescription(detail.ji, if (isToday) 6 else 4, if (isToday) 3 else 2),
-                    fontSize = 11.5.sp,
-                    color = AppColor.JiRed,
+                    style = TextStyle(
+                        fontSize = 13.sp,
+                        color = AppColor.TextPrimary,
+                        platformStyle = NoFontPadding,
+                    ),
                     maxLines = 1,
                 )
-                Text(" ›", fontSize = 12.sp, color = AppColor.TextTertiary)
+                Spacer(Modifier.width(1.dp))
+                Image(
+                    painter = painterResource(R.drawable.ic_home_yi_ji_more),
+                    contentDescription = null,
+                    modifier = Modifier.size(11.dp),
+                )
             }
         }
     }
@@ -951,14 +997,6 @@ private fun homeYiJiDescription(words: List<String>, maxCodepoints: Int, maxWord
     return sb.toString()
 }
 
-@Composable
-private fun YiJiTag(text: String, color: Color, bg: Color) {
-    Box(
-        modifier = Modifier.size(17.dp).clip(RoundedCornerShape(4.dp)).background(bg),
-        contentAlignment = Alignment.Center,
-    ) { Text(text, fontSize = 10.sp, color = color) }
-}
-
 // ------------------------------------------------------------------ 三小卡
 
 @Composable
@@ -978,7 +1016,7 @@ private fun MiniCardsRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = 10.dp, end = 10.dp, top = 5.dp, bottom = 10.dp),
+            .padding(start = 10.dp, end = 10.dp, top = 5.dp, bottom = 7.dp),
     ) {
         WeatherMiniCard(Modifier.weight(1f), weather, onOpenWeather)
         Row(Modifier.weight(1f)) {
@@ -1005,7 +1043,7 @@ private fun MiniCardBox(
                     .let { if (AppColor.isDark) Brush.verticalGradient(listOf(AppColor.WarmCardBg, AppColor.WarmCardBg)) else it },
             )
             .clickable(onClick = onClick)
-            .padding(start = 8.dp, end = 8.dp, top = topPadding, bottom = 6.dp),
+            .padding(start = 8.dp, end = 8.dp, top = topPadding, bottom = 9.dp),
         content = content,
     )
 }
@@ -1223,30 +1261,60 @@ private fun ToolsGrid(
     onOpenAuspicious: () -> Unit,
     onOpenCompass: () -> Unit,
 ) {
+    // R32：逐项对齐官方 `layout_calendar_tools_card.xml` / `view_calendar_tools_item.xml`：
+    // - 卡片：左右 10dp、白底 r12、paddingBottom 12dp（官方无描边）
+    // - 标题：18dp bold #222，行高 25dp，marginTop 12dp，marginStart 12dp
+    // - 更多：14dp #aaa + 右箭头 11dp，槽高 44dp，paddingStart 10dp、marginEnd 10dp
+    // - 格子：marginTop 14dp、左右 4dp；图标 48dp；文字 14dp / #222 60% / 行高 20dp / 距图标 5dp
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 10.dp)
             .clip(RoundedCornerShape(AppDimen.CardRadius))
-            .background(AppColor.CardBg)
-            .border(1.dp, AppColor.WarmCardBorder, RoundedCornerShape(AppDimen.CardRadius))
-            .padding(vertical = 12.dp),
+            .background(AppColor.CardBg),
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 12.dp, end = 10.dp, top = 12.dp)
+                .height(44.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text("实用工具", fontSize = 16.sp, color = AppColor.TextPrimary, fontWeight = FontWeight.Medium)
+            Text(
+                "实用工具",
+                style = TextStyle(
+                    fontSize = 18.sp,
+                    color = AppColor.TextPrimary,
+                    fontWeight = FontWeight.Bold,
+                    platformStyle = NoFontPadding,
+                ),
+            )
             Spacer(Modifier.weight(1f))
-            Text("更多 ›", fontSize = 11.sp, color = AppColor.TextTertiary)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    "更多",
+                    style = TextStyle(
+                        fontSize = 14.sp,
+                        color = Color(0xFFAAAAAA),
+                        platformStyle = NoFontPadding,
+                    ),
+                )
+                Spacer(Modifier.width(2.dp))
+                Image(
+                    painter = painterResource(R.drawable.ic_home_card_more_gray),
+                    contentDescription = null,
+                    modifier = Modifier.size(11.dp),
+                )
+            }
         }
-        Spacer(Modifier.height(12.dp))
-        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
+        Spacer(Modifier.height(14.dp))
+        Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp)) {
             ToolItem(R.drawable.ic_tool_festival, "节日节气", Modifier.weight(1f), onOpenFestivalList)
             ToolItem(R.drawable.ic_tool_calculator, "日期计算", Modifier.weight(1f), onOpenDateCalc)
             ToolItem(R.drawable.ic_tool_ji, "吉日查询", Modifier.weight(1f), onOpenAuspicious)
             ToolItem(R.drawable.ic_tool_luopan, "罗盘", Modifier.weight(1f), onOpenCompass)
         }
+        Spacer(Modifier.height(12.dp))
     }
 }
 
@@ -1258,16 +1326,26 @@ private fun ToolItem(
     onClick: () -> Unit,
 ) {
     Column(
-        modifier = modifier.clickable(onClick = onClick).padding(vertical = 4.dp),
+        modifier = modifier.clickable(onClick = onClick),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Image(
             painter = painterResource(iconRes),
             contentDescription = label,
-            modifier = Modifier.size(50.dp),
+            modifier = Modifier.size(48.dp),
         )
         Spacer(Modifier.height(5.dp))
-        Text(label, fontSize = 11.5.sp, color = AppColor.TextPrimary, maxLines = 1)
+        Text(
+            label,
+            style = TextStyle(
+                fontSize = 14.sp,
+                color = Color(0x99222222),
+                lineHeight = 20.sp,
+                platformStyle = NoFontPadding,
+            ),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 
