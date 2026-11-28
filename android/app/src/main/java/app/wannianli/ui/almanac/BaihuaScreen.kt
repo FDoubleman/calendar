@@ -12,6 +12,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInParent
 import kotlinx.coroutines.delay
@@ -215,6 +217,7 @@ private fun BaihuaTopBar(onBack: () -> Unit, onShare: () -> Unit) {
             maxLines = 1,
             modifier = Modifier
                 .weight(1f)
+                .offset(y = (-0.86).dp)
                 .padding(horizontal = 4.dp),
         )
         // include_almanac_share_action：30dp 图标 + 2dp + 15dp「分享」，paddingStart 4dp / end 12dp
@@ -308,12 +311,8 @@ private fun BaihuaSection(section: BaihuaSection, explain: (String) -> String?) 
 
     // ---- 说明（15dp #666，padding 10/5dp，上间距 10dp，行间距 +5dp）
     if (section.desc.isNotEmpty()) {
-        Text(
+        DescText(
             text = section.desc,
-            color = OfficialBaihuaColor.DescText,
-            fontSize = 15.sp,
-            lineHeight = 26.5.sp,
-            style = OfficialBaihuaText,
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 10.dp)
@@ -351,7 +350,7 @@ private fun BaihuaSection(section: BaihuaSection, explain: (String) -> String?) 
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 10.dp, vertical = 5.dp),
+                            .padding(start = 10.dp, end = 10.dp, top = 5.dp, bottom = 5.71.dp),
                     ) {
                         // 官方「值」= 15dp TextView：行盒 20.3dp（71px），墨迹在盒内居中
                         Box(
@@ -374,15 +373,10 @@ private fun BaihuaSection(section: BaihuaSection, explain: (String) -> String?) 
                                 modifier = Modifier.offset(y = (-1.14).dp),
                             )
                         }
-                        // 官方 value 与 desc 间距 2dp(7px)；Compose 文本盒自带 4px 上留白，这里回补\n                        Spacer(Modifier.height(2.dp))
+                        // 官方 value 与 desc 间距 2dp(7px)；Compose 文本盒自带 4px 上留白，这里回补
+                        Spacer(Modifier.height(1.43.dp))
                         val desc = entry.desc ?: explain(entry.value)
-                        Text(
-                            text = if (desc.isNullOrEmpty()) "无" else desc,
-                            color = OfficialBaihuaColor.DescText,
-                            fontSize = 15.sp,
-                            lineHeight = 26.5.sp,
-                            style = OfficialBaihuaText,
-                        )
+                        DescText(text = if (desc.isNullOrEmpty()) "无" else desc)
                     }
                 }
             }
@@ -390,23 +384,25 @@ private fun BaihuaSection(section: BaihuaSection, explain: (String) -> String?) 
     }
 }
 
-/** 官方 `bg_almanac_yellow_stroke`：2dp #F7D5B2 描边 + #FFF7ED 填充 + 四角 `ic_almanac_corner_*`。 */
+/**
+ * 官方 `bg_almanac_yellow_stroke`：2dp #F7D5B2 描边 + #FFF7ED 填充 + 四角 `ic_almanac_corner_*`。
+ *
+ * 走 `BoxScope.matchParentSize()`：外层 Box 的高度由内容决定，滚动容器里 `fillMaxSize()` 会塌成 0。
+ */
 @Composable
-private fun YellowStrokeCard() {
-    Box(Modifier.fillMaxSize()) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(OfficialBaihuaColor.ContentBg)
-                .border(2.dp, OfficialBaihuaColor.Band),
-        )
-        // 四角装饰（官方 4 张 87px PNG，24.86dp）
+private fun androidx.compose.foundation.layout.BoxScope.YellowStrokeCard() {
+    Box(
+        modifier = Modifier
+            .matchParentSize()
+            .background(OfficialBaihuaColor.ContentBg)
+            .border(2.dp, OfficialBaihuaColor.Band),
+    )
+    Box(Modifier.matchParentSize()) {
+        // 四角装饰（官方 4 张 87px PNG，按密度换算 29dp）
         CornerImages()
     }
 }
 
-@Composable
-private fun BoxScopeCorner() = Unit
 
 @Composable
 private fun androidx.compose.foundation.layout.BoxScope.CornerImages() {
@@ -543,14 +539,38 @@ private object OfficialBaihuaColor {
 /** 官方是 `TextView`（includeFontPadding=true），字形基线比 Compose 默认低约 3px。 */
 private val OfficialBaihuaText = TextStyle(
     platformStyle = PlatformTextStyle(includeFontPadding = true),
-    // 去掉最后一行下方的字体留白，与官方 TextView 行盒高度一致
-    lineHeightStyle = androidx.compose.ui.text.style.LineHeightStyle(
-        alignment = androidx.compose.ui.text.style.LineHeightStyle.Alignment.Center,
-        trim = androidx.compose.ui.text.style.LineHeightStyle.Trim.LastLineBottom,
-    ),
 )
 
 /** 单行「值」：官方 TextView 行盒 = 20.3dp（71px），字形在其中垂直居中。 */
 private val OfficialBaihuaValueText = TextStyle(
     platformStyle = PlatformTextStyle(includeFontPadding = false),
 )
+/**
+ * 说明文字（官方 `TextView`：15dp + `lineSpacingExtra 5dp`）。
+ *
+ * Compose 段落的最后一行盒比官方 TextView 高约 4px（字体下沿留白），
+ * 这里用自定义 Layout 把上报高度裁掉 4px（绘制不受影响），使后续内容与官方同高。
+ */
+@Composable
+private fun DescText(text: String, modifier: Modifier = Modifier) {
+    val shrinkPx = 4 // 4 物理像素（不是 4dp）
+    Layout(
+        content = {
+            Text(
+                text = text,
+                color = OfficialBaihuaColor.DescText,
+                fontSize = 15.sp,
+                lineHeight = 26.5.sp,
+                style = OfficialBaihuaText,
+            )
+        },
+        modifier = modifier,
+    ) { measurables, constraints ->
+        val placeable = measurables.first().measure(
+            androidx.compose.ui.unit.Constraints(maxWidth = constraints.maxWidth),
+        )
+        layout(constraints.maxWidth, (placeable.height - shrinkPx).coerceAtLeast(0)) {
+            placeable.place(0, 0)
+        }
+    }
+}
