@@ -879,15 +879,43 @@ private object ChineseYearText {
 
 /** 用系统 TTS 朗读当日宜忌（官方为音频节目，此处用本地 TTS 兜底）。 */
 private object AudioSpeaker {
+    private var tts: android.speech.tts.TextToSpeech? = null
+    private val handler = android.os.Handler(android.os.Looper.getMainLooper())
+
+    /**
+     * 用系统 TTS 朗读当日宜忌（官方为音频节目流，离线版做等价兜底）。
+     *
+     * 注意：`TextToSpeech` 的初始化是异步的，必须等 `onInit(SUCCESS)` 之后才能
+     * `setLanguage` / `speak`，否则 logcat 会报 "not bound to TTS engine"（R36 实测踩到）。
+     */
     fun speak(context: android.content.Context, detail: AlmanacDetail) {
+        val appContext = context.applicationContext
         val text = "农历${detail.day.lunarDisplay}。宜：${detail.yi.joinToString("，")}。忌：${detail.ji.joinToString("，")}。"
         runCatching {
-            val tts = android.speech.tts.TextToSpeech(context) { }
-            tts.language = java.util.Locale.CHINESE
-            tts.speak(text, android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "almanac")
-            android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ tts.stop(); tts.shutdown() }, 25_000)
+            tts?.stop()
+            tts?.shutdown()
+            tts = null
+            handler.post {
+                var engine: android.speech.tts.TextToSpeech? = null
+                engine = android.speech.tts.TextToSpeech(appContext) { status ->
+                    if (status == android.speech.tts.TextToSpeech.SUCCESS) {
+                        runCatching {
+                            engine?.language = java.util.Locale.SIMPLIFIED_CHINESE
+                            engine?.speak(text, android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "almanac")
+                        }.onFailure {
+                            Toast.makeText(appContext, "朗读不可用", Toast.LENGTH_SHORT).show()
+                        }
+                    } else {
+                        Toast.makeText(appContext, "朗读不可用", Toast.LENGTH_SHORT).show()
+                        engine?.shutdown()
+                    }
+                }
+                tts = engine
+                // 官方音频约 20~40s，这里 45s 后释放，避免长驻占用引擎
+                handler.postDelayed({ engine?.stop(); engine?.shutdown(); if (tts === engine) tts = null }, 45_000)
+            }
         }.onFailure {
-            Toast.makeText(context, "朗读不可用", Toast.LENGTH_SHORT).show()
+            Toast.makeText(appContext, "朗读不可用", Toast.LENGTH_SHORT).show()
         }
     }
 }
