@@ -1,0 +1,361 @@
+import SwiftUI
+
+struct CalendarScreen: View {
+    @Binding var selection: Int
+    @State private var selectedDate: SolarDate = CalendarScreen.initialDate
+    @State private var currentMonthID: Int? = CalendarScreen.monthID(for: CalendarScreen.initialDate)
+    @State private var showMonthPicker = false
+
+    private static let baseYear = 1901
+    private static let monthCount = 200 * 12
+
+    /// 标题右侧「年月下拉」白圆的直径。
+    ///
+    /// 反编译原版（`fragment_ecalendar2.xml` + `ETIconButtonTextView.java`）：
+    /// `tv_arrow_down` 是 `ETIconButtonTextView`，`buttonType=36` → `ic_home_calendar_more.png`，
+    /// 布局里写 `layout_width/height=dp_14`、`layout_marginStart=4dp`、`translationY=2dp`。
+    /// 但真机/官方 iOS 截图里这个白圆明显比 14dp 大一圈（约 20pt，与 18sp 标题几乎等高），
+    /// 按 14dp 铺会显得「太小、看不清三角」。这里按原版观感渲染 20pt；
+    /// 位图本身是 42×42（3x = 14pt），放大到 20pt 仍是纯白圆 + 实心三角，边缘不会糊。
+    private static let monthDropDiameter: CGFloat = 20
+
+    /// 调试用：`-month 2027-01` 直接落到指定年月（便于自动化截图，复核 5/6 行月份切换）。
+    private static var debugMonth: (year: Int, month: Int)? {
+        let args = ProcessInfo.processInfo.arguments
+        guard let idx = args.firstIndex(of: "-month"), idx + 1 < args.count else { return nil }
+        let parts = args[idx + 1].split(separator: "-")
+        guard parts.count == 2,
+              let year = Int(parts[0]), let month = Int(parts[1]),
+              (baseYear...(baseYear + monthCount / 12 - 1)).contains(year),
+              (1...12).contains(month) else { return nil }
+        return (year, month)
+    }
+
+    /// 调试用：`-select 2026-11-20` 预选某一天，便于截图「今日未选中 + 其它日期选中」状态。
+    private static var debugSelectedDate: SolarDate? {
+        let args = ProcessInfo.processInfo.arguments
+        guard let idx = args.firstIndex(of: "-select"), idx + 1 < args.count else { return nil }
+        let parts = args[idx + 1].split(separator: "-")
+        guard parts.count == 3,
+              let year = Int(parts[0]), let month = Int(parts[1]), let day = Int(parts[2]),
+              (baseYear...(baseYear + monthCount / 12 - 1)).contains(year),
+              (1...12).contains(month),
+              (1...SolarDate.daysInMonth(year, month)).contains(day) else { return nil }
+        return SolarDate(year, month, day)
+    }
+
+    private static var initialDate: SolarDate {
+        if let d = debugSelectedDate { return d }
+        if let m = debugMonth { return SolarDate(m.year, m.month, 1) }
+        return .today
+    }
+
+    private static func monthID(for date: SolarDate) -> Int {
+        (date.year - baseYear) * 12 + (date.month - 1)
+    }
+
+    private static func date(fromMonthID id: Int) -> (year: Int, month: Int) {
+        let clamped = min(max(id, 0), monthCount - 1)
+        return (baseYear + clamped / 12, clamped % 12 + 1)
+    }
+
+    private var activeMonthID: Int { currentMonthID ?? Self.monthID(for: .today) }
+
+    private var shownYear: Int { Self.date(fromMonthID: activeMonthID).year }
+    private var shownMonth: Int { Self.date(fromMonthID: activeMonthID).month }
+
+    /// 调试用：`-scroll cards` 启动后把卡片区滚到顶，等价于「用户把月历整块上滑出屏幕」，
+    /// 用于自动化截图验证整页滚动（与 `-tab` / `-month` / `-select` 同一套调试入口）。
+    private static var debugScrollToCards: Bool {
+        let args = ProcessInfo.processInfo.arguments
+        guard let idx = args.firstIndex(of: "-scroll"), idx + 1 < args.count else { return false }
+        return args[idx + 1] == "cards"
+    }
+
+    private static let cardsAnchor = "calendar.cards"
+
+    var body: some View {
+        VStack(spacing: 0) {
+            topBar
+
+            // 与官方 `VerticalPagerView` 一致：顶栏（红条）固定，其下「星期行 + 月历网格 + 卡片」
+            // 属于同一条纵向滚动流。上滑时月历整块跟着滚出顶部，而不是把月历钉死在顶上、
+            // 只让下方卡片区在一条窄缝里滚。
+            //
+            // 官方是「月历屏 ↔ 日页屏」两屏结构（`VerticalPagerView`）：收起后日页占满整屏，
+            // 所以月历能 100% 滚出视野。这里用「卡片区至少一屏高」等价实现：内容再短，
+            // 也能把月历整块顶出去，而不是滚到一半卡住、顶上永远压着几行日期。
+            GeometryReader { geo in
+                ScrollViewReader { proxy in
+                    ScrollView(.vertical, showsIndicators: false) {
+                        VStack(spacing: 0) {
+                            weekHeader
+                            monthPager
+
+                            VStack(spacing: 10) {
+                                NavigationLink(value: AppRoute.day(selectedDate)) {
+                                    AlmanacSummaryCard(date: selectedDate)
+                                }
+                                .buttonStyle(.plain)
+                                MiniCardsRow(date: selectedDate, selection: $selection)
+                                ToolsGrid()
+                                NavigationLink(value: AppRoute.wellness) {
+                                    WellnessCard()
+                                }
+                                .buttonStyle(.plain)
+                                UpcomingFestivalsCard(date: selectedDate)
+                            }
+                            .padding(.top, 6)
+                            .padding(.bottom, 90)
+                            .frame(minHeight: geo.size.height, alignment: .top)
+                            .id(Self.cardsAnchor)
+                        }
+                    }
+                    .scrollBounceBehavior(.basedOnSize)
+                    .task {
+                        guard Self.debugScrollToCards else { return }
+                        // 等首帧布局完成再滚，否则 scrollTo 找不到锚点。
+                        try? await Task.sleep(for: .milliseconds(400))
+                        proxy.scrollTo(Self.cardsAnchor, anchor: .top)
+                    }
+                }
+            }
+        }
+        .background(AppColor.cardBg)
+        .sheet(isPresented: $showMonthPicker) {
+            MonthPickerSheet(year: shownYear, month: shownMonth) { year, month in
+                showMonthPicker = false
+                currentMonthID = Self.monthID(for: SolarDate(year, month, 1))
+                selectedDate = SolarDate(year, month, min(selectedDate.day, SolarDate.daysInMonth(year, month)))
+            }
+        }
+        .onChange(of: currentMonthID) { _, newValue in
+            guard let newValue else { return }
+            let m = Self.date(fromMonthID: newValue)
+            if selectedDate.year != m.year || selectedDate.month != m.month {
+                selectedDate = SolarDate(m.year, m.month, min(selectedDate.day, SolarDate.daysInMonth(m.year, m.month)))
+            }
+        }
+    }
+
+    // MARK: - 顶栏
+
+    private var topBar: some View {
+        RedTopBar(height: Metrics.titleBarHeight) {
+            HStack(spacing: 0) {
+                NavigationLink(value: AppRoute.wellness) {
+                    Image("ic_header_wellness")
+                        .resizable()
+                        .interpolation(.high)
+                        .aspectRatio(contentMode: .fit)
+                        .frame(height: 28)
+                }
+                .buttonStyle(.plain)
+
+                Spacer()
+
+                Button {
+                    showMonthPicker = true
+                } label: {
+                    // 官方 fragment_ecalendar2.xml：标题 18sp + 4dp 间距 + 下拉白圆。
+                    HStack(spacing: 4) {
+                        Text(String(format: "%d年%02d月", shownYear, shownMonth))
+                            .font(.system(size: 18, weight: .medium))
+                            .foregroundStyle(.white)
+                            .accessibilityIdentifier("calendar.monthTitle")
+                        ApkIconView(.calendarMore, size: Self.monthDropDiameter)
+                    }
+                }
+                .buttonStyle(.plain)
+
+                Spacer()
+
+                // 官方右上角只有「＋」；回今天由标题选择器的「回到本月」承担。
+                NavigationLink(value: AppRoute.add) {
+                    ApkIconView(.add)
+                }
+                .buttonStyle(.plain)
+            }
+        }
+    }
+
+    private var weekHeader: some View {
+        HStack(spacing: 0) {
+            ForEach(Array(["日", "一", "二", "三", "四", "五", "六"].enumerated()), id: \.offset) { index, label in
+                Text(label)
+                    .font(.system(size: 14))
+                    .foregroundStyle(index == 0 || index == 6 ? AppColor.weekendRed : AppColor.textPrimary)
+                    .frame(maxWidth: .infinity)
+                    .accessibilityIdentifier("calendar.weekLabel.\(index)")
+            }
+        }
+        .padding(.top, 1)
+        .padding(.bottom, 1)
+        .background(AppColor.cardBg)
+    }
+
+    private var monthPager: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            LazyHStack(spacing: 0) {
+                ForEach(0..<Self.monthCount, id: \.self) { id in
+                    let m = Self.date(fromMonthID: id)
+                    MonthGridView(
+                        year: m.year,
+                        month: m.month,
+                        areaHeight: Metrics.monthAreaHeight,
+                        selectedDate: selectedDate,
+                        onSelect: { cell in
+                            // 与官方一致：点补位日期 → 翻到它所在的月并选中，而不是选中一个看不见的日子。
+                            selectedDate = cell.info.date
+                            if !cell.inCurrentMonth {
+                                currentMonthID = Self.monthID(for: cell.info.date)
+                            }
+                        }
+                    )
+                    .frame(maxWidth: .infinity)
+                    .containerRelativeFrame(.horizontal)
+                    .id(id)
+                }
+            }
+            .scrollTargetLayout()
+        }
+        .scrollTargetBehavior(.paging)
+        .scrollPosition(id: $currentMonthID)
+        .frame(height: Metrics.monthAreaHeight)
+    }
+}
+
+// MARK: - 月历网格
+
+private struct MonthGridView: View {
+    let year: Int
+    let month: Int
+    /// 固定区高，行高按当月行数均分（官方 `MyMonthView.cellHeight = 320dp / 行数`）。
+    let areaHeight: CGFloat
+    let selectedDate: SolarDate
+    let onSelect: (MonthCell) -> Void
+
+    private var cells: [MonthCell] {
+        LunarEngine.monthGrid(year, month, weekStart: .sunday)
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
+                HStack(spacing: 0) {
+                    ForEach(row) { cell in
+                        DayCellView(cell: cell, selectedDate: selectedDate, onSelect: onSelect)
+                            .frame(maxWidth: .infinity)
+                    }
+                }
+                .frame(height: rowHeight)
+            }
+            Spacer(minLength: 0)
+        }
+    }
+
+    private var rows: [[MonthCell]] {
+        stride(from: 0, to: cells.count, by: 7).map { Array(cells[$0..<min($0 + 7, cells.count)]) }
+    }
+
+    private var rowHeight: CGFloat {
+        areaHeight / CGFloat(max(rows.count, 1))
+    }
+}
+
+/// 日期单元格 —— 视觉状态严格对齐官方 `MyMonthView.drawRow()`
+/// （jadx 证据：`common/MyMonthView.java:1314-1392`，另见 docs/02 §3.2）。
+///
+/// | 状态 | 底/框 | 公历号 | 农历小字 |
+/// |---|---|---|---|
+/// | 今日 + 选中 | `#D03D3D` 实心圆角块（1.5pt 同色描边） | 白 | 白 |
+/// | 今日 + 未选中 | `#D03D3D` 50% 透明实心块（同色描边 50%） | 白 | 白 |
+/// | 选中 + 非今日 | 无底，`#D03D3D` 1.5pt 描边圆角框 | 正常色（周末红/平日黑） | 正常色（节日绿/节气红） |
+/// | 普通 | 无 | 同上 | 同上 |
+///
+/// 几何：`cell_ad_width(44pt) + 2.5 * 2pt = 49pt` 宽，高约 50pt，圆角 8pt。
+private struct DayCellView: View {
+    let cell: MonthCell
+    let selectedDate: SolarDate
+    let onSelect: (MonthCell) -> Void
+
+    private static let highlightWidth: CGFloat = 49
+    private static let highlightHeight: CGFloat = 50
+
+    private var label: DayLabel { FestivalRepository.shared.labelOf(cell.info) }
+    private var holiday: HolidayStatus? { FestivalRepository.shared.holidayStatusOf(cell.info.date) }
+    private var isToday: Bool { cell.info.date == .today }
+    private var isSelectedToday: Bool { isToday && cell.info.date == selectedDate }
+    private var isSelectedOnly: Bool { !isToday && cell.info.date == selectedDate }
+
+    private var dayColor: Color {
+        if isToday { return .white }
+        if !cell.inCurrentMonth { return AppColor.outOfMonth }
+        let weekday = cell.info.date.dayOfWeek
+        if weekday == 6 || weekday == 7 { return AppColor.weekendRed }
+        return AppColor.textPrimary
+    }
+
+    private var labelColor: Color {
+        if isToday { return .white }
+        guard cell.inCurrentMonth else { return AppColor.outOfMonth }
+        switch label.kind {
+        case .importantFestival, .festival: return AppColor.festivalGreen
+        case .solarTerm, .seasonal: return AppColor.solarTermRed
+        // 农历初一的月名：官方按节气红（type=2）绘制（MyMonthView.java:2619-2624、docs/02 §3.3）
+        case .lunarMonth: return AppColor.solarTermRed
+        case .lunarDay: return AppColor.lunarDay
+        }
+    }
+
+    var body: some View {
+        Button {
+            onSelect(cell)
+        } label: {
+            ZStack {
+                highlight
+                VStack(spacing: 1) {
+                    Text("\(cell.info.date.day)")
+                        .font(.system(size: 22))
+                        .foregroundStyle(dayColor)
+                    Text(label.text)
+                        .font(.system(size: 11.5))
+                        .foregroundStyle(labelColor)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                        .offset(y: -4)
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .overlay(alignment: .topTrailing) {
+                if let holiday, cell.inCurrentMonth {
+                    Text(holiday == .rest ? "休" : "班")
+                        .font(.system(size: 7.5))
+                        .foregroundStyle(.white)
+                        .frame(width: 13, height: 13)
+                        .background(holiday == .rest ? AppColor.weekendRed : AppColor.textTertiary)
+                        .clipShape(RoundedRectangle(cornerRadius: 3, style: .continuous))
+                        .padding(.top, 6)
+                        .padding(.trailing, 6)
+                }
+            }
+        }
+        .buttonStyle(.plain)
+    }
+
+    @ViewBuilder
+    private var highlight: some View {
+        let shape = RoundedRectangle(cornerRadius: 8, style: .continuous)
+        if isToday {
+            let tint = isSelectedToday ? AppColor.accent : AppColor.accent.opacity(0.5)
+            shape
+                .fill(tint)
+                .overlay(shape.stroke(tint, lineWidth: 1.5))
+                .frame(width: Self.highlightWidth, height: Self.highlightHeight)
+        } else if isSelectedOnly {
+            shape
+                .stroke(AppColor.accent, lineWidth: 1.5)
+                .frame(width: Self.highlightWidth, height: Self.highlightHeight)
+        }
+    }
+}

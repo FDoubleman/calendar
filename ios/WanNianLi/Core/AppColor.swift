@@ -1,0 +1,65 @@
+import SwiftUI
+import UIKit
+
+/// 设计 token（与 Android 版 `AppColor` 同值），支持深色模式：
+/// 每个色值都是动态色，跟随系统外观自动切换，无需在每个页面写两套。
+enum AppColor {
+    static let primary = Color.dynamic(light: 0xC04943, dark: 0xB5433C)
+    static let primaryDark = Color.dynamic(light: 0xA83C37, dark: 0x8E332E)
+    static let accent = Color.dynamic(light: 0xD03D3D, dark: 0xE4554B)
+    static let accentSoft = Color.dynamic(light: 0xD64E2F, dark: 0xE3705A)
+
+    static let festivalGreen = Color.dynamic(light: 0x24A44F, dark: 0x4FC46F)
+    static let solarTermRed = Color.dynamic(light: 0xEB3C3C, dark: 0xFF6B6B)
+    static let weekendRed = Color.dynamic(light: 0xD03F3F, dark: 0xE9695F)
+
+    static let textPrimary = Color.dynamic(light: 0x222222, dark: 0xE9E9E9)
+    static let textSecondary = Color.dynamic(light: 0x8A8A8A, dark: 0xA0A0A0)
+    static let textTertiary = Color.dynamic(light: 0xB5B5B5, dark: 0x6E6E6E)
+    static let outOfMonth = Color.dynamic(light: 0xC8C8C8, dark: 0x4A4A4A)
+    static let lunarDay = Color.dynamic(light: 0x666666, dark: 0xA0A0A0)
+
+    static let pageBg = Color.dynamic(light: 0xF6F6F6, dark: 0x121212)
+    static let cardBg = Color.dynamic(light: 0xFFFFFF, dark: 0x1E1E1E)
+    static let warmCardBg = Color.dynamic(light: 0xFDF6EE, dark: 0x2A2019)
+    static let warmCardBorder = Color.dynamic(light: 0xF2E3D2, dark: 0x3A2E24)
+    static let divider = Color.dynamic(light: 0xEDEDED, dark: 0x2C2C2C)
+
+    /// 底部 Tab 栏顶部细线：官方 `layout_main_tab.xml` 的 `tab_line_view`（高 1px、色 `#E6E6E6`）。
+    static let tabBarLine = Color.dynamic(light: 0xE6E6E6, dark: 0x2C2C2C)
+
+    static let yiGreen = Color.dynamic(light: 0x3E9B56, dark: 0x5FD07E)
+    static let jiRed = Color.dynamic(light: 0xC94A3F, dark: 0xE9695F)
+    static let yiBg = Color.dynamic(light: 0xEAF6EC, dark: 0x1B2B1F)
+    static let jiBg = Color.dynamic(light: 0xFBEDEB, dark: 0x2E1C1A)
+}
+
+extension Color {
+    init(hex: UInt32, alpha: Double = 1.0) {
+        self.init(
+            .sRGB,
+            red: Double((hex >> 16) & 0xFF) / 255.0,
+            green: Double((hex >> 8) & 0xFF) / 255.0,
+            blue: Double(hex & 0xFF) / 255.0,
+            opacity: alpha
+        )
+    }
+
+    /// 随系统浅色/深色切换的动态颜色。
+    static func dynamic(light: UInt32, dark: UInt32) -> Color {
+        Color(UIColor { trait in
+            trait.userInterfaceStyle == .dark ? UIColor(hexValue: dark) : UIColor(hexValue: light)
+        })
+    }
+}
+
+extension UIColor {
+    convenience init(hexValue: UInt32) {
+        self.init(
+            red: CGFloat((hexValue >> 16) & 0xFF) / 255.0,
+            green: CGFloat((hexValue >> 8) & 0xFF) / 255.0,
+            blue: CGFloat(hexValue & 0xFF) / 255.0,
+            alpha: 1.0
+        )
+    }
+}

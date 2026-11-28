@@ -1,0 +1,184 @@
+package app.wannianli.weather
+
+import app.wannianli.lunar.SolarDate
+
+/** 城市（和风 LocationID / GeoAPI 返回结构）。 */
+data class City(
+    val id: String,
+    val name: String,
+    val adm1: String = "",
+    val adm2: String = "",
+) {
+    /** 「北京市 海淀」这类完整名称（自动去重，如 adm1=北京市 / adm2=北京 / name=海淀）。 */
+    val fullName: String
+        get() {
+            if (adm1.isBlank() && adm2.isBlank()) return name
+            val parts = LinkedHashSet<String>()
+            if (adm1.isNotBlank()) parts += adm1
+            if (adm2.isNotBlank() && !adm1.contains(adm2) && adm2 != name) parts += adm2
+            if (name.isNotBlank() && !adm1.contains(name)) parts += name
+            return if (parts.isEmpty()) name else parts.joinToString(" ")
+        }
+
+    companion object {
+        val BEIJING = City("101010100", "北京", "北京", "北京")
+    }
+}
+
+/** 实时天气。 */
+data class WeatherNow(
+    val temp: Int,
+    val feelsLike: Int,
+    val text: String,
+    val icon: String,
+    val windDir: String,
+    val windScale: String,
+    val windSpeed: Int,
+    val humidity: Int,
+    val pressure: Int,
+    val visibility: Int,
+    val obsTime: String,
+) {
+    /** 观测时间「HH:mm」（API 返回 ISO8601，如 2026-11-27T19:48+08:00）。 */
+    val obsTimeLabel: String
+        get() = obsTime.substringAfter('T', "").take(5).takeIf { it.length == 5 } ?: "--:--"
+}
+
+/** 逐小时预报。 */
+data class HourlyForecast(
+    val hour: Int,
+    val timeLabel: String,
+    val temp: Int,
+    val text: String,
+    val icon: String,
+    val pop: Int,
+    /** 风力等级文本，如「1-3」（用于 24h 风力条）。 */
+    val windScale: String = "",
+)
+
+/** 逐日预报。 */
+data class DailyForecast(
+    val date: SolarDate,
+    val tempMax: Int,
+    val tempMin: Int,
+    val textDay: String,
+    val iconDay: String,
+    val textNight: String,
+    val iconNight: String,
+    val windDirDay: String,
+    val windScaleDay: String,
+    val sunrise: String,
+    val sunset: String,
+    val moonrise: String,
+    val moonset: String,
+    val moonPhase: String,
+    val uvIndex: Int,
+    val humidity: Int,
+    val precip: Double,
+)
+
+/** 生活指数。 */
+data class LifeIndex(
+    val type: Int,
+    val name: String,
+    val level: Int,
+    val category: String,
+    val text: String,
+) {
+    /** 「运动指数」→「运动」。 */
+    val shortName: String get() = name.removeSuffix("指数")
+}
+
+/** 空气质量。 */
+data class AirQuality(
+    val aqi: Int,
+    val category: String,
+    val pm25: Int,
+    val pm10: Int,
+    val primary: String = "",
+) {
+    /** AQI 分级（0 优 / 1 良 / 2 轻度 / 3 中度 / 4 重度 / 5 严重）。 */
+    val level: Int
+        get() = when {
+            aqi <= 50 -> 0
+            aqi <= 100 -> 1
+            aqi <= 150 -> 2
+            aqi <= 200 -> 3
+            aqi <= 300 -> 4
+            else -> 5
+        }
+}
+
+/** 气象预警。 */
+data class WeatherWarning(
+    val title: String,
+    val severity: String,
+    val text: String,
+)
+
+/** 一次完整刷新拿到的天气快照。 */
+data class WeatherSnapshot(
+    val city: City,
+    val now: WeatherNow,
+    val hourly: List<HourlyForecast>,
+    val daily: List<DailyForecast>,
+    /** 未来 30 日（用于「趋势」卡；和风免费套餐提供 30d）。 */
+    val daily30: List<DailyForecast> = emptyList(),
+    val indices: List<LifeIndex>,
+    val air: AirQuality?,
+    val warnings: List<WeatherWarning>,
+    val updateTimeMillis: Long,
+) {
+    val today: DailyForecast? get() = daily.firstOrNull()
+    val tomorrow: DailyForecast? get() = daily.getOrNull(1)
+}
+
+/** 天气图标（和风 icon code → emoji 与语义）。 */
+object WeatherIcon {
+
+    /**
+     * 和风天气图标码分组（见官方 docs：100x 晴/云、3xx 雨、4xx 雪、5xx 雾霾沙尘、9xx 冷热）。
+     *
+     * 返回 emoji，用于在没有美术资源时给出直观图标。
+     */
+    fun emoji(code: String, night: Boolean = false): String {
+        val c = code.toIntOrNull() ?: 999
+        return when (c) {
+            100, 150 -> if (night || c >= 150) "🌙" else "☀️"
+            101, 151 -> "🌤️"
+            102, 152 -> "🌤️"
+            103, 153 -> "⛅"
+            104 -> "☁️"
+            in 300..399 -> when (c) {
+                304 -> "⛈️"
+                302, 303 -> "⛈️"
+                313 -> "🌧️"
+                400 -> "🌨️"
+                else -> "🌧️"
+            }
+            in 400..499 -> "❄️"
+            in 500..515 -> "🌫️"
+            900 -> "🔥"
+            901 -> "🥶"
+            else -> "🌡️"
+        }
+    }
+
+    /** 白天 / 夜间（依据 icon code 区间）。 */
+    fun isNight(code: String): Boolean = code.toIntOrNull()?.let { it in 150..153 } ?: false
+
+    /** 天气大类，用于背景渐变。 */
+    fun category(code: String): WeatherCategory {
+        val c = code.toIntOrNull() ?: 999
+        return when {
+            c in 100..103 || c in 150..153 -> WeatherCategory.CLEAR
+            c == 104 -> WeatherCategory.CLOUDY
+            c in 300..399 -> WeatherCategory.RAIN
+            c in 400..499 -> WeatherCategory.SNOW
+            c in 500..515 -> WeatherCategory.HAZE
+            else -> WeatherCategory.UNKNOWN
+        }
+    }
+}
+
+enum class WeatherCategory { CLEAR, CLOUDY, RAIN, SNOW, HAZE, UNKNOWN }

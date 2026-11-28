@@ -1,0 +1,13 @@
+{
+  "images": [
+    {
+      "filename": "icon_huangli_book.png",
+      "idiom": "universal",
+      "scale": "3x"
+    }
+  ],
+  "info": {
+    "author": "xcode",
+    "version": 1
+  }
+}

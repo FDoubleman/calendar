@@ -1,0 +1,15 @@
+[Unit]
+Description=WanLianLi Calendar API
+After=network.target
+
+[Service]
+Type=simple
+User=root
+WorkingDirectory=/opt/wanlianli
+ExecStart=/usr/bin/python3 /opt/wanlianli/app.py --host 127.0.0.1 --port 8081 --db /opt/wanlianli/data/wanlianli.db
+Restart=always
+RestartSec=3
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=multi-user.target

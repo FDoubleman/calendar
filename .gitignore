@@ -1,0 +1,33 @@
+# macOS / editors
+.DS_Store
+*.log
+.idea/
+*.iml
+
+# 反编译 APK 产物（体积大，按 docs/09 可重新生成）
+/jadx_out/
+/raw/
+/apk_extract/
+/manifest_tree.txt
+
+# 临时对照截图（正式截图在 android/screenshots、ios/screenshots）
+/compare/
+
+# Android 构建产物与本机配置
+/android/.gradle/
+/android/.kotlin/
+/android/local.properties
+/android/build/
+/android/**/build/
+/android/app/release/
+
+# iOS 构建产物与 Xcode 用户数据
+/ios/build/
+/ios/DerivedData/
+/ios/**/xcuserdata/
+/ios/**/*.xcuserstate
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/

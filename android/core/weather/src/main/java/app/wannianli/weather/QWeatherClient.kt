@@ -1,0 +1,365 @@
+package app.wannianli.weather
+
+import app.wannianli.lunar.SolarDate
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import java.io.IOException
+import java.util.concurrent.TimeUnit
+
+/** 和风天气返回非 200 的 code 时抛出。 */
+class QWeatherException(val code: String, message: String) : IOException("和风天气错误 $code: $message")
+
+/**
+ * 和风天气客户端（QWeather v7 API）。
+ *
+ * - 实时：`/v7/weather/now`
+ * - 逐小时：`/v7/weather/24h`
+ * - 逐日：`/v7/weather/3d|7d|15d`（套餐决定可用天数）
+ * - 生活指数：`/v7/indices/1d?type=0`
+ * - 空气质量：`/v7/air/now`
+ * - 预警：`/v7/warning/now`
+ * - 城市搜索：GeoAPI `/v2/city/lookup`
+ *
+ * 所有方法都是 `suspend`，内部切到 [Dispatchers.IO]；解析用 kotlinx.serialization，
+ * 对未知字段与缺省值宽容（和风会按套餐增减字段）。
+ */
+class QWeatherClient(
+    private val key: String,
+    private val baseUrl: String = DEFAULT_BASE_URL,
+    private val geoBaseUrl: String = DEFAULT_GEO_URL,
+) {
+    /** OkHttp 实例保持在模块内部，避免把 okhttp 泄漏到调用方（app）的编译类路径。 */
+    private val httpClient: OkHttpClient = defaultHttpClient()
+
+    companion object {
+        /**
+         * 和风的「公共 API Host」。新注册账号会分配专属 Host
+         * （形如 `abc123xyz.re.qweatherapi.com`），届时通过构造参数覆盖即可。
+         */
+        const val DEFAULT_BASE_URL = "https://devapi.qweather.com"
+        const val DEFAULT_GEO_URL = "https://geoapi.qweather.com"
+
+        fun defaultHttpClient(): OkHttpClient = OkHttpClient.Builder()
+            .connectTimeout(10, TimeUnit.SECONDS)
+            .readTimeout(15, TimeUnit.SECONDS)
+            .retryOnConnectionFailure(true)
+            .build()
+    }
+
+    private val json = Json {
+        ignoreUnknownKeys = true
+        isLenient = true
+        coerceInputValues = true
+        explicitNulls = false
+    }
+
+    // ------------------------------------------------------------------ 公共 API
+
+    suspend fun now(cityId: String): WeatherNow = request("/v7/weather/now", cityId).let { body ->
+        val dto = json.decodeFromString<NowResponse>(body)
+        checkCode(dto.code)
+        dto.now?.toModel() ?: throw QWeatherException(dto.code ?: "?", "now 为空")
+    }
+
+    suspend fun hourly24(cityId: String): List<HourlyForecast> {
+        val dto = json.decodeFromString<HourlyResponse>(request("/v7/weather/24h", cityId))
+        checkCode(dto.code)
+        return dto.hourly.orEmpty().mapNotNull { it.toModel() }
+    }
+
+    suspend fun daily(cityId: String, days: Int = 15): List<DailyForecast> {
+        val path = when {
+            days >= 30 -> "/v7/weather/30d"
+            days >= 15 -> "/v7/weather/15d"
+            days >= 7 -> "/v7/weather/7d"
+            else -> "/v7/weather/3d"
+        }
+        val dto = json.decodeFromString<DailyResponse>(request(path, cityId))
+        checkCode(dto.code)
+        return dto.daily.orEmpty().mapNotNull { it.toModel() }
+    }
+
+    suspend fun indices(cityId: String, type: Int = 0): List<LifeIndex> {
+        val dto = json.decodeFromString<IndicesResponse>(
+            request("/v7/indices/1d", cityId, mapOf("type" to type.toString())),
+        )
+        checkCode(dto.code)
+        return dto.daily.orEmpty().map {
+            LifeIndex(
+                type = it.type?.toIntOrNull() ?: 0,
+                name = it.name.orEmpty(),
+                level = it.level?.toIntOrNull() ?: 0,
+                category = it.category.orEmpty(),
+                text = it.text.orEmpty(),
+            )
+        }.filter { it.name.isNotBlank() }
+    }
+
+    suspend fun air(cityId: String): AirQuality? {
+        val dto = json.decodeFromString<AirResponse>(request("/v7/air/now", cityId))
+        if (dto.code != "200") return null
+        val now = dto.now ?: return null
+        return AirQuality(
+            aqi = now.aqi?.toIntOrNull() ?: -1,
+            category = now.category.orEmpty(),
+            pm25 = now.pm2p5?.toIntOrNull() ?: -1,
+            pm10 = now.pm10?.toIntOrNull() ?: -1,
+            primary = now.primary.orEmpty(),
+        )
+    }
+
+    suspend fun warnings(cityId: String): List<WeatherWarning> {
+        val dto = json.decodeFromString<WarningResponse>(request("/v7/warning/now", cityId))
+        if (dto.code != "200") return emptyList()
+        return dto.warning.orEmpty().map {
+            WeatherWarning(
+                title = it.title.orEmpty(),
+                severity = it.severityColor.orEmpty(),
+                text = it.text.orEmpty(),
+            )
+        }
+    }
+
+    /** 城市搜索（支持中文名、拼音、经纬度 `lon,lat`）。 */
+    suspend fun searchCity(keyword: String): List<City> {
+        require(keyword.isNotBlank()) { "关键词不能为空" }
+        val url = (geoBaseUrl + "/v2/city/lookup").toHttpUrl().newBuilder()
+            .addQueryParameter("location", keyword)
+            .addQueryParameter("number", "10")
+            .addQueryParameter("key", key)
+            .build()
+        val body = fetch(url.toString())
+        val dto = json.decodeFromString<GeoResponse>(body)
+        if (dto.code != "200") {
+            if (dto.code == "404") return emptyList()
+            throw QWeatherException(dto.code ?: "?", "城市搜索失败")
+        }
+        return dto.location.orEmpty().map {
+            City(
+                id = it.id.orEmpty(),
+                name = it.name.orEmpty(),
+                adm1 = it.adm1.orEmpty(),
+                adm2 = it.adm2.orEmpty(),
+            )
+        }.filter { it.id.isNotBlank() }
+    }
+
+    // ------------------------------------------------------------------- 内部
+
+    private suspend fun request(path: String, cityId: String, extra: Map<String, String> = emptyMap()): String {
+        val builder = (baseUrl + path).toHttpUrl().newBuilder()
+            .addQueryParameter("location", cityId)
+            .addQueryParameter("key", key)
+        extra.forEach { (k, v) -> builder.addQueryParameter(k, v) }
+        return fetch(builder.build().toString())
+    }
+
+    private suspend fun fetch(url: String): String = withContext(Dispatchers.IO) {
+        // 不要手动设置 Accept-Encoding：交给 OkHttp 透明解压 gzip
+        val request = Request.Builder().url(url).build()
+        httpClient.newCall(request).execute().use { response ->
+            val text = response.body?.string().orEmpty()
+            if (!response.isSuccessful && text.isBlank()) {
+                throw QWeatherException(response.code.toString(), "HTTP ${response.code}")
+            }
+            text
+        }
+    }
+
+    private fun checkCode(code: String?) {
+        when (code) {
+            "200" -> return
+            "204" -> return // 该地区暂无数据
+            "401" -> throw QWeatherException("401", "认证失败：key 无效或与 API Host 不匹配")
+            "402" -> throw QWeatherException("402", "超过访问次数或余额不足")
+            "403" -> throw QWeatherException("403", "无访问权限（当前套餐不含该接口）")
+            "404" -> throw QWeatherException("404", "查询的地区不存在")
+            "429" -> throw QWeatherException("429", "请求过于频繁")
+            else -> throw QWeatherException(code ?: "?", "未知错误")
+        }
+    }
+
+    // ------------------------------------------------------------------- DTO
+
+    @Serializable
+    private data class NowResponse(
+        val code: String? = null,
+        val updateTime: String? = null,
+        val now: NowDto? = null,
+    )
+
+    @Serializable
+    private data class NowDto(
+        val obsTime: String? = null,
+        val temp: String? = null,
+        val feelsLike: String? = null,
+        val icon: String? = null,
+        val text: String? = null,
+        val wind360: String? = null,
+        val windDir: String? = null,
+        val windScale: String? = null,
+        val windSpeed: String? = null,
+        val humidity: String? = null,
+        val pressure: String? = null,
+        val vis: String? = null,
+    ) {
+        fun toModel(): WeatherNow = WeatherNow(
+            temp = temp?.toIntOrNull() ?: 0,
+            feelsLike = feelsLike?.toIntOrNull() ?: 0,
+            text = text.orEmpty(),
+            icon = icon.orEmpty(),
+            windDir = windDir.orEmpty(),
+            windScale = windScale.orEmpty(),
+            windSpeed = windSpeed?.toIntOrNull() ?: 0,
+            humidity = humidity?.toIntOrNull() ?: 0,
+            pressure = pressure?.toIntOrNull() ?: 0,
+            visibility = vis?.toIntOrNull() ?: 0,
+            obsTime = obsTime.orEmpty(),
+        )
+    }
+
+    @Serializable
+    private data class HourlyResponse(
+        val code: String? = null,
+        val hourly: List<HourlyDto>? = null,
+    )
+
+    @Serializable
+    private data class HourlyDto(
+        val fxTime: String? = null,
+        val temp: String? = null,
+        val icon: String? = null,
+        val text: String? = null,
+        val pop: String? = null,
+        val windScale: String? = null,
+    ) {
+        fun toModel(): HourlyForecast? {
+            val time = fxTime ?: return null
+            val hour = time.substringAfter('T').take(2).toIntOrNull() ?: return null
+            return HourlyForecast(
+                hour = hour,
+                timeLabel = "%02d:00".format(hour),
+                temp = temp?.toIntOrNull() ?: 0,
+                text = text.orEmpty(),
+                icon = icon.orEmpty(),
+                pop = pop?.toIntOrNull() ?: 0,
+                windScale = windScale.orEmpty(),
+            )
+        }
+    }
+
+    @Serializable
+    private data class DailyResponse(
+        val code: String? = null,
+        val daily: List<DailyDto>? = null,
+    )
+
+    @Serializable
+    private data class DailyDto(
+        val fxDate: String? = null,
+        val tempMax: String? = null,
+        val tempMin: String? = null,
+        val iconDay: String? = null,
+        val textDay: String? = null,
+        val iconNight: String? = null,
+        val textNight: String? = null,
+        val windDirDay: String? = null,
+        val windScaleDay: String? = null,
+        val sunrise: String? = null,
+        val sunset: String? = null,
+        val moonrise: String? = null,
+        val moonset: String? = null,
+        val moonPhase: String? = null,
+        val uvIndex: String? = null,
+        val humidity: String? = null,
+        val precip: String? = null,
+    ) {
+        fun toModel(): DailyForecast? {
+            val date = fxDate?.split('-')?.takeIf { it.size == 3 }?.mapNotNull { it.toIntOrNull() }
+                ?.takeIf { it.size == 3 } ?: return null
+            return DailyForecast(
+                date = SolarDate(date[0], date[1], date[2]),
+                tempMax = tempMax?.toIntOrNull() ?: 0,
+                tempMin = tempMin?.toIntOrNull() ?: 0,
+                textDay = textDay.orEmpty(),
+                iconDay = iconDay.orEmpty(),
+                textNight = textNight.orEmpty(),
+                iconNight = iconNight.orEmpty(),
+                windDirDay = windDirDay.orEmpty(),
+                windScaleDay = windScaleDay.orEmpty(),
+                sunrise = sunrise.orEmpty(),
+                sunset = sunset.orEmpty(),
+                moonrise = moonrise.orEmpty(),
+                moonset = moonset.orEmpty(),
+                moonPhase = moonPhase.orEmpty(),
+                uvIndex = uvIndex?.toIntOrNull() ?: 0,
+                humidity = humidity?.toIntOrNull() ?: 0,
+                precip = precip?.toDoubleOrNull() ?: 0.0,
+            )
+        }
+    }
+
+    @Serializable
+    private data class IndicesResponse(
+        val code: String? = null,
+        val daily: List<IndexDto>? = null,
+    )
+
+    @Serializable
+    private data class IndexDto(
+        val date: String? = null,
+        val type: String? = null,
+        val name: String? = null,
+        val level: String? = null,
+        val category: String? = null,
+        val text: String? = null,
+    )
+
+    @Serializable
+    private data class AirResponse(
+        val code: String? = null,
+        val now: AirDto? = null,
+    )
+
+    @Serializable
+    private data class AirDto(
+        val aqi: String? = null,
+        val category: String? = null,
+        @SerialName("pm2p5") val pm2p5: String? = null,
+        val pm10: String? = null,
+        val primary: String? = null,
+    )
+
+    @Serializable
+    private data class WarningResponse(
+        val code: String? = null,
+        val warning: List<WarningDto>? = null,
+    )
+
+    @Serializable
+    private data class WarningDto(
+        val title: String? = null,
+        val severityColor: String? = null,
+        val text: String? = null,
+    )
+
+    @Serializable
+    private data class GeoResponse(
+        val code: String? = null,
+        val location: List<GeoDto>? = null,
+    )
+
+    @Serializable
+    private data class GeoDto(
+        val name: String? = null,
+        val id: String? = null,
+        val adm1: String? = null,
+        val adm2: String? = null,
+    )
+}

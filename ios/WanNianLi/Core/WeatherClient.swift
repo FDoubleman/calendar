@@ -1,0 +1,265 @@
+import Foundation
+
+// MARK: - 模型
+
+struct WeatherHourly: Identifiable, Hashable {
+    let id = UUID()
+    let hour: Int
+    let temp: Int
+    let text: String
+    let icon: String
+    let pop: Int
+    /// 风力文本，如「1-3」，用于 24h 风力条。
+    let windScale: String
+
+    /// 「1-3」→ 3
+    var windLevel: Int {
+        windScale.split(whereSeparator: { $0 == "-" || $0 == "~" })
+            .compactMap { Int($0.trimmingCharacters(in: .whitespaces)) }
+            .max() ?? 1
+    }
+}
+
+struct WeatherDaily: Identifiable, Hashable {
+    let id = UUID()
+    let date: SolarDate
+    let tempMax: Int
+    let tempMin: Int
+    let textDay: String
+    let iconDay: String
+    let textNight: String
+    let windDir: String
+    let windScale: String
+    let sunrise: String
+    let sunset: String
+    let moonrise: String
+    let moonset: String
+    let moonPhase: String
+    let uvIndex: Int
+    let humidity: Int
+}
+
+struct WeatherIndex: Identifiable, Hashable {
+    let id = UUID()
+    let type: Int
+    let name: String
+    let category: String
+}
+
+struct WeatherAir: Hashable {
+    let aqi: Int
+    let category: String
+    let pm25: Int
+    let pm10: Int
+    var level: Int {
+        switch aqi {
+        case ..<51: return 0
+        case ..<101: return 1
+        case ..<151: return 2
+        case ..<201: return 3
+        case ..<301: return 4
+        default: return 5
+        }
+    }
+}
+
+struct WeatherWarning: Identifiable, Hashable {
+    let id = UUID()
+    let title: String
+    let text: String
+}
+
+struct WeatherFull {
+    let city: WeatherCity
+    let now: WeatherNow
+    let hourly: [WeatherHourly]
+    let daily: [WeatherDaily]
+    let indices: [WeatherIndex]
+    let air: WeatherAir?
+    let warnings: [WeatherWarning]
+    /// 未来 30 日（趋势卡）。
+    let daily30: [WeatherDaily]
+}
+
+enum WeatherIconMap {
+    static func emoji(_ code: String, night: Bool = false) -> String {
+        guard let c = Int(code) else { return "🌡️" }
+        switch c {
+        case 100, 150: return (night || c >= 150) ? "🌙" : "☀️"
+        case 101, 102, 151, 152: return "🌤️"
+        case 103, 153: return "⛅"
+        case 104: return "☁️"
+        case 300...399: return [304, 302, 303].contains(c) ? "⛈️" : "🌧️"
+        case 400...499: return "❄️"
+        case 500...515: return "🌫️"
+        default: return "🌡️"
+        }
+    }
+
+    static func isNight(_ code: String) -> Bool {
+        guard let c = Int(code) else { return false }
+        return (150...153).contains(c)
+    }
+}
+
+// MARK: - 客户端
+
+/// 和风天气客户端（与 Android 版同接口、同 key 机制）。
+final class WeatherClient {
+    static let shared = WeatherClient()
+
+    /// 与 Android 版一致的公共 API Host；新账号换成专属 Host 即可。
+    private let baseURL = "https://devapi.qweather.com"
+    private let geoURL = "https://geoapi.qweather.com"
+    private let key = "5988e16bce934153b7692af4070391cc"
+
+    private let session: URLSession = {
+        let config = URLSessionConfiguration.default
+        config.timeoutIntervalForRequest = 15
+        return URLSession(configuration: config)
+    }()
+
+    struct ApiError: LocalizedError {
+        let code: String
+        var errorDescription: String? {
+            switch code {
+            case "401": return "天气服务认证失败（key 与 Host 不匹配）"
+            case "402": return "天气接口调用次数已用完"
+            case "403": return "当前套餐不支持该数据"
+            case "404": return "该城市暂无天气数据"
+            case "429": return "请求过于频繁"
+            default: return "天气加载失败（\(code)）"
+            }
+        }
+    }
+
+    private func get(_ path: String, _ query: [String: String], base: String? = nil) async throws -> [String: Any] {
+        var components = URLComponents(string: (base ?? baseURL) + path)!
+        components.queryItems = query.map { URLQueryItem(name: $0.key, value: $0.value) } + [URLQueryItem(name: "key", value: key)]
+        let (data, _) = try await session.data(from: components.url!)
+        guard let json = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+            throw ApiError(code: "parse")
+        }
+        let code = json["code"] as? String ?? "?"
+        if code != "200" && code != "204" { throw ApiError(code: code) }
+        return json
+    }
+
+    func load(city: WeatherCity) async throws -> WeatherFull {
+        async let nowJson = get("/v7/weather/now", ["location": city.id])
+        async let hourlyJson = get("/v7/weather/24h", ["location": city.id])
+        async let dailyJson = get("/v7/weather/15d", ["location": city.id])
+        async let daily30Json = try? get("/v7/weather/30d", ["location": city.id])
+        async let indicesJson = get("/v7/indices/1d", ["location": city.id, "type": "0"])
+        async let airJson = try? get("/v7/air/now", ["location": city.id])
+        async let warnJson = try? get("/v7/warning/now", ["location": city.id])
+
+        let now = parseNow(try await nowJson)
+        let hourly = parseHourly(try await hourlyJson)
+        let daily = parseDaily(try await dailyJson)
+        let daily30 = (try await daily30Json).map(parseDaily) ?? []
+        let indices = parseIndices(try await indicesJson)
+        let air = (try await airJson).flatMap(parseAir)
+        let warnings = (try await warnJson).map(parseWarnings) ?? []
+
+        return WeatherFull(
+            city: city, now: now, hourly: hourly, daily: daily, indices: indices,
+            air: air, warnings: warnings, daily30: daily30
+        )
+    }
+
+    private func parseNow(_ json: [String: Any]) -> WeatherNow {
+        let now = json["now"] as? [String: Any] ?? [:]
+        func int(_ k: String) -> Int { Int(now[k] as? String ?? "") ?? 0 }
+        func str(_ k: String) -> String { now[k] as? String ?? "" }
+        return WeatherNow(
+            temp: int("temp"), feelsLike: int("feelsLike"), text: str("text"), icon: str("icon"),
+            windDir: str("windDir"), windScale: str("windScale"), humidity: int("humidity"),
+            visibility: int("vis"), obsTime: str("obsTime")
+        )
+    }
+
+    private func parseHourly(_ json: [String: Any]) -> [WeatherHourly] {
+        (json["hourly"] as? [[String: Any]] ?? []).compactMap { item in
+            guard let time = item["fxTime"] as? String else { return nil }
+            let hourPart = time.split(separator: "T").last.map { String($0.prefix(2)) } ?? "0"
+            return WeatherHourly(
+                hour: Int(hourPart) ?? 0,
+                temp: Int(item["temp"] as? String ?? "") ?? 0,
+                text: item["text"] as? String ?? "",
+                icon: item["icon"] as? String ?? "",
+                pop: Int(item["pop"] as? String ?? "") ?? 0,
+                windScale: item["windScale"] as? String ?? ""
+            )
+        }
+    }
+
+    private func parseDaily(_ json: [String: Any]) -> [WeatherDaily] {
+        (json["daily"] as? [[String: Any]] ?? []).compactMap { item in
+            guard let fx = item["fxDate"] as? String else { return nil }
+            let parts = fx.split(separator: "-").compactMap { Int($0) }
+            guard parts.count == 3 else { return nil }
+            return WeatherDaily(
+                date: SolarDate(parts[0], parts[1], parts[2]),
+                tempMax: Int(item["tempMax"] as? String ?? "") ?? 0,
+                tempMin: Int(item["tempMin"] as? String ?? "") ?? 0,
+                textDay: item["textDay"] as? String ?? "",
+                iconDay: item["iconDay"] as? String ?? "",
+                textNight: item["textNight"] as? String ?? "",
+                windDir: item["windDirDay"] as? String ?? "",
+                windScale: item["windScaleDay"] as? String ?? "",
+                sunrise: item["sunrise"] as? String ?? "",
+                sunset: item["sunset"] as? String ?? "",
+                moonrise: item["moonrise"] as? String ?? "",
+                moonset: item["moonset"] as? String ?? "",
+                moonPhase: item["moonPhase"] as? String ?? "",
+                uvIndex: Int(item["uvIndex"] as? String ?? "") ?? 0,
+                humidity: Int(item["humidity"] as? String ?? "") ?? 0
+            )
+        }
+    }
+
+    private func parseIndices(_ json: [String: Any]) -> [WeatherIndex] {
+        (json["daily"] as? [[String: Any]] ?? []).compactMap { item in
+            guard let name = item["name"] as? String else { return nil }
+            return WeatherIndex(
+                type: Int(item["type"] as? String ?? "") ?? 0,
+                name: name,
+                category: item["category"] as? String ?? ""
+            )
+        }
+    }
+
+    private func parseAir(_ json: [String: Any]) -> WeatherAir? {
+        guard let now = json["now"] as? [String: Any] else { return nil }
+        return WeatherAir(
+            aqi: Int(now["aqi"] as? String ?? "") ?? -1,
+            category: now["category"] as? String ?? "",
+            pm25: Int(now["pm2p5"] as? String ?? "") ?? -1,
+            pm10: Int(now["pm10"] as? String ?? "") ?? -1
+        )
+    }
+
+    private func parseWarnings(_ json: [String: Any]) -> [WeatherWarning] {
+        (json["warning"] as? [[String: Any]] ?? []).map {
+            WeatherWarning(title: $0["title"] as? String ?? "", text: $0["text"] as? String ?? "")
+        }
+    }
+
+    /// 经纬度反查城市（GeoAPI 支持 `lon,lat`）。
+    func cityByLocation(latitude: Double, longitude: Double) async throws -> WeatherCity? {
+        try await searchCity(String(format: "%.6f,%.6f", longitude, latitude)).first
+    }
+
+    func searchCity(_ keyword: String) async throws -> [WeatherCity] {
+        let json = try await get("/v2/city/lookup", ["location": keyword, "number": "10"], base: geoURL)
+        return (json["location"] as? [[String: Any]] ?? []).compactMap { item in
+            guard let id = item["id"] as? String, let name = item["name"] as? String else { return nil }
+            return WeatherCity(
+                id: id, name: name,
+                adm1: item["adm1"] as? String ?? "",
+                adm2: item["adm2"] as? String ?? ""
+            )
+        }
+    }
+}
