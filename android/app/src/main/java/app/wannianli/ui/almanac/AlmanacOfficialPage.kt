@@ -573,7 +573,7 @@ private fun HuangLiItemCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clickable(onClick = onOpenBaihua)
-                    .padding(start = 0.dp, end = 0.dp, top = 8.86.dp, bottom = 9.14.dp),
+                    .padding(start = 0.dp, end = 0.dp, top = 8.86.dp, bottom = 7.71.dp),
             )
             HLine(0.5.dp, C985F1C)
             HLine(2.dp, CC28237_50, top = 2.dp)
@@ -627,7 +627,8 @@ private fun HuangLiItemCard(
             HLine(Hairline, CC28237_70)
 
             // 三栏明细（163dp）：胎神+吉神 | 彭祖 | 建除+凶神
-            Row(Modifier.fillMaxWidth().height(163.dp)) {
+            // 与真机基线对齐：方位区（74dp）与三栏之间的留白比 Compose 默认多约 5px
+            Row(Modifier.fillMaxWidth().padding(top = 1.43.dp).height(163.dp)) {
                 Column(Modifier.weight(1f).fillMaxHeight()) {
                     DetailCell("今日胎神", detail.taiShen, Modifier.weight(59f), onOpenBaihua, lines = 1)
                     HLine(Hairline, CC28237_70)
@@ -715,7 +716,18 @@ private fun QuadCell(title: String, value: String, modifier: Modifier = Modifier
         verticalArrangement = Arrangement.Center,
     ) {
         Txt(text = title, size = 16f, color = CRed, lineHeight = 21.4f, maxLines = 1)
-        Txt(text = value, size = 15f, color = C333, lineHeight = 20.3f, maxLines = 1, modifier = Modifier.padding(top = 1.dp))
+        // 官方 tv_value：15dp + lineSpacingMultiplier 1.2 → 行盒 71px(20.3dp)；
+        // Compose 单行行盒实测 75px，这里用固定高度盒把多出的 4px 去掉
+        Box(Modifier.padding(top = 1.dp).height(20.3.dp), contentAlignment = Alignment.Center) {
+            Txt(
+                text = value,
+                size = 15f,
+                color = C333,
+                lineHeight = 20.3f,
+                maxLines = 1,
+                modifier = Modifier.offset(y = (-1.14).dp),
+            )
+        }
     }
 }
 

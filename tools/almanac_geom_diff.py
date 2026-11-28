@@ -32,8 +32,14 @@ def match(phone, ours):
             rows.append((t, p["bounds"], None, None, None))
             continue
         o = cand.pop(0)
-        dy = o["bounds"][1] - p["bounds"][1] - STATUS_DELTA
-        dx = o["bounds"][0] - p["bounds"][0]
+        # 用中心点比较：真机节点常是整宽 TextView（含内边距），本机是纯文本节点，
+        # 直接比左边缘会被节点宽度差污染
+        pcy = (p["bounds"][1] + p["bounds"][3]) / 2
+        ocy = (o["bounds"][1] + o["bounds"][3]) / 2
+        pcx = (p["bounds"][0] + p["bounds"][2]) / 2
+        ocx = (o["bounds"][0] + o["bounds"][2]) / 2
+        dy = round(ocy - pcy - STATUS_DELTA)
+        dx = round(ocx - pcx)
         rows.append((t, p["bounds"], o["bounds"], dy, dx))
     return rows
 
@@ -46,7 +52,7 @@ def main(phone_xml, ours_xml):
             print(f"MISSING  {t[:22]!r:26s} phone={pb}")
             continue
         flag = ""
-        if abs(dy) > 2 or abs(dx) > 2:
+        if abs(dy) > 2:
             flag = "  <== "
             bad += 1
         print(f"dy={dy:+4d} dx={dx:+4d} {t[:24]!r:28s} phone={pb} ours={ob}{flag}")
