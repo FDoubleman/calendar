@@ -436,7 +436,7 @@ private struct MonthGridView: View {
 /// | 普通 | 无 | 同上 | 同上 |
 ///
 /// 几何：`cell_ad_width(44pt) + 2.5 * 2pt = 49pt` 宽，高 51pt（5 行月）/50pt（6 行月），
-/// 距行顶 2pt，圆角 8pt（`MyMonthView.java:1330-1370`）。
+/// 距行首 5pt，圆角 8pt（`MyMonthView.java:1297`、`:1341`、`:1353`、`:1366`）。
 /// 字体：日号 `assets/avenir_medium.ttf` 25pt（`MyMonthView.Init()` / `textSize_gongli_m`），
 /// 农历小字系统字体 12pt（`textSize_nongli_m`）；颜色 `color_gongli/color_nongli = #000000`。
 private struct DayCellView: View {
@@ -449,7 +449,10 @@ private struct DayCellView: View {
     private static let highlightWidth: CGFloat = 49
     private static let highlightHeight: CGFloat = 51
     private static let highlightHeightCompact: CGFloat = 50
-    private static let highlightTop: CGFloat = 2
+    /// 框顶 = 行首 + `twodp * 1.5 + twodp` = 行首 + 5pt（`MyMonthView.java:1297`、`:1341`）。
+    /// 旧值 2pt 只取了 `twodp`，漏掉行首的 `1.5 * twodp`，导致框整体偏上 3pt、
+    /// 小字距下边框只剩 6pt（官方恒为 9pt）—— R31 反馈的「节日贴边框」即此。
+    private static let highlightTop: CGFloat = 5
     /// 官方基线：行顶 + 3 + 25 + 5 = 33pt（日号）、+ 12 + 2 = 47pt（小字）。
     /// 换算成 Text 行盒顶部偏移，数值经模拟器像素对照校准。
     private static let dayNumberTopOffset: CGFloat = 8.2

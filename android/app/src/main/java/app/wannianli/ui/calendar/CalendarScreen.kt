@@ -53,8 +53,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -508,15 +513,36 @@ private fun MonthGrid(
 }
 
 /**
- * 官方格子几何（`MyMonthView.java:1330-1370`）：
- * 高亮块宽 `cell_ad_width(44dp) + 2.5*2dp = 49dp`，高 `51dp`（5 行月）/`50dp`（6 行月），
- * 距行顶 `2dp`，圆角 8dp。
+ * 官方格子几何（`MyMonthView.java:1297`、`:1341`、`:1353`、`:1366`）：
+ *
+ * ```java
+ * f16  = twodp * 1.5f + cellHeight * row;                    // 行顶 = 行首 + 3dp
+ * f18  = cell_ad_width + twodp * 2.5f;                       // 宽 = 44 + 5 = 49dp
+ * top  = twodp + f16;                                        // 框顶 = 行首 + 3 + 2 = 5dp
+ * bot  = textSize_gongli + f16 + padding + textSize_nongli
+ *        + gongliToNongli + padding + twodp * 2;              // 行首 + 3 + 51 + gongliToNongli
+ * ```
+ *
+ * 即：框顶距行首 **5dp**（不是 2dp —— 2dp 只是粗心把 `twodp` 当成了全部偏移），
+ * 高 `49 + gongliToNongli` = **51dp（5 行）/ 50dp（6 行）**，圆角 `twodp*4 = 8dp`。
+ *
+ * 由框底 − 小字基线可知：**小字基线到框底恒为 9dp**
+ * （行首 + 54 + gongliToNongli − (行首 + 33 + 12 + gongliToNongli)）。
+ * 之前把框顶写成 2dp（少 3dp），框整体偏上 3dp，小字距下边框只剩 6dp（少 1/3），
+ * 选中非今日日期时「节日文字贴下边框」的观感差异即由此产生（R31）。
  */
 private val DayHighlightWidth = 49.dp
 private val DayHighlightHeight = 51.dp
 private val DayHighlightHeightCompact = 50.dp
-private val DayHighlightTop = 2.dp
-private val DayHighlightShape = RoundedCornerShape(8.dp)
+
+/** 框顶 = 行首 + `twodp * 1.5 + twodp` = 行首 + 5dp（`MyMonthView.java:1297`、`:1341`）。 */
+private val DayHighlightTop = 5.dp
+
+/** 圆角 = `twodp * 4` = 8dp（`MyMonthView.java:1342`、`:1354`、`:1367`）。 */
+private val DayHighlightRadius = 8.dp
+
+/** 描边宽 `dip2px(1.5f)`，`Canvas.drawRoundRect(..., STROKE)` 以路径为中心（`MyMonthView.java:249`、`:1343`）。 */
+private val DayHighlightStroke = 1.5.dp
 
 /** 官方日号字体：`assets/avenir_medium.ttf`（`MyMonthView.Init()`），字号 25dp（大字号 26dp）。 */
 private val AvenirMedium = FontFamily(Font(R.font.avenir_medium))
@@ -630,31 +656,40 @@ private fun DayCell(
     val labelColor = if (!today && !cell.inCurrentMonth) baseLabelColor.copy(alpha = 0.15f) else baseLabelColor
 
     BoxWithConstraints(
-        modifier = modifier.fillMaxHeight().clickable(onClick = onClick),
+        modifier = modifier
+            .fillMaxHeight()
+            .clickable(onClick = onClick)
+            // 高亮块用 Canvas 画（而不是 `background + border`）：
+            // 官方 `Canvas.drawRoundRect(rectF, r, r, paint)` 的 STROKE 是**以路径为中心**的，
+            // 可见外沿比 rect 各向外扩 0.75dp；Compose 的 `Modifier.border` 画在布局内，
+            // 直接用会小 1.5dp、且与官方边缘错位。这里按官方画法「先 fill 再居中 stroke」
+            // 逐像素复刻（今日 = FILL_AND_STROKE，选中非今日 = 纯 STROKE）。
+            .drawBehind {
+                val tint = when {
+                    today -> if (todaySelected) AppColor.Accent else AppColor.Accent.copy(alpha = 0.5f)
+                    selectedOnly -> AppColor.Accent
+                    else -> null
+                } ?: return@drawBehind
+                val w = minOf(DayHighlightWidth.toPx(), size.width - 2.dp.toPx())
+                val h = minOf(
+                    (if (compact) DayHighlightHeightCompact else DayHighlightHeight).toPx(),
+                    size.height,
+                )
+                val topLeft = Offset((size.width - w) / 2f, DayHighlightTop.toPx())
+                val corner = CornerRadius(DayHighlightRadius.toPx())
+                if (today) {
+                    drawRoundRect(color = tint, topLeft = topLeft, size = Size(w, h), cornerRadius = corner)
+                }
+                drawRoundRect(
+                    color = tint,
+                    topLeft = topLeft,
+                    size = Size(w, h),
+                    cornerRadius = corner,
+                    style = Stroke(width = DayHighlightStroke.toPx()),
+                )
+            },
         contentAlignment = Alignment.TopCenter,
     ) {
-        val highlightWidth = minOf(DayHighlightWidth, maxWidth - 2.dp)
-        val highlightHeight = minOf(if (compact) DayHighlightHeightCompact else DayHighlightHeight, maxHeight)
-        when {
-            today -> {
-                val tint = if (todaySelected) AppColor.Accent else AppColor.Accent.copy(alpha = 0.5f)
-                Box(
-                    modifier = Modifier
-                        .offset(y = DayHighlightTop)
-                        .size(width = highlightWidth, height = highlightHeight)
-                        .clip(DayHighlightShape)
-                        .background(tint)
-                        .border(1.5.dp, tint, DayHighlightShape),
-                )
-            }
-            selectedOnly -> Box(
-                modifier = Modifier
-                    .offset(y = DayHighlightTop)
-                    .size(width = highlightWidth, height = highlightHeight)
-                    .clip(DayHighlightShape)
-                    .border(1.5.dp, AppColor.Accent, DayHighlightShape),
-            )
-        }
 
         // 官方是「行顶 + 固定基线」顶对齐，不随行高居中：5 行月与 6 行月的日号都落在 33dp 基线。
         Text(
