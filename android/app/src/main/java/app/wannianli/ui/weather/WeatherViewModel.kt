@@ -16,6 +16,7 @@ import app.wannianli.weather.City
 import app.wannianli.weather.QWeatherClient
 import app.wannianli.weather.WeatherRepository
 import app.wannianli.weather.WeatherSnapshot
+import app.wannianli.weather.WeatherStore
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -23,12 +24,18 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import java.io.IOException
+import java.net.ConnectException
+import java.net.SocketTimeoutException
+import java.net.UnknownHostException
 
 /** 天气页 UI 状态。 */
 data class WeatherUiState(
     val loading: Boolean = false,
     val snapshot: WeatherSnapshot? = null,
+    /** 非空表示最近一次刷新失败；若 [snapshot] 不为空，页面保留旧数据并在顶部提示。 */
     val error: String? = null,
+    /** 当前展示的是磁盘/内存缓存（冷启动或断网回退）。 */
+    val stale: Boolean = false,
     val city: City = City.BEIJING,
     val cities: List<City> = emptyList(),
     val locating: Boolean = false,
@@ -47,15 +54,32 @@ class WeatherViewModel(app: Application) : AndroidViewModel(app) {
 
     private val prefs = app.getSharedPreferences("weather", Application.MODE_PRIVATE)
 
+    /** 与官方 SQLite 天气缓存等价：成功刷新后落盘，冷启动/断网先渲染。 */
+    private val store = WeatherStore(
+        readRaw = { prefs.getString(KEY_SNAPSHOT, null) },
+        writeRaw = { raw -> prefs.edit().putString(KEY_SNAPSHOT, raw).apply() },
+    )
+
     private val repository = WeatherRepository(
         QWeatherClient(
             key = BuildConfig.QWEATHER_KEY,
             baseUrl = BuildConfig.QWEATHER_HOST,
         ),
+        store = store,
     )
 
+    private val initialCity = loadCity()
+
     private val _state = MutableStateFlow(
-        WeatherUiState(city = loadCity(), cities = loadCities()),
+        initialCity.let { city ->
+            val cached = repository.cachedSnapshot(city)
+            WeatherUiState(
+                city = city,
+                cities = loadCities(),
+                snapshot = cached,
+                stale = cached != null,
+            )
+        },
     )
     val state: StateFlow<WeatherUiState> = _state.asStateFlow()
 
@@ -64,19 +88,32 @@ class WeatherViewModel(app: Application) : AndroidViewModel(app) {
 
     fun refresh(force: Boolean = true) {
         val city = _state.value.city
-        // 已有内容时不显示整页 loading，避免每次切回 Tab 闪一下
+        // 已有内容（含磁盘缓存）时不显示整页 loading，避免闪一下
         val showLoading = _state.value.snapshot == null
         _state.value = _state.value.copy(loading = showLoading, error = null)
         viewModelScope.launch {
             try {
                 val snapshot = repository.load(city, force = force)
-                _state.value = _state.value.copy(loading = false, snapshot = snapshot, error = null)
+                _state.value = _state.value.copy(
+                    loading = false,
+                    snapshot = snapshot,
+                    error = null,
+                    stale = false,
+                )
             } catch (e: Exception) {
-                val message = when (e) {
-                    is IOException -> friendlyMessage(e.message)
-                    else -> e.message ?: "天气加载失败"
+                val message = friendlyMessage(e)
+                // 官方刷新失败时保留旧内容；这里优先保留当前快照，其次回退磁盘缓存
+                val fallback = _state.value.snapshot ?: repository.cachedSnapshot(city)
+                _state.value = if (fallback != null) {
+                    _state.value.copy(
+                        loading = false,
+                        snapshot = fallback.copy(city = city),
+                        error = message,
+                        stale = true,
+                    )
+                } else {
+                    _state.value.copy(loading = false, snapshot = null, error = message)
                 }
-                _state.value = _state.value.copy(loading = false, error = message)
             }
         }
     }
@@ -87,11 +124,14 @@ class WeatherViewModel(app: Application) : AndroidViewModel(app) {
             return
         }
         saveCity(city)
+        val cached = repository.cachedSnapshot(city)
         _state.value = _state.value.copy(
             city = city,
-            snapshot = null,
+            snapshot = cached,
+            stale = cached != null,
             searchResults = emptyList(),
             searching = false,
+            error = null,
         )
         refresh()
     }
@@ -116,7 +156,7 @@ class WeatherViewModel(app: Application) : AndroidViewModel(app) {
                 _state.value = _state.value.copy(
                     searching = false,
                     searchResults = emptyList(),
-                    searchError = if (noResult) null else friendlyMessage(e.message),
+                    searchError = if (noResult) null else "城市搜索失败，请稍后重试",
                 )
             }
         }
@@ -283,18 +323,37 @@ class WeatherViewModel(app: Application) : AndroidViewModel(app) {
             .apply()
     }
 
-    private fun friendlyMessage(raw: String?): String = when {
-        raw == null -> "网络异常，请稍后重试"
-        raw.contains("401") -> "天气服务认证失败（key 与 API Host 不匹配）"
-        raw.contains("402") -> "天气接口调用次数已用完"
-        raw.contains("403") -> "当前天气套餐不支持该数据"
-        raw.contains("404") -> "该城市暂无天气数据"
-        raw.contains("429") -> "请求过于频繁，请稍后再试"
-        else -> "天气加载失败：$raw"
+    /**
+     * 把异常翻译成用户能看懂的文案。
+     *
+     * 之前直接把 `IOException.message` 原样显示，断网时会露出
+     * `Unable to resolve host "devapi.qweather.com"...` 这类英文堆栈；官方对应文案是
+     * `net_load_error`：「网络问题,数据加载失败」。
+     */
+    private fun friendlyMessage(e: Exception): String {
+        if (e is UnknownHostException || e is ConnectException || e is SocketTimeoutException) {
+            return "网络问题,数据加载失败"
+        }
+        val raw = e.message.orEmpty()
+        return when {
+            raw.contains("401") -> "天气服务认证失败（key 与 API Host 不匹配）"
+            raw.contains("402") -> "天气接口调用次数已用完"
+            raw.contains("403") -> "当前天气套餐不支持该数据"
+            raw.contains("404") -> "该城市暂无天气数据"
+            raw.contains("429") -> "请求过于频繁，请稍后再试"
+            raw.contains("Unable to resolve host") ||
+                raw.contains("timeout") ||
+                raw.contains("timed out") ||
+                raw.contains("Failed to connect") ||
+                raw.contains("Connection") -> "网络问题,数据加载失败"
+            e is IOException -> "网络问题,数据加载失败"
+            else -> "天气加载失败，请稍后重试"
+        }
     }
 
     private companion object {
         const val KEY_CITIES = "cities"
+        const val KEY_SNAPSHOT = "snapshot"
         const val KEY_ID = "city_id"
         const val KEY_NAME = "city_name"
         const val KEY_ADM1 = "city_adm1"

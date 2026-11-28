@@ -122,6 +122,14 @@ class QWeatherClient(
                 title = it.title.orEmpty(),
                 severity = it.severityColor.orEmpty(),
                 text = it.text.orEmpty(),
+                type = it.type.orEmpty(),
+                typeName = it.typeName.orEmpty(),
+                level = it.level.orEmpty(),
+                severityColor = it.severityColor.orEmpty(),
+                sender = it.sender.orEmpty(),
+                startTime = it.startTime.orEmpty(),
+                endTime = it.endTime.orEmpty(),
+                pubTime = it.pubTime.orEmpty(),
             )
         }
     }
@@ -347,6 +355,13 @@ class QWeatherClient(
         val title: String? = null,
         val severityColor: String? = null,
         val text: String? = null,
+        val type: String? = null,
+        val typeName: String? = null,
+        val level: String? = null,
+        val sender: String? = null,
+        val startTime: String? = null,
+        val endTime: String? = null,
+        val pubTime: String? = null,
     )
 
     @Serializable

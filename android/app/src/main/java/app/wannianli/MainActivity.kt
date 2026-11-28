@@ -78,6 +78,7 @@ import app.wannianli.ui.tools.AuspiciousScreen
 import app.wannianli.ui.tools.CompassScreen
 import app.wannianli.ui.tools.DateCalcScreen
 import app.wannianli.ui.weather.WeatherScreen
+import app.wannianli.ui.weather.WeatherAnomalyScreen
 import app.wannianli.ui.weather.WeatherViewModel
 import app.wannianli.ui.wellness.WellnessScreen
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -197,7 +198,10 @@ private fun AppRoot() {
                             onOpenAuspicious = { route = Route.Auspicious },
                         )
 
-                        Tab.WEATHER -> WeatherScreen(vm = weatherVm)
+                        Tab.WEATHER -> WeatherScreen(
+                            vm = weatherVm,
+                            onOpenAnomaly = { route = Route.WeatherAnomaly(it) },
+                        )
 
                         Tab.MINE -> MineScreen(
                             onOpenSchedule = { route = Route.Schedule() },
@@ -343,6 +347,14 @@ private fun AppRoot() {
                 onOpenFestival = { name -> route = Route.Festival(name, date) },
             )
         }
+
+        is Route.WeatherAnomaly -> {
+            BackHandler { route = Route.Tabs }
+            WeatherAnomalyScreen(
+                anomaly = current.anomaly,
+                onBack = { route = Route.Tabs },
+            )
+        }
     }
 }
 
@@ -374,10 +386,10 @@ private val Tab.labelSelected: Int
  *    - `tab_content_layout`：`fill_parent`，四个 `LinearLayout` 各 `weight=1`。
  *    因此 60dp 里只有 50dp 是白底带，白底之上还有约 10dp 透出页面内容。
  * 3. 每个 Tab（以日历为例 `layout_main_tab_calendar.xml` + `CalendarTabView.java`）：
- *    - 选中胶囊 `calendar_local_view`：112px×64px → **53dp×30dp**，
+ *    - 选中胶囊 `calendar_local_view`：`@dimen/common_len_112px × common_len_64px` = **53dp×30dp**，
  *      `UtilsManager.setViewRoundBg(view, common_len_32px)` → 圆角 **15dp**，
  *      实心色 `i0.B`（`i0.java:87` 默认 `#D03D3D`，运行时取用户主题色 `l0.V()`）；
- *    - label `calendar_local_img`：75px×40px → **36dp×19dp**，`FIT_CENTER` 显示
+ *    - label `calendar_local_img`：`@dimen/common_len_75px × common_len_40px` = **36dp×19dp**，`FIT_CENTER` 显示
  *      `tab_button_*.png`（普通 `#333333`、选中 `#FFFFFF`，字已烤进位图）；
  *      位图内 2 个字墨迹 91×46px @3x ≈ 30.3×15.3dp，折算约 17sp 粗体。
  * 4. 官方点击只有 `setOnClickListener`（`MainTabLayout.java:156-181`），没有
