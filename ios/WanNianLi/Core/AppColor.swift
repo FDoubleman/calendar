@@ -4,7 +4,8 @@ import UIKit
 /// 设计 token（与 Android 版 `AppColor` 同值），支持深色模式：
 /// 每个色值都是动态色，跟随系统外观自动切换，无需在每个页面写两套。
 enum AppColor {
-    static let primary = Color.dynamic(light: 0xC04943, dark: 0xB5433C)
+    /// 官方默认主题红：`i0.B` / `color_d03d3d = #D03D3D`（sources/…/common/i0.java:87、colors.xml:910）。
+    static let primary = Color.dynamic(light: 0xD03D3D, dark: 0xB5433C)
     static let primaryDark = Color.dynamic(light: 0xA83C37, dark: 0x8E332E)
     static let accent = Color.dynamic(light: 0xD03D3D, dark: 0xE4554B)
     static let accentSoft = Color.dynamic(light: 0xD64E2F, dark: 0xE3705A)

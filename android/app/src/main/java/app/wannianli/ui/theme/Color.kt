@@ -9,8 +9,8 @@ import androidx.compose.ui.unit.dp
 /**
  * 设计 token —— 取自官方 APK 的 `res/values/colors.xml` 与截图采样。
  *
- * 官方主色为 `#D03D3D`（`i0.B`），真机截图里顶栏偏砖红 `#C04943`（该版本用了皮肤）。
- * 这里以截图为视觉基准，`#D03D3D` 保留给「今日」描边等强调元素。
+ * 官方主色：`i0.B` / `R.color.color_d03d3d = #D03D3D`（`i0.java:87`、`colors.xml:910`），
+ * 顶栏、Tab 选中胶囊、今日描边都用它；`i0.A = #D03F3F` 用于周末日号。
  *
  * **深色模式**：所有颜色都是 `get()`，读取 [isDark] 状态；主题里切换 [isDark] 会让
  * 全界面自动重组，无需在每个页面写两套色值。
@@ -21,7 +21,8 @@ object AppColor {
     var isDark by mutableStateOf(false)
 
     // 品牌色（深色下略微提亮，保证在深底上的对比度）
-    val Primary: Color get() = if (isDark) Color(0xFFB5433C) else Color(0xFFC04943)
+    /** 官方默认主题红：`i0.B` / `color_d03d3d = #D03D3D`（sources/…/common/i0.java:87、colors.xml:910）。 */
+    val Primary: Color get() = if (isDark) Color(0xFFB5433C) else Color(0xFFD03D3D)
     val PrimaryDark: Color get() = if (isDark) Color(0xFF8E332E) else Color(0xFFA83C37)
     val Accent: Color get() = if (isDark) Color(0xFFE4554B) else Color(0xFFD03D3D)
     val AccentSoft: Color get() = if (isDark) Color(0xFFE3705A) else Color(0xFFD64E2F)

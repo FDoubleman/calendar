@@ -44,6 +44,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -109,6 +110,7 @@ fun CalendarScreen(
     }
     val pagerState = rememberPagerState(initialPage = initialPage, pageCount = { pageCount })
     val scope = rememberCoroutineScope()
+    val scrollState = rememberScrollState()
     var showMonthPicker by remember { mutableStateOf(false) }
     val wellnessRequester = remember { BringIntoViewRequester() }
 
@@ -138,6 +140,18 @@ fun CalendarScreen(
         }
     }
 
+    // 官方「今」按钮（`main_backToday_Button01`，ECalendarFragment.java:2410-2435）：
+    // 把 nowView 归位到今天、隐藏按钮，若在日页则回到月历屏；这里等价为「选中今天 + 翻回本月 + 滚回顶部」。
+    fun goToday() {
+        onSelectDate(today)
+        scope.launch {
+            pagerState.animateScrollToPage(
+                ((today.year - baseYear) * 12 + (today.month - 1)).coerceIn(0, pageCount - 1)
+            )
+            scrollState.animateScrollTo(0)
+        }
+    }
+
     Column(Modifier.fillMaxSize().background(AppColor.CardBg)) {
         CalendarTopBar(
             year = shownYear,
@@ -145,6 +159,9 @@ fun CalendarScreen(
             onPickMonth = { showMonthPicker = true },
             onWellness = { scope.launch { wellnessRequester.bringIntoView() } },
             onAdd = onAdd,
+            // 官方逻辑：选中日期 == 今天 → INVISIBLE（占位保留），否则 VISIBLE。
+            showToday = selectedDate != today,
+            onToday = ::goToday,
         )
 
         // 与官方 `VerticalPagerView` 一致：顶栏（红条）固定，其下「星期行 + 月历网格 + 卡片」
@@ -156,7 +173,7 @@ fun CalendarScreen(
         // 也能把月历整块顶出去，而不是滚到一半卡住、顶上永远压着几行日期。
         BoxWithConstraints(Modifier.weight(1f)) {
             val viewportHeight = maxHeight
-            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+            Column(Modifier.fillMaxSize().verticalScroll(scrollState)) {
                 WeekHeader(weekStart)
 
                 HorizontalPager(
@@ -248,30 +265,33 @@ private fun CalendarTopBar(
     onPickMonth: () -> Unit,
     onWellness: () -> Unit,
     onAdd: () -> Unit,
+    showToday: Boolean,
+    onToday: () -> Unit,
 ) {
-    Row(
+    // 官方 `fragment_ecalendar2.xml`：标题 `LinearLayout02` 用 layout_centerInParent 居中，
+    // 右侧 `main_backToday_Button01`（今，buttonType=18）+ `ivUgcAdd`（＋，icon_home_notehub，46dp 槽位）。
+    // 布局是 RelativeLayout，标题与两侧互不挤占，因此这里用 Box 的绝对对齐而不是 weight 中缝。
+    Box(
         modifier = Modifier
             .fillMaxWidth()
             .background(AppColor.Primary)
             .statusBarsPadding()
-            .height(46.dp)
-            .padding(horizontal = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
+            .height(46.dp),
     ) {
         // 左：养生入口（官方 `ivDailyFortune`，图片本身含「养生」二字）
         Image(
             painter = painterResource(R.drawable.ic_header_wellness),
             contentDescription = "养生",
             modifier = Modifier
+                .align(Alignment.CenterStart)
+                .padding(start = 12.dp)
                 .height(28.dp)
                 .clickable(onClick = onWellness),
         )
 
-        Spacer(Modifier.weight(1f))
-
-        // 中：年 + 月 + 下拉圆钮
+        // 中：年 + 月 + 下拉圆钮（始终在屏幕水平中心）
         Row(
-            modifier = Modifier.clickable(onClick = onPickMonth),
+            modifier = Modifier.align(Alignment.Center).clickable(onClick = onPickMonth),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
@@ -281,10 +301,6 @@ private fun CalendarTopBar(
                 fontWeight = FontWeight.Medium,
             )
             Spacer(Modifier.width(4.dp))
-            // 原版 APK：`fragment_ecalendar2.xml` 的 `tv_arrow_down` = `ETIconButtonTextView`
-            // （buttonType=36 → `ic_home_calendar_more`），布局写 14dp、间距 4dp；
-            // 但真机/官方截图里白圆约 20dp（与 18sp 标题几乎等高），这里按 20dp 铺，
-            // 与 iOS 端 `CalendarScreen.monthDropDiameter` 保持同图同尺寸。
             Image(
                 painter = painterResource(R.drawable.ic_home_calendar_more),
                 contentDescription = null,
@@ -292,17 +308,40 @@ private fun CalendarTopBar(
             )
         }
 
-        Spacer(Modifier.weight(1f))
-
-        // 右：＋（官方没有「今」按钮，回到今天由标题选择器的「回到本月」承担）
-        Text(
-            text = "＋",
-            color = Color.White,
-            fontSize = 30.sp,
+        // 右：今 + ＋（今：选中今天时 alpha=0 但保留 46dp 槽位，＋ 不位移）
+        Row(
             modifier = Modifier
-                .clickable(onClick = onAdd)
-                .padding(horizontal = 4.dp, vertical = 0.dp),
-        )
+                .align(Alignment.CenterEnd)
+                .padding(end = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(46.dp)
+                    .alpha(if (showToday) 1f else 0f)
+                    .clickable(enabled = showToday, onClick = onToday),
+                contentAlignment = Alignment.Center,
+            ) {
+                Image(
+                    painter = painterResource(R.drawable.icon_home_jin),
+                    contentDescription = if (showToday) "回到今天" else null,
+                    modifier = Modifier.height(30.dp),
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .size(46.dp)
+                    .clickable(onClick = onAdd),
+                contentAlignment = Alignment.Center,
+            ) {
+                Image(
+                    painter = painterResource(R.drawable.icon_home_notehub),
+                    contentDescription = "新建",
+                    modifier = Modifier.height(30.dp),
+                )
+            }
+        }
     }
 }
 

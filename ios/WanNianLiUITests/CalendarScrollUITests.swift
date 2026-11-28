@@ -87,3 +87,67 @@ final class CalendarScrollUITests: XCTestCase {
         add(attachment)
     }
 }
+
+/// 顶栏「今」按钮（官方 `main_backToday_Button01`，`ECalendarFragment.java:660-708`、`:2410-2435`）：
+/// 选中今天时 INVISIBLE；选中其它日期时出现；点击后归位今天、隐藏按钮，并回到月历屏（滚到顶部）。
+final class TodayButtonUITests: XCTestCase {
+    private var app: XCUIApplication!
+
+    override func setUpWithError() throws {
+        continueAfterFailure = false
+    }
+
+    private func launch(extraArgs: [String]) {
+        app = XCUIApplication()
+        app.launchArguments = ["-tab", "0"] + extraArgs
+        app.launch()
+        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 20))
+    }
+
+    func testTodayButtonVisibilityAndJump() {
+        // 1) 选一个「非今天」的日期 → 「今」出现
+        let other = Calendar.current.date(byAdding: .day, value: -5, to: Date())!
+        let f = DateFormatter()
+        f.dateFormat = "yyyy-MM-dd"
+        launch(extraArgs: ["-select", f.string(from: other)])
+
+        let title = app.staticTexts
+            .matching(NSPredicate(format: "label MATCHES %@", "^[0-9]{4}年[0-9]{2}月$"))
+            .firstMatch
+        let today = app.buttons["calendar.today"]
+        XCTAssertTrue(today.waitForExistence(timeout: 10))
+        XCTAssertTrue(today.isHittable, "选中其它日期时应显示「今」")
+        XCTAssertTrue(title.waitForExistence(timeout: 10))
+
+        // 先把月历滑出屏幕，验证点击「今」会滚回顶部（对应官方从日页回到月历屏）
+        let window = app.windows.firstMatch
+        window.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            .press(forDuration: 0.05, thenDragTo: window.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1)))
+        let weekLabel = app.staticTexts["calendar.weekLabel.0"]
+        XCTAssertTrue(waitUntil { !weekLabel.isHittable }, "上滑后月历应滚出顶部")
+
+        // 2) 点「今」→ 回到今天所在月 + 月历回顶 + 按钮隐藏
+        today.tap()
+        XCTAssertTrue(waitUntil { weekLabel.isHittable }, "点击「今」后应滚回月历顶部")
+        XCTAssertTrue(waitUntil { !today.isHittable || !today.exists }, "选中今天后「今」应隐藏")
+
+        let now = DateFormatter()
+        now.dateFormat = "yyyy年MM月"
+        XCTAssertEqual(title.label, now.string(from: Date()), "点击「今」后标题应回到今天所在月")
+    }
+
+    func testTodayButtonHiddenWhenTodaySelected() {
+        launch(extraArgs: [])
+        let today = app.buttons["calendar.today"]
+        XCTAssertFalse(today.waitForExistence(timeout: 2) && today.isHittable, "默认选中今天时「今」应隐藏")
+    }
+
+    private func waitUntil(timeout: TimeInterval = 4, _ condition: () -> Bool) -> Bool {
+        let deadline = Date().addingTimeInterval(timeout)
+        while Date() < deadline {
+            if condition() { return true }
+            RunLoop.current.run(until: Date().addingTimeInterval(0.05))
+        }
+        return condition()
+    }
+}

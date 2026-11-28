@@ -73,6 +73,22 @@ struct CalendarScreen: View {
     }
 
     private static let cardsAnchor = "calendar.cards"
+    /// 顶栏「今」点击后滚回顶部的锚点（星期行）。
+    private static let topAnchor = "calendar.top"
+
+    @State private var scrollTopTick = 0
+
+    /// 官方逻辑：选中日期 == 今天 → 「今」INVISIBLE（占位保留），否则 VISIBLE
+    /// （`ECalendarFragment.java:660-708`，`main_backToday_Button01`）。
+    private var showToday: Bool { selectedDate != SolarDate.today }
+
+    /// 官方「今」按钮点击（`ECalendarFragment.java:2410-2435`）：归位到今天、隐藏按钮、
+    /// 若在日页则回到月历屏。这里等价为「选中今天 + 翻回本月 + 滚回顶部」。
+    private func goToday() {
+        selectedDate = SolarDate.today
+        currentMonthID = Self.monthID(for: SolarDate.today)
+        scrollTopTick += 1
+    }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -112,6 +128,11 @@ struct CalendarScreen: View {
                         }
                     }
                     .scrollBounceBehavior(.basedOnSize)
+                    .onChange(of: scrollTopTick) { _, _ in
+                        withAnimation(.easeOut(duration: 0.2)) {
+                            proxy.scrollTo(Self.topAnchor, anchor: .top)
+                        }
+                    }
                     .task {
                         guard Self.debugScrollToCards else { return }
                         // 等首帧布局完成再滚，否则 scrollTo 找不到锚点。
@@ -141,19 +162,10 @@ struct CalendarScreen: View {
     // MARK: - 顶栏
 
     private var topBar: some View {
+        // 官方 `fragment_ecalendar2.xml`：标题 `LinearLayout02` 用 layout_centerInParent 居中；
+        // 右侧 `main_backToday_Button01`（今，buttonType=18）+ `ivUgcAdd`（＋，icon_home_notehub，46dp 槽位）。
         RedTopBar(height: Metrics.titleBarHeight) {
-            HStack(spacing: 0) {
-                NavigationLink(value: AppRoute.wellness) {
-                    Image("ic_header_wellness")
-                        .resizable()
-                        .interpolation(.high)
-                        .aspectRatio(contentMode: .fit)
-                        .frame(height: 28)
-                }
-                .buttonStyle(.plain)
-
-                Spacer()
-
+            ZStack {
                 Button {
                     showMonthPicker = true
                 } label: {
@@ -168,13 +180,41 @@ struct CalendarScreen: View {
                 }
                 .buttonStyle(.plain)
 
-                Spacer()
+                HStack(spacing: 0) {
+                    NavigationLink(value: AppRoute.wellness) {
+                        Image("ic_header_wellness")
+                            .resizable()
+                            .interpolation(.high)
+                            .aspectRatio(contentMode: .fit)
+                            .frame(height: 28)
+                    }
+                    .buttonStyle(.plain)
 
-                // 官方右上角只有「＋」；回今天由标题选择器的「回到本月」承担。
-                NavigationLink(value: AppRoute.add) {
-                    ApkIconView(.add)
+                    Spacer(minLength: 0)
+
+                    // 官方 `ivUgcAdd` 的 46dp 槽位贴右（右内边距约 4dp）；
+                    // RedTopBar 统一 12dp，这里抵消 8pt 让 ＋ 与官方落在同一位置。
+                    HStack(spacing: 6) {
+                        Button {
+                            goToday()
+                        } label: {
+                            ApkIconView(.today)
+                                .frame(width: 46, height: 46)
+                        }
+                        .buttonStyle(.plain)
+                        .opacity(showToday ? 1 : 0)
+                        .disabled(!showToday)
+                        .accessibilityHidden(!showToday)
+                        .accessibilityIdentifier("calendar.today")
+
+                        NavigationLink(value: AppRoute.add) {
+                            ApkIconView(.add)
+                                .frame(width: 46, height: 46)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                    .padding(.trailing, -8)
                 }
-                .buttonStyle(.plain)
             }
         }
     }
@@ -197,6 +237,7 @@ struct CalendarScreen: View {
         }
         .frame(height: 18)
         .background(AppColor.cardBg)
+        .id(Self.topAnchor)
     }
 
     private var monthPager: some View {
