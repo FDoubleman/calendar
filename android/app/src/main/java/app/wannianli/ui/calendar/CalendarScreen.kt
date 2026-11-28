@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.relocation.BringIntoViewRequester
@@ -48,6 +49,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -311,21 +313,26 @@ private fun WeekHeader(weekStart: WeekStart) {
     } else {
         listOf("一", "二", "三", "四", "五", "六", "日")
     }
+    // 官方 `main_monthview2.xml:42-45`：WeekTitleView 高 18dp、paddingTop 6dp；
+    // `WeekTitleView.init()` 字号 11dp、颜色 `gray5 = #333333`，文字在剩余 12dp 内垂直居中。
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .height(18.dp)
             .background(AppColor.CardBg)
-            .padding(top = 1.dp, bottom = 1.dp),
+            .padding(top = 6.dp),
     ) {
-        labels.forEachIndexed { index, label ->
-            val isWeekend = if (weekStart == WeekStart.SUNDAY) index == 0 || index == 6 else index >= 5
-            Text(
-                text = label,
-                modifier = Modifier.weight(1f),
-                textAlign = TextAlign.Center,
-                fontSize = 14.sp,
-                color = if (isWeekend) AppColor.WeekendRed else AppColor.TextPrimary,
-            )
+        labels.forEach { label ->
+            Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) {
+                Text(
+                    text = label,
+                    fontSize = 11.sp,
+                    color = AppColor.WeekTitle,
+                    // 12dp 内容区里按字体墨迹垂直居中（官方 WeekTitleView 用 FontMetrics 居中），
+                    // unbounded 避免行盒被 12dp 压扁裁掉笔画。
+                    modifier = Modifier.wrapContentHeight(unbounded = true),
+                )
+            }
         }
     }
 }
@@ -358,6 +365,7 @@ private fun MonthGrid(
                         cell = cell,
                         selected = cell.info.date == selectedDate,
                         today = cell.info.date == today,
+                        compact = weeks.size >= 6,
                         onClick = {
                             when {
                                 cell.info.date == selectedDate -> onOpenDay(cell.info.date)
@@ -372,10 +380,31 @@ private fun MonthGrid(
     }
 }
 
-/** 官方高亮块几何：`cell_ad_width(44dp) + 2.5 * 2dp = 49dp` 宽，高约 50dp，圆角 8dp。 */
+/**
+ * 官方格子几何（`MyMonthView.java:1330-1370`）：
+ * 高亮块宽 `cell_ad_width(44dp) + 2.5*2dp = 49dp`，高 `51dp`（5 行月）/`50dp`（6 行月），
+ * 距行顶 `2dp`，圆角 8dp。
+ */
 private val DayHighlightWidth = 49.dp
-private val DayHighlightHeight = 50.dp
+private val DayHighlightHeight = 51.dp
+private val DayHighlightHeightCompact = 50.dp
+private val DayHighlightTop = 2.dp
 private val DayHighlightShape = RoundedCornerShape(8.dp)
+
+/** 官方日号字体：`assets/avenir_medium.ttf`（`MyMonthView.Init()`），字号 25dp（大字号 26dp）。 */
+private val AvenirMedium = FontFamily(Font(R.font.avenir_medium))
+private val DayNumberFontSize = 25.sp
+
+/**
+ * 官方文字基线（`MyMonthView.drawRow`）：
+ * - 公历号基线 = 行顶 + 3dp(行偏移) + 25dp(字号) + 5dp(padding) = 33dp；
+ * - 农历小字基线 = 33dp + 12dp + 2dp = 47dp（6 行月 gongliToNongli=1dp → 46dp）。
+ * 这里换算成 Text 行盒顶部偏移，数值经真机像素对照校准。
+ */
+private val DayNumberTopOffset = 14.dp
+private val LunarLabelTopOffset = 33.dp
+private val LunarLabelTopOffsetCompact = 32.dp
+private val LunarLabelFontSize = 12.sp
 
 /**
  * 日期单元格 —— 视觉状态严格对齐官方 `MyMonthView.drawRow()`
@@ -394,6 +423,8 @@ private fun DayCell(
     cell: MonthCell,
     selected: Boolean,
     today: Boolean,
+    /** 6 行月格子更矮：高亮块 50dp、农历小字基线抬 1dp（官方 `gongliToNongli` 变化）。 */
+    compact: Boolean,
     onClick: () -> Unit,
 ) {
     val info = cell.info
@@ -405,36 +436,41 @@ private fun DayCell(
     val todaySelected = today && selected
     val selectedOnly = selected && !today
 
+    val weekend = info.date.dayOfWeek == 7 || info.date.dayOfWeek == 6
+
+    // 非本月补位：官方用「同色 15% alpha」而不是统一灰（MyMonthView `color_*_other = argb(38, …)`）：
+    // 周末日号 #D03F3F 15%、平日 #000 15%；节日 #24A44F 15%、节气/月名/数九 #EB3C3C 15%。
     val dayColor = when {
         today -> Color.White
-        !cell.inCurrentMonth -> AppColor.OutOfMonth
-        info.date.dayOfWeek == 7 || info.date.dayOfWeek == 6 -> AppColor.WeekendRed
-        else -> AppColor.TextPrimary
+        !cell.inCurrentMonth -> (if (weekend) AppColor.WeekendRed else AppColor.MonthDay).copy(alpha = 0.15f)
+        weekend -> AppColor.WeekendRed
+        else -> AppColor.MonthDay
     }
 
-    val labelColor = when {
+    val baseLabelColor = when {
         today -> Color.White
-        !cell.inCurrentMonth -> AppColor.OutOfMonth
         label.kind == DayLabelKind.IMPORTANT_FESTIVAL || label.kind == DayLabelKind.FESTIVAL ->
             AppColor.FestivalGreen
         label.kind == DayLabelKind.SOLAR_TERM || label.kind == DayLabelKind.SEASONAL ->
             AppColor.SolarTermRed
         // 农历初一的月名：官方按节气红（type=2）绘制（MyMonthView.java:2619-2624、docs/02 §3.3）
         label.kind == DayLabelKind.LUNAR_MONTH -> AppColor.SolarTermRed
-        else -> if (AppColor.isDark) AppColor.TextSecondary else Color(0xFF666666)
+        else -> AppColor.MonthLunar
     }
+    val labelColor = if (!today && !cell.inCurrentMonth) baseLabelColor.copy(alpha = 0.15f) else baseLabelColor
 
     BoxWithConstraints(
         modifier = modifier.fillMaxHeight().clickable(onClick = onClick),
-        contentAlignment = Alignment.Center,
+        contentAlignment = Alignment.TopCenter,
     ) {
         val highlightWidth = minOf(DayHighlightWidth, maxWidth - 2.dp)
-        val highlightHeight = minOf(DayHighlightHeight, maxHeight - 2.dp)
+        val highlightHeight = minOf(if (compact) DayHighlightHeightCompact else DayHighlightHeight, maxHeight)
         when {
             today -> {
                 val tint = if (todaySelected) AppColor.Accent else AppColor.Accent.copy(alpha = 0.5f)
                 Box(
                     modifier = Modifier
+                        .offset(y = DayHighlightTop)
                         .size(width = highlightWidth, height = highlightHeight)
                         .clip(DayHighlightShape)
                         .background(tint)
@@ -443,27 +479,28 @@ private fun DayCell(
             }
             selectedOnly -> Box(
                 modifier = Modifier
+                    .offset(y = DayHighlightTop)
                     .size(width = highlightWidth, height = highlightHeight)
                     .clip(DayHighlightShape)
                     .border(1.5.dp, AppColor.Accent, DayHighlightShape),
             )
         }
 
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(
-                text = info.date.day.toString(),
-                fontSize = 22.sp,
-                color = dayColor,
-                fontWeight = if (today) FontWeight.Medium else FontWeight.Normal,
-            )
-            Text(
-                text = label.text,
-                fontSize = 11.5.sp,
-                maxLines = 1,
-                color = labelColor,
-                modifier = Modifier.offset(y = (-4).dp),
-            )
-        }
+        // 官方是「行顶 + 固定基线」顶对齐，不随行高居中：5 行月与 6 行月的日号都落在 33dp 基线。
+        Text(
+            text = info.date.day.toString(),
+            fontSize = DayNumberFontSize,
+            fontFamily = AvenirMedium,
+            color = dayColor,
+            modifier = Modifier.offset(y = DayNumberTopOffset),
+        )
+        Text(
+            text = label.text,
+            fontSize = LunarLabelFontSize,
+            maxLines = 1,
+            color = labelColor,
+            modifier = Modifier.offset(y = if (compact) LunarLabelTopOffsetCompact else LunarLabelTopOffset),
+        )
 
         if (holiday != null && cell.inCurrentMonth) {
             Box(

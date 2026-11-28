@@ -31,9 +31,19 @@ object AppColor {
     val WeekendRed: Color get() = if (isDark) Color(0xFFE9695F) else Color(0xFFD03F3F)
 
     val TextPrimary: Color get() = if (isDark) Color(0xFFE9E9E9) else Color(0xFF222222)
+
+    /** 月历格公历号：官方 `color_gongli = #000000`（深色模式取浅色）。 */
+    val MonthDay: Color get() = if (isDark) Color(0xFFE9E9E9) else Color(0xFF000000)
+
+    /** 月历格农历小字：官方 `color_nongli = #000000`。 */
+    val MonthLunar: Color get() = if (isDark) Color(0xFFA0A0A0) else Color(0xFF000000)
+
+    /** 星期行：官方 `WeekTitleView` 用 `gray5 = #333333`（11dp）。 */
+    val WeekTitle: Color get() = if (isDark) Color(0xFFB0B0B0) else Color(0xFF333333)
     val TextSecondary: Color get() = if (isDark) Color(0xFFA0A0A0) else Color(0xFF8A8A8A)
     val TextTertiary: Color get() = if (isDark) Color(0xFF6E6E6E) else Color(0xFFB5B5B5)
-    val OutOfMonth: Color get() = if (isDark) Color(0xFF4A4A4A) else Color(0xFFC8C8C8)
+    /** 非本月：官方 `argb(38,0,0,0)`（#000 15%）叠白 ≈ #D9D9D9。 */
+    val OutOfMonth: Color get() = if (isDark) Color(0xFF4A4A4A) else Color(0xFFD9D9D9)
 
     val PageBg: Color get() = if (isDark) Color(0xFF121212) else Color(0xFFF6F6F6)
     val CardBg: Color get() = if (isDark) Color(0xFF1E1E1E) else Color(0xFFFFFFFF)
@@ -59,8 +69,8 @@ object AppDimen {
     val CardRadius = 14.dp
     val PillRadius = 18.dp
 
-    /** 月历格基准行高（5 行月份）。 */
-    val MonthRowHeight = 66.dp
+    /** 月历格基准行高（5 行月份）：官方 `MONTH_HEIGHT=320dp` → 5 行 64dp。 */
+    val MonthRowHeight = 64.dp
 
     /**
      * 月历区固定高度：对齐官方 `MyMonthView`（月历区恒为 320dp，行高 = 区高 / 行数）。

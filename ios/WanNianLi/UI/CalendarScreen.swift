@@ -180,17 +180,22 @@ struct CalendarScreen: View {
     }
 
     private var weekHeader: some View {
-        HStack(spacing: 0) {
-            ForEach(Array(["日", "一", "二", "三", "四", "五", "六"].enumerated()), id: \.offset) { index, label in
-                Text(label)
-                    .font(.system(size: 14))
-                    .foregroundStyle(index == 0 || index == 6 ? AppColor.weekendRed : AppColor.textPrimary)
-                    .frame(maxWidth: .infinity)
-                    .accessibilityIdentifier("calendar.weekLabel.\(index)")
+        // 官方 `main_monthview2.xml:42-45`：WeekTitleView 高 18dp、paddingTop 6dp；
+        // `WeekTitleView.init()` 字号 11dp、颜色 `gray5 = #333333`，文字在剩余 12dp 内垂直居中。
+        VStack(spacing: 0) {
+            Color.clear.frame(height: 6)
+            HStack(spacing: 0) {
+                ForEach(Array(["日", "一", "二", "三", "四", "五", "六"].enumerated()), id: \.offset) { index, label in
+                    Text(label)
+                        .font(.system(size: 11))
+                        .foregroundStyle(AppColor.weekTitle)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .accessibilityIdentifier("calendar.weekLabel.\(index)")
+                }
             }
+            .frame(height: 12)
         }
-        .padding(.top, 1)
-        .padding(.bottom, 1)
+        .frame(height: 18)
         .background(AppColor.cardBg)
     }
 
@@ -244,8 +249,13 @@ private struct MonthGridView: View {
             ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
                 HStack(spacing: 0) {
                     ForEach(row) { cell in
-                        DayCellView(cell: cell, selectedDate: selectedDate, onSelect: onSelect)
-                            .frame(maxWidth: .infinity)
+                        DayCellView(
+                            cell: cell,
+                            selectedDate: selectedDate,
+                            compact: rows.count >= 6,
+                            onSelect: onSelect
+                        )
+                        .frame(maxWidth: .infinity)
                     }
                 }
                 .frame(height: rowHeight)
@@ -273,14 +283,26 @@ private struct MonthGridView: View {
 /// | 选中 + 非今日 | 无底，`#D03D3D` 1.5pt 描边圆角框 | 正常色（周末红/平日黑） | 正常色（节日绿/节气红） |
 /// | 普通 | 无 | 同上 | 同上 |
 ///
-/// 几何：`cell_ad_width(44pt) + 2.5 * 2pt = 49pt` 宽，高约 50pt，圆角 8pt。
+/// 几何：`cell_ad_width(44pt) + 2.5 * 2pt = 49pt` 宽，高 51pt（5 行月）/50pt（6 行月），
+/// 距行顶 2pt，圆角 8pt（`MyMonthView.java:1330-1370`）。
+/// 字体：日号 `assets/avenir_medium.ttf` 25pt（`MyMonthView.Init()` / `textSize_gongli_m`），
+/// 农历小字系统字体 12pt（`textSize_nongli_m`）；颜色 `color_gongli/color_nongli = #000000`。
 private struct DayCellView: View {
     let cell: MonthCell
     let selectedDate: SolarDate
+    /// 6 行月：格子更矮，高亮块 50pt、小字基线抬 1pt。
+    let compact: Bool
     let onSelect: (MonthCell) -> Void
 
     private static let highlightWidth: CGFloat = 49
-    private static let highlightHeight: CGFloat = 50
+    private static let highlightHeight: CGFloat = 51
+    private static let highlightHeightCompact: CGFloat = 50
+    private static let highlightTop: CGFloat = 2
+    /// 官方基线：行顶 + 3 + 25 + 5 = 33pt（日号）、+ 12 + 2 = 47pt（小字）。
+    /// 换算成 Text 行盒顶部偏移，数值经模拟器像素对照校准。
+    private static let dayNumberTopOffset: CGFloat = 8.2
+    private static let lunarTopOffset: CGFloat = 35.3
+    private static let lunarTopOffsetCompact: CGFloat = 34.3
 
     private var label: DayLabel { FestivalRepository.shared.labelOf(cell.info) }
     private var holiday: HolidayStatus? { FestivalRepository.shared.holidayStatusOf(cell.info.date) }
@@ -288,45 +310,52 @@ private struct DayCellView: View {
     private var isSelectedToday: Bool { isToday && cell.info.date == selectedDate }
     private var isSelectedOnly: Bool { !isToday && cell.info.date == selectedDate }
 
+    private var weekend: Bool {
+        cell.info.date.dayOfWeek == 6 || cell.info.date.dayOfWeek == 7
+    }
+
+    // 非本月补位：官方用「同色 15% alpha」而不是统一灰（`color_*_other = argb(38, …)`）：
+    // 周末日号 #D03F3F 15%、平日 #000 15%；节日 #24A44F 15%、节气/月名/数九 #EB3C3C 15%。
     private var dayColor: Color {
         if isToday { return .white }
-        if !cell.inCurrentMonth { return AppColor.outOfMonth }
-        let weekday = cell.info.date.dayOfWeek
-        if weekday == 6 || weekday == 7 { return AppColor.weekendRed }
-        return AppColor.textPrimary
+        if !cell.inCurrentMonth {
+            return (weekend ? AppColor.weekendRed : AppColor.monthDay).opacity(0.15)
+        }
+        return weekend ? AppColor.weekendRed : AppColor.monthDay
     }
 
     private var labelColor: Color {
         if isToday { return .white }
-        guard cell.inCurrentMonth else { return AppColor.outOfMonth }
+        let base: Color
         switch label.kind {
-        case .importantFestival, .festival: return AppColor.festivalGreen
-        case .solarTerm, .seasonal: return AppColor.solarTermRed
+        case .importantFestival, .festival: base = AppColor.festivalGreen
+        case .solarTerm, .seasonal: base = AppColor.solarTermRed
         // 农历初一的月名：官方按节气红（type=2）绘制（MyMonthView.java:2619-2624、docs/02 §3.3）
-        case .lunarMonth: return AppColor.solarTermRed
-        case .lunarDay: return AppColor.lunarDay
+        case .lunarMonth: base = AppColor.solarTermRed
+        case .lunarDay: base = AppColor.lunarDay
         }
+        return cell.inCurrentMonth ? base : base.opacity(0.15)
     }
 
     var body: some View {
         Button {
             onSelect(cell)
         } label: {
-            ZStack {
+            ZStack(alignment: .top) {
                 highlight
-                VStack(spacing: 1) {
-                    Text("\(cell.info.date.day)")
-                        .font(.system(size: 22))
-                        .foregroundStyle(dayColor)
-                    Text(label.text)
-                        .font(.system(size: 11.5))
-                        .foregroundStyle(labelColor)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.7)
-                        .offset(y: -4)
-                }
+                    .offset(y: Self.highlightTop)
+                Text("\(cell.info.date.day)")
+                    .font(.custom("Avenir-Medium", size: 25))
+                    .foregroundStyle(dayColor)
+                    .offset(y: Self.dayNumberTopOffset)
+                Text(label.text)
+                    .font(.system(size: 12))
+                    .foregroundStyle(labelColor)
+                    .lineLimit(1)
+                    .offset(y: compact ? Self.lunarTopOffsetCompact : Self.lunarTopOffset)
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            // 必须显式 top 对齐：ZStack 自身高度只有文字行盒那么高，默认会在格子里垂直居中。
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             .overlay(alignment: .topTrailing) {
                 if let holiday, cell.inCurrentMonth {
                     Text(holiday == .rest ? "休" : "班")
@@ -351,11 +380,17 @@ private struct DayCellView: View {
             shape
                 .fill(tint)
                 .overlay(shape.stroke(tint, lineWidth: 1.5))
-                .frame(width: Self.highlightWidth, height: Self.highlightHeight)
+                .frame(
+                    width: Self.highlightWidth,
+                    height: compact ? Self.highlightHeightCompact : Self.highlightHeight
+                )
         } else if isSelectedOnly {
             shape
                 .stroke(AppColor.accent, lineWidth: 1.5)
-                .frame(width: Self.highlightWidth, height: Self.highlightHeight)
+                .frame(
+                    width: Self.highlightWidth,
+                    height: compact ? Self.highlightHeightCompact : Self.highlightHeight
+                )
         }
     }
 }

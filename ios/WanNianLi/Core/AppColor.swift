@@ -14,10 +14,17 @@ enum AppColor {
     static let weekendRed = Color.dynamic(light: 0xD03F3F, dark: 0xE9695F)
 
     static let textPrimary = Color.dynamic(light: 0x222222, dark: 0xE9E9E9)
+
+    /// 月历格公历号：官方 `color_gongli = #000000`（`MyMonthView.java:170`）。
+    static let monthDay = Color.dynamic(light: 0x000000, dark: 0xE9E9E9)
     static let textSecondary = Color.dynamic(light: 0x8A8A8A, dark: 0xA0A0A0)
     static let textTertiary = Color.dynamic(light: 0xB5B5B5, dark: 0x6E6E6E)
-    static let outOfMonth = Color.dynamic(light: 0xC8C8C8, dark: 0x4A4A4A)
-    static let lunarDay = Color.dynamic(light: 0x666666, dark: 0xA0A0A0)
+    /// 非本月：官方 `argb(38,0,0,0)`（#000 15%）叠白 ≈ #D9D9D9。
+    static let outOfMonth = Color.dynamic(light: 0xD9D9D9, dark: 0x4A4A4A)
+    /// 月历格农历小字：官方 `color_nongli = #000000`。
+    static let lunarDay = Color.dynamic(light: 0x000000, dark: 0xA0A0A0)
+    /// 星期行：官方 `WeekTitleView` 用 `gray5 = #333333`（11dp）。
+    static let weekTitle = Color.dynamic(light: 0x333333, dark: 0xB0B0B0)
 
     static let pageBg = Color.dynamic(light: 0xF6F6F6, dark: 0x121212)
     static let cardBg = Color.dynamic(light: 0xFFFFFF, dark: 0x1E1E1E)
