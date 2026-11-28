@@ -163,60 +163,76 @@ private fun AppRoot() {
                     }
                 }
             }
-            Column(Modifier.fillMaxSize()) {
-                Box(Modifier.weight(1f)) {
-                    when (tab) {
-                        Tab.CALENDAR -> CalendarScreen(
-                            selectedDate = date,
-                            onSelectDate = { date = it },
-                            onOpenDay = { date = it; route = Route.Day(it) },
-                            onOpenAlmanac = { date = it; tab = Tab.ALMANAC },
-                            onOpenWeather = { tab = Tab.WEATHER },
-                            onOpenAuspicious = { route = Route.Auspicious },
-                            onOpenFestivalList = { route = Route.FestivalList },
-                            onOpenFestival = { name, d -> date = d; route = Route.Festival(name, d) },
-                            onOpenDateCalc = { route = Route.DateCalc },
-                            onOpenCompass = { route = Route.Compass },
-                            onWellness = { route = Route.Wellness },
-                            onOpenWellness = { route = Route.Wellness },
-                            onAdd = { route = Route.AddEntry },
-                            weather = weatherState.snapshot,
-                            onOpenSchedule = { d ->
-                                route = Route.Schedule(
-                                    "%04d-%02d-%02d".format(d.year, d.month, d.day)
-                                )
-                            },
-                        )
+            // 官方 `main_tab_layout.xml`：`content`（RelativeLayout）用 ConstraintMatchParent 铺满整屏，
+            // `main_tab_layout`（60dip，约束到底部）是**叠在内容之上**的，不是和内容上下分栏；
+            // 配套 `fragment_ecalendar2.xml` 根布局 `paddingBottom="50.0dip"`，让页面内容恰好铺到
+            // 白底带上沿。因此 tab 栏顶部那 10dp 透明区透出的是**页面内容**（真机 2527–2561px），
+            // 不是 Activity 背景。R29 修正：这里改成内容铺满 + tab 栏底部叠加，内容区高度
+            // 由「白底带 50dp + 导航栏」预留，和官方内容区结束于 2562px 完全一致。
+            val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+            Box(Modifier.fillMaxSize()) {
+                Column(Modifier.fillMaxSize()) {
+                    Box(Modifier.weight(1f)) {
+                        when (tab) {
+                            Tab.CALENDAR -> CalendarScreen(
+                                selectedDate = date,
+                                onSelectDate = { date = it },
+                                onOpenDay = { date = it; route = Route.Day(it) },
+                                onOpenAlmanac = { date = it; tab = Tab.ALMANAC },
+                                onOpenWeather = { tab = Tab.WEATHER },
+                                onOpenAuspicious = { route = Route.Auspicious },
+                                onOpenFestivalList = { route = Route.FestivalList },
+                                onOpenFestival = { name, d -> date = d; route = Route.Festival(name, d) },
+                                onOpenDateCalc = { route = Route.DateCalc },
+                                onOpenCompass = { route = Route.Compass },
+                                onWellness = { route = Route.Wellness },
+                                onOpenWellness = { route = Route.Wellness },
+                                onAdd = { route = Route.AddEntry },
+                                weather = weatherState.snapshot,
+                                onOpenSchedule = { d ->
+                                    route = Route.Schedule(
+                                        "%04d-%02d-%02d".format(d.year, d.month, d.day)
+                                    )
+                                },
+                            )
 
-                        Tab.ALMANAC -> AlmanacScreen(
-                            date = date,
-                            onDateChange = { date = it },
-                            onOpenCompass = { route = Route.Compass },
-                            onOpenShichen = { route = Route.Shichen(date) },
-                            onOpenBaihua = { route = Route.Baihua(date) },
-                            onOpenSchedule = { iso -> route = Route.Schedule(iso) },
-                            onOpenAuspicious = { route = Route.Auspicious },
-                        )
+                            Tab.ALMANAC -> AlmanacScreen(
+                                date = date,
+                                onDateChange = { date = it },
+                                onOpenCompass = { route = Route.Compass },
+                                onOpenShichen = { route = Route.Shichen(date) },
+                                onOpenBaihua = { route = Route.Baihua(date) },
+                                onOpenSchedule = { iso -> route = Route.Schedule(iso) },
+                                onOpenAuspicious = { route = Route.Auspicious },
+                            )
 
-                        Tab.WEATHER -> WeatherScreen(
-                            vm = weatherVm,
-                            onOpenAnomaly = { route = Route.WeatherAnomaly(it) },
-                        )
+                            Tab.WEATHER -> WeatherScreen(
+                                vm = weatherVm,
+                                onOpenAnomaly = { route = Route.WeatherAnomaly(it) },
+                            )
 
-                        Tab.MINE -> MineScreen(
-                            onOpenSchedule = { route = Route.Schedule() },
-                            onOpenLogin = { route = Route.Login },
-                            onOpenSettings = { route = Route.Settings },
-                            onOpenSearch = { route = Route.Search },
-                            onOpenReminders = { route = Route.ReminderCenter },
-                            onOpenDateCalc = { route = Route.DateCalc },
-                            onOpenAuspicious = { route = Route.Auspicious },
-                            onOpenCompass = { route = Route.Compass },
-                            onOpenFestivalList = { route = Route.FestivalList },
-                        )
+                            Tab.MINE -> MineScreen(
+                                onOpenSchedule = { route = Route.Schedule() },
+                                onOpenLogin = { route = Route.Login },
+                                onOpenSettings = { route = Route.Settings },
+                                onOpenSearch = { route = Route.Search },
+                                onOpenReminders = { route = Route.ReminderCenter },
+                                onOpenDateCalc = { route = Route.DateCalc },
+                                onOpenAuspicious = { route = Route.Auspicious },
+                                onOpenCompass = { route = Route.Compass },
+                                onOpenFestivalList = { route = Route.FestivalList },
+                            )
+                        }
                     }
+                    // 内容区预留：白底带 50dp + 导航栏高度。于是页面内容底部 = 白底带上沿
+                    // （真机 1260×2800：2800 − (50×3.5 + 63) = 2562px，与官方内容区结束位置一致）。
+                    Spacer(Modifier.height(AppDimen.TabBandHeight + navBottom))
                 }
-                AppTabBar(current = tab, onSelect = { tab = it })
+                AppTabBar(
+                    current = tab,
+                    onSelect = { tab = it },
+                    modifier = Modifier.align(Alignment.BottomCenter),
+                )
             }
         }
 
@@ -396,7 +412,11 @@ private val Tab.labelSelected: Int
  *    `selectableItemBackground`，所以这里用 `indication = null` 去掉水波纹。
  */
 @Composable
-private fun AppTabBar(current: Tab, onSelect: (Tab) -> Unit) {
+private fun AppTabBar(
+    current: Tab,
+    onSelect: (Tab) -> Unit,
+    modifier: Modifier = Modifier,
+) {
     // 官方 tab_line_view 写死 1px（物理像素，不是 dp）：换算成 dp 才能保持 1 像素。
     val density = LocalDensity.current
     val hairline = with(density) { (1f / this.density).dp }
@@ -405,7 +425,7 @@ private fun AppTabBar(current: Tab, onSelect: (Tab) -> Unit) {
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val dark = AppColor.isDark
 
-    Column(Modifier.fillMaxWidth()) {
+    Column(modifier.fillMaxWidth()) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()

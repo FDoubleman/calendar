@@ -26,6 +26,7 @@
 ### 外壳与底部 Tab 栏
 - 四个 Tab（日历 / 黄历 / 天气 / 我的）：**直接用官方位图** `tab_button_*.png`（105×57px@xxhdpi → 显示 36×19dp，普通 `#333333` / 选中白），选中时 53×30dp / 圆角 15dp / `#D03D3D` 红胶囊；无点击水波纹（对齐官方 `MainTabLayout`，docs/11 R27）
 - Tab 栏总高 **60dp** = 10dp 透明（透出页面）+ **1 物理像素** `#E6E6E6` 线 + 50dp 白底（官方 `main_tab_layout.xml` + `layout_main_tab.xml`），深色模式线 `#2C2C2C`
+- **页面内容铺满到白底带上沿、Tab 栏叠在内容之上**（官方 `content` 为 `ConstraintMatchParent` + `fragment_ecalendar2.xml` `paddingBottom=50dp`）：10dp 透明区透出的是页面内容而不是 App 背景，四页内容区底部 = 真机 2562px；docs/11 R29
 - `enableEdgeToEdge`，Tab 白底带保持在导航栏之上（导航栏区域单独补白），红/白背景铺满状态栏与手势区
 
 ### 日历页
