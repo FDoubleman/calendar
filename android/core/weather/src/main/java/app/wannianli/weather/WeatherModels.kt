@@ -109,11 +109,25 @@ data class AirQuality(
         }
 }
 
-/** 气象预警。 */
+/**
+ * 气象预警。
+ *
+ * 字段对齐和风 `/v7/warning/now`（见 `QWeatherClient.WarningDto`）：
+ * `type`/`typeName` 用于「异常天气详情」的图标与防御建议匹配，
+ * `level`/`severityColor` 用于预警条配色，`sender`/`startTime`/`endTime` 用于详情页信息行。
+ */
 data class WeatherWarning(
     val title: String,
     val severity: String,
     val text: String,
+    val type: String = "",
+    val typeName: String = "",
+    val level: String = "",
+    val severityColor: String = "",
+    val sender: String = "",
+    val startTime: String = "",
+    val endTime: String = "",
+    val pubTime: String = "",
 )
 
 /** 一次完整刷新拿到的天气快照。 */

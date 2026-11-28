@@ -4,16 +4,21 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 
 /**
- * 天气仓库：并发拉取「实时 + 24h + 15d + 生活指数 + 空气质量 + 预警」，
- * 合成一个 [WeatherSnapshot]；带**按城市的内存缓存**（默认 10 分钟）。
+ * 天气仓库：拉取「实时 + 24h + 15d + 生活指数 + 空气质量 + 预警」，合成 [WeatherSnapshot]。
  *
- * 缓存策略与官方 App（SQLite + 6h TTL）不同：这里只做进程内缓存，
- * 前台每次进入天气页超过 TTL 才请求，避免频繁调用配额。
+ * 关键策略（对齐官方 `WeatherView.refreshNowWeather` + `GetWeatherInfoManager`）：
+ *
+ * - **实时天气是主数据**，失败才算整页失败；
+ * - 逐小时/逐日/指数/空气/预警都是可选区块，单个接口失败不拖垮整页
+ *   （官方在 `f100856b == 1` 时只结束刷新，保留上一次的缓存内容）；
+ * - 15d 不可用时自动回退 7d / 3d，避免套餐差异导致页面空白；
+ * - 成功快照写内存 + 磁盘（[WeatherStore]），冷启动/断网先渲染缓存。
  */
 class WeatherRepository(
     private val client: QWeatherClient,
     private val cacheTtlMillis: Long = DEFAULT_TTL,
     private val clock: () -> Long = { System.currentTimeMillis() },
+    private val store: WeatherStore? = null,
 ) {
     companion object {
         const val DEFAULT_TTL = 10 * 60 * 1000L
@@ -30,13 +35,24 @@ class WeatherRepository(
         }
 
         val snapshot = coroutineScope {
+            // 主数据：实时天气。失败则抛出，由 ViewModel 决定是否回退缓存。
             val nowDeferred = async { client.now(city.id) }
-            val hourlyDeferred = async { client.hourly24(city.id) }
-            val dailyDeferred = async { client.daily(city.id, 15) }
-            val daily30Deferred = async { runCatching { client.daily(city.id, 30) }.getOrDefault(emptyList()) }
-            val indicesDeferred = async { client.indices(city.id) }
-            val airDeferred = async { runCatching { client.air(city.id) }.getOrNull() }
-            val warnDeferred = async { runCatching { client.warnings(city.id) }.getOrDefault(emptyList()) }
+            val hourlyDeferred = async {
+                runCatching { client.hourly24(city.id) }.getOrDefault(emptyList())
+            }
+            val dailyDeferred = async { loadDaily(city.id) }
+            val daily30Deferred = async {
+                runCatching { client.daily(city.id, 30) }.getOrDefault(emptyList())
+            }
+            val indicesDeferred = async {
+                runCatching { client.indices(city.id) }.getOrDefault(emptyList())
+            }
+            val airDeferred = async {
+                runCatching { client.air(city.id) }.getOrNull()
+            }
+            val warnDeferred = async {
+                runCatching { client.warnings(city.id) }.getOrDefault(emptyList())
+            }
 
             WeatherSnapshot(
                 city = city,
@@ -52,13 +68,31 @@ class WeatherRepository(
         }
         cache[city.id] = Entry(snapshot, clock())
         WeatherCache.put(snapshot)
+        store?.save(snapshot)
         return snapshot
+    }
+
+    /** 15d 不可用（套餐/临时错误）时回退 7d、3d，保证页面至少有今明两天。 */
+    private suspend fun loadDaily(cityId: String): List<DailyForecast> {
+        for (days in intArrayOf(15, 7, 3)) {
+            val result = runCatching { client.daily(cityId, days) }
+            val list = result.getOrNull()
+            if (!list.isNullOrEmpty()) return list
+        }
+        return emptyList()
     }
 
     suspend fun searchCity(keyword: String): List<City> = client.searchCity(keyword)
 
-    /** 上次成功加载的城市（进程内），用于启动时先渲染缓存。 */
-    fun lastSnapshot(): WeatherSnapshot? = cache.values.maxByOrNull { it.at }?.snapshot
+    /** 最近一次快照：优先进程内缓存，其次磁盘缓存（冷启动/断网）。 */
+    fun lastSnapshot(): WeatherSnapshot? =
+        cache.values.maxByOrNull { it.at }?.snapshot ?: store?.load()
 
-    fun clearCache() = cache.clear()
+    fun cachedSnapshot(city: City): WeatherSnapshot? =
+        cache[city.id]?.snapshot?.copy(city = city)
+            ?: store?.load()?.takeIf { it.city.id == city.id }
+
+    fun clearCache() {
+        cache.clear()
+    }
 }

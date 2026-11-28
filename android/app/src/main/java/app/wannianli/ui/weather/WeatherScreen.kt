@@ -1,9 +1,11 @@
 package app.wannianli.ui.weather
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -18,6 +20,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -34,6 +37,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.input.pointer.pointerInput
 import android.Manifest
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -50,15 +56,19 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.wannianli.ui.theme.AppColor
+import app.wannianli.R
 import app.wannianli.ui.common.shareText
 import app.wannianli.ui.theme.AppDimen
 import app.wannianli.weather.AirQuality
@@ -66,6 +76,8 @@ import app.wannianli.weather.City
 import app.wannianli.weather.DailyForecast
 import app.wannianli.weather.HourlyForecast
 import app.wannianli.weather.LifeIndex
+import app.wannianli.weather.WeatherAnomaly
+import app.wannianli.weather.WeatherAnomalyBuilder
 import app.wannianli.weather.WeatherCategory
 import app.wannianli.weather.WeatherIcon
 import app.wannianli.weather.WeatherSnapshot
@@ -76,16 +88,29 @@ import app.wannianli.weather.WeatherWarning
  *
  * 结构对照官方 `fragment_weather_view.xml` 的 14 个区块（见 docs/04），
  * 这里合并为 7 张卡片：主卡 / 今明 / 24 小时 / 15 日 / 生活指数 / 空气质量 / 日出日落月相。
+ *
+ * 失败态对齐官方：刷新失败时保留上一次内容（内存或磁盘缓存），只在顶部加一条
+ * 「数据加载失败，点击重试」；完全没有数据时才显示整页空态，文案/图片取官方
+ * `weather_empty_layout` 与 `net_load_error`。
  */
 @Composable
-fun WeatherScreen(vm: WeatherViewModel = viewModel()) {
+fun WeatherScreen(
+    vm: WeatherViewModel = viewModel(),
+    onOpenAnomaly: (WeatherAnomaly) -> Unit = {},
+) {
     val state by vm.state.collectAsStateWithLifecycle()
     var showSearch by remember { mutableStateOf(false) }
     val context = LocalContext.current
+    val keyboard = LocalSoftwareKeyboardController.current
+    val focusManager = LocalFocusManager.current
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission(),
     ) { granted ->
         if (granted) vm.locate { msg -> toast(context, msg) } else toast(context, "未授予定位权限")
+    }
+    val snapshot = state.snapshot
+    val anomalies = remember(snapshot) {
+        snapshot?.let { WeatherAnomalyBuilder.from(it) } ?: emptyList()
     }
 
     // 每次进入天气 Tab 都走一次；仓库有 10 分钟缓存，命中时不会真的发请求
@@ -101,7 +126,7 @@ fun WeatherScreen(vm: WeatherViewModel = viewModel()) {
                 permissionLauncher.launch(Manifest.permission.ACCESS_COARSE_LOCATION)
             },
             locating = state.locating,
-            snapshot = state.snapshot,
+            snapshot = snapshot,
         )
 
         if (state.cities.size > 1) {
@@ -114,9 +139,17 @@ fun WeatherScreen(vm: WeatherViewModel = viewModel()) {
         }
 
         when {
-            state.snapshot == null && state.error != null -> ErrorBox(state.error!!) { vm.refresh() }
-            state.snapshot == null -> LoadingBox()
-            else -> WeatherContent(state.snapshot!!)
+            snapshot != null -> {
+                if (state.error != null) {
+                    WeatherStaleBanner(
+                        message = "数据加载失败，点击重试",
+                        onClick = { vm.refresh() },
+                    )
+                }
+                WeatherContent(snapshot, anomalies, onOpenAnomaly)
+            }
+            state.error != null -> WeatherErrorPage(state.error!!) { vm.refresh() }
+            else -> LoadingBox()
         }
     }
 
@@ -125,11 +158,80 @@ fun WeatherScreen(vm: WeatherViewModel = viewModel()) {
             state = state,
             onSearch = vm::search,
             onPick = {
+                // 先收键盘再关弹窗：否则 IME 关闭会向 Activity 发一次 back，
+                // 触发 AppRoot 的 BackHandler 把 Tab 切回「日历」。
+                keyboard?.hide()
+                focusManager.clearFocus()
                 vm.selectCity(it)
                 showSearch = false
             },
-            onDismiss = { showSearch = false; vm.clearSearch() },
+            onDismiss = {
+                keyboard?.hide()
+                focusManager.clearFocus()
+                showSearch = false
+                vm.clearSearch()
+            },
         )
+    }
+}
+
+/**
+ * 刷新失败但仍有缓存时的顶部提示条（官方没有整页错误页，刷新失败只结束下拉动画、
+ * 保留旧数据；这里用一条可点重试的细提示，避免遮住内容）。
+ */
+@Composable
+private fun WeatherStaleBanner(message: String, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(Color(0xFFFFF4E5))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text("⚠️", fontSize = 12.sp)
+        Spacer(Modifier.width(6.dp))
+        Text(message, color = Color(0xFFB25B00), fontSize = 12.sp)
+    }
+}
+
+/**
+ * 整页失败态：参数取官方 `fragment_weather_page.xml` 的 `weather_empty_layout`。
+ *
+ * - 背景 `@color/color_f4f5f7`；
+ * - `img_weather_empty`（306×174px @xxhdpi → 102×58dp）；
+ * - 文案 `common_text_size_34px` = 16sp、`color_999999`、上边距 15dp；
+ * - 按钮 116×38dp、圆角 17dp、官方主色 `i0.B`（#D03D3D）、文字 17sp 白色。
+ */
+@Composable
+private fun WeatherErrorPage(message: String, onRetry: () -> Unit) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color(0xFFF4F5F7)),
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Image(
+                painter = painterResource(R.drawable.img_weather_empty),
+                contentDescription = null,
+                modifier = Modifier.size(102.dp, 58.dp),
+            )
+            Spacer(Modifier.height(15.dp))
+            Text(message, color = Color(0xFF999999), fontSize = 16.sp, textAlign = TextAlign.Center)
+            Spacer(Modifier.height(19.dp))
+            Box(
+                modifier = Modifier
+                    .width(116.dp)
+                    .height(38.dp)
+                    .clip(RoundedCornerShape(17.dp))
+                    .background(AppColor.Primary)
+                    .clickable(onClick = onRetry),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text("重新加载", color = Color.White, fontSize = 17.sp)
+            }
+        }
     }
 }
 
@@ -217,38 +319,24 @@ private fun LoadingBox() {
 }
 
 @Composable
-private fun ErrorBox(message: String, onRetry: () -> Unit) {
-    Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text("☁️", fontSize = 40.sp)
-            Spacer(Modifier.height(12.dp))
-            Text(message, color = AppColor.TextSecondary, fontSize = 14.sp, textAlign = TextAlign.Center)
-            Spacer(Modifier.height(16.dp))
-            Text(
-                text = "重新加载",
-                color = Color.White,
-                fontSize = 14.sp,
-                modifier = Modifier
-                    .clip(RoundedCornerShape(18.dp))
-                    .background(AppColor.Primary)
-                    .clickable(onClick = onRetry)
-                    .padding(horizontal = 22.dp, vertical = 8.dp),
-            )
-        }
-    }
-}
-
-@Composable
-private fun WeatherContent(snapshot: WeatherSnapshot) {
+private fun WeatherContent(
+    snapshot: WeatherSnapshot,
+    anomalies: List<WeatherAnomaly>,
+    onOpenAnomaly: (WeatherAnomaly) -> Unit,
+) {
     val night = remember(snapshot.now.icon) { WeatherIcon.isNight(snapshot.now.icon) }
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        item { HeroCard(snapshot, night) }
-        if (snapshot.warnings.isNotEmpty()) {
-            item { WarningCard(snapshot.warnings) }
+        item {
+            HeroCard(
+                snapshot = snapshot,
+                night = night,
+                anomalies = anomalies,
+                onOpenAnomaly = onOpenAnomaly,
+            )
         }
         item { TodayTomorrowRow(snapshot) }
         item { HourlyCard(snapshot.hourly, snapshot.air) }
@@ -265,7 +353,12 @@ private fun WeatherContent(snapshot: WeatherSnapshot) {
 // --------------------------------------------------------------------- 主卡
 
 @Composable
-private fun HeroCard(snapshot: WeatherSnapshot, night: Boolean) {
+private fun HeroCard(
+    snapshot: WeatherSnapshot,
+    night: Boolean,
+    anomalies: List<WeatherAnomaly>,
+    onOpenAnomaly: (WeatherAnomaly) -> Unit,
+) {
     val category = WeatherIcon.category(snapshot.now.icon)
     val colors = when (category) {
         WeatherCategory.CLEAR -> if (night) listOf(Color(0xFF2C3E70), Color(0xFF1B2447))
@@ -341,6 +434,15 @@ private fun HeroCard(snapshot: WeatherSnapshot, night: Boolean) {
                     Spacer(Modifier.height(2.dp))
                     Text(v, color = Color.White, fontSize = 12.sp)
                 }
+            }
+        }
+        // 官方预警滚动条在今日卡内（`weather_alarm_rolling_view`，距左 22dp、高 26dp），
+        // 这里跟随主卡放在风向行下方，底色 20% 黑，保证在蓝底上可读。
+        if (anomalies.isNotEmpty()) {
+            Spacer(Modifier.height(11.dp))
+            anomalies.forEach { anomaly ->
+                AnomalyPill(anomaly, onOpenAnomaly)
+                Spacer(Modifier.height(4.dp))
             }
         }
     }
@@ -1004,29 +1106,50 @@ private fun AstroCell(label: String, value: String, emoji: String, modifier: Mod
 
 // ------------------------------------------------------------------- 预警
 
+/**
+ * 天气预警 / 异常天气入口。
+ *
+ * 视觉取官方 `item_weather_alarm.xml`：高 26dp、`shape_20_black_r14`
+ * （`@color/black_alpha_80` = #33000000，圆角 `common_len_30px`=14dp）、
+ * 图标 22dp、文案 13sp 白色单行、尾部 `weather_icon_arrow1`；
+ * 滚动条整体 `layout_width=wrap_content`、最大宽度 `common_len_334px`=159dp。
+ * 点击进入官方同款「异常天气详情」页。
+ */
 @Composable
-private fun WarningCard(warnings: List<WeatherWarning>) {
-    Column(
+private fun AnomalyPill(anomaly: WeatherAnomaly, onOpenAnomaly: (WeatherAnomaly) -> Unit) {
+    Row(
         modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 12.dp)
-            .clip(RoundedCornerShape(AppDimen.CardRadius))
-            .background(Color(0xFFFDEBEA))
-            .border(1.dp, Color(0xFFF3C6C2), RoundedCornerShape(AppDimen.CardRadius))
-            .padding(14.dp),
+            .widthIn(max = 159.dp)
+            .height(26.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .background(Color(0x33000000))
+            // 官方是普通 OnClickListener，不加 48dp 最小点击区，保持 26dp 高
+            .pointerInput(anomaly) {
+                detectTapGestures { onOpenAnomaly(anomaly) }
+            }
+            .padding(start = 2.dp, end = 7.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        warnings.forEach { warning ->
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("⚠️", fontSize = 14.sp)
-                Spacer(Modifier.width(6.dp))
-                Text(warning.title, fontSize = 13.sp, color = AppColor.JiRed, fontWeight = FontWeight.Medium)
-            }
-            if (warning.text.isNotBlank()) {
-                Spacer(Modifier.height(4.dp))
-                Text(warning.text, fontSize = 11.sp, color = AppColor.JiRed.copy(alpha = 0.85f), maxLines = 3)
-            }
-            Spacer(Modifier.height(6.dp))
-        }
+        Image(
+            painter = painterResource(anomalyBigIconRes(anomaly.icon)),
+            contentDescription = null,
+            contentScale = ContentScale.Fit,
+            modifier = Modifier.size(22.dp),
+        )
+        Spacer(Modifier.width(3.dp))
+        Text(
+            text = anomaly.shortDesc,
+            color = Color.White,
+            fontSize = 13.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f, fill = false),
+        )
+        Image(
+            painter = painterResource(R.drawable.weather_icon_arrow1),
+            contentDescription = null,
+            modifier = Modifier.size(10.dp),
+        )
     }
 }
 

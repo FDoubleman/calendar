@@ -29,7 +29,11 @@ sealed interface Route {
     data object ReminderCenter : Route
     /** 时历养生：十二时辰表盘 + 当令经络 + 宜忌建议。 */
     data object Wellness : Route
-    /** 官方「＋」：多类型新建页。 */
+    /** 天气「异常天气详情」页（官方 `WeatherAnomalyActivity`）。 */
+    data class WeatherAnomaly(
+        val anomaly: app.wannianli.weather.WeatherAnomaly,
+    ) : Route
+    /** 底部四个 Tab 之上的二级页面入口。 */
     data object AddEntry : Route
 }
 
