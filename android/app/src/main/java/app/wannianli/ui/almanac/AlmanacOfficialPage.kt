@@ -628,7 +628,7 @@ private fun HuangLiItemCard(
 
             // 三栏明细（163dp）：胎神+吉神 | 彭祖 | 建除+凶神
             // 与真机基线对齐：方位区（74dp）与三栏之间的留白比 Compose 默认多约 5px
-            Row(Modifier.fillMaxWidth().padding(top = 1.43.dp).height(163.dp)) {
+            Row(Modifier.fillMaxWidth().padding(top = 0.71.dp).height(163.dp)) {
                 Column(Modifier.weight(1f).fillMaxHeight()) {
                     DetailCell("今日胎神", detail.taiShen, Modifier.weight(59f), onOpenBaihua, lines = 1)
                     HLine(Hairline, CC28237_70)
