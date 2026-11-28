@@ -57,10 +57,14 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
@@ -254,6 +258,7 @@ fun CalendarScreen(
                     // 日期变化时按官方 ViewFlipper 方式左右平移切换（不是原地改文字）。
                     AlmanacSummaryCardSwitcher(
                         date = selectedDate,
+                        today = today,
                         onOpen = onOpenDay,
                         onOpenSchedule = onOpenSchedule,
                     )
@@ -472,6 +477,8 @@ private fun MonthGrid(
         }
     }
     val cellHeight = areaHeight / weeks.size.coerceAtLeast(1)
+    val compact = weeks.size >= 6
+    val cellTextOffsets = rememberCellTextOffsets(compact)
     // 官方 `MyMonthView`：`marginLeftAndRigh = 2dp`，`cellWidth = (viewWidth - 2*2dp)/7`
     // （`MyMonthView.java:208`、`:2386`、绘制起点 `:1307`）。星期行仍是整宽 7 等分。
     Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp)) {
@@ -483,7 +490,9 @@ private fun MonthGrid(
                         cell = cell,
                         selected = cell.info.date == pageSelectedDate,
                         today = cell.info.date == today,
-                        compact = weeks.size >= 6,
+                        compact = compact,
+                        dateTop = cellTextOffsets.first,
+                        lunarTop = cellTextOffsets.second,
                         onClick = {
                             when {
                                 cell.info.date == selectedDate -> onOpenDay(cell.info.date)
@@ -514,15 +523,54 @@ private val AvenirMedium = FontFamily(Font(R.font.avenir_medium))
 private val DayNumberFontSize = 25.sp
 
 /**
- * 官方文字基线（`MyMonthView.drawRow`）：
- * - 公历号基线 = 行顶 + 3dp(行偏移) + 25dp(字号) + 5dp(padding) = 33dp；
- * - 农历小字基线 = 33dp + 12dp + 2dp = 47dp（6 行月 gongliToNongli=1dp → 46dp）。
- * 这里换算成 Text 行盒顶部偏移，数值经真机像素对照校准。
+ * 官方文字基线（`MyMonthView.drawRow()`，jadx `common/MyMonthView.java`）：
+ * - 行顶 `f16 = cellHeight * row + 1.5 * twodp`（`twodp` = 2dp）→ **行首 + 3dp**；`:1297`
+ * - 公历号基线 `f27 = f16 + textSize_gongli + padding` = 行首 + 3 + 25 + 5 = **行首 + 33dp**；`:1414`
+ * - 农历小字基线 `f11 = f27 + textSize_nongli + gongliToNongli`；`:1453`
+ *   `gongliToNongli = size >= 6 ? twodp / 2 : twodp`（`:2390-2396`）→ 6 行月 1dp、5 行月 2dp
+ *   ⇒ **行首 + 47dp（5 行）/ 行首 + 46dp（6 行）**
+ *
+ * 于是「日号底部 ↔ 农历/节日文字顶部」的视觉间距 = 12dp 基线距 − 小字上缘留白；
+ * 真机 1260px@3.5x 实测 ink 间距 = **15px（≈4.3dp）**。
+ *
+ * ⚠️ 这里**只声明官方基线**，具体偏移一律由字体度量实时反算（见 [rememberCellTextOffsets]），
+ * 不要再写死「行盒顶部偏移」的魔法数字 —— 之前写死 33dp 时行盒高度与基线不重合，
+ * 日号与小字实际只差 6px（≈1.7dp），看起来贴在一起。
  */
-private val DayNumberTopOffset = 14.dp
-private val LunarLabelTopOffset = 33.dp
-private val LunarLabelTopOffsetCompact = 32.dp
+private val OfficialDateBaseline = 33.dp
+
+/** 农历小字基线（5 行月）。 */
+private val OfficialLunarBaseline = 47.dp
+
+/** 农历小字基线（6 行月，`gongliToNongli` 取 `twodp / 2`）。 */
+private val OfficialLunarBaselineCompact = 46.dp
+
 private val LunarLabelFontSize = 12.sp
+
+/**
+ * 由「官方基线」反算两个 Text 的 `Modifier.offset(y)`。
+ *
+ * `Text` 的布局盒顶到首行基线之间有一段字体上缘留白（随字号/字体变化），
+ * 直接把基线值当 offset 用会短掉这一截。这里用 `TextMeasurer` 量出 `firstBaseline`，
+ * 令 `offset + firstBaseline == 官方基线`，与官方 `canvas.drawText(..., baselineY, ...)`
+ * 等价；字号或字体变了也会自动跟随，不会再出现「改别处把这个间距带偏」。
+ */
+@Composable
+private fun rememberCellTextOffsets(compact: Boolean): Pair<Dp, Dp> {
+    val density = LocalDensity.current
+    val measurer = rememberTextMeasurer()
+    val dateStyle = remember { TextStyle(fontSize = DayNumberFontSize, fontFamily = AvenirMedium) }
+    val lunarStyle = remember { TextStyle(fontSize = LunarLabelFontSize) }
+    return remember(measurer, density, compact) {
+        with(density) {
+            val dateFirstBaseline = measurer.measure(AnnotatedString("0"), dateStyle).firstBaseline
+            val lunarFirstBaseline = measurer.measure(AnnotatedString("初"), lunarStyle).firstBaseline
+            val lunarTarget = if (compact) OfficialLunarBaselineCompact else OfficialLunarBaseline
+            (OfficialDateBaseline.toPx() - dateFirstBaseline).toDp() to
+                (lunarTarget.toPx() - lunarFirstBaseline).toDp()
+        }
+    }
+}
 
 /**
  * 日期单元格 —— 视觉状态严格对齐官方 `MyMonthView.drawRow()`
@@ -541,8 +589,12 @@ private fun DayCell(
     cell: MonthCell,
     selected: Boolean,
     today: Boolean,
-    /** 6 行月格子更矮：高亮块 50dp、农历小字基线抬 1dp（官方 `gongliToNongli` 变化）。 */
+    /** 6 行月：高亮块 50dp、农历基线抬 1dp（官方 `gongliToNongli` 变化）。 */
     compact: Boolean,
+    /** 公历号 Text 顶端偏移（由官方基线反算，见 [rememberCellTextOffsets]）。 */
+    dateTop: Dp,
+    /** 农历/节日 Text 顶端偏移（同上）。 */
+    lunarTop: Dp,
     onClick: () -> Unit,
 ) {
     val info = cell.info
@@ -610,14 +662,14 @@ private fun DayCell(
             fontSize = DayNumberFontSize,
             fontFamily = AvenirMedium,
             color = dayColor,
-            modifier = Modifier.offset(y = DayNumberTopOffset),
+            modifier = Modifier.offset(y = dateTop),
         )
         Text(
             text = label.text,
             fontSize = LunarLabelFontSize,
             maxLines = 1,
             color = labelColor,
-            modifier = Modifier.offset(y = if (compact) LunarLabelTopOffsetCompact else LunarLabelTopOffset),
+            modifier = Modifier.offset(y = lunarTop),
         )
 
         if (holiday != null && cell.inCurrentMonth) {
@@ -669,6 +721,7 @@ private val ViewAnimationAccelerateDecelerate = Easing { t ->
 @Composable
 private fun AlmanacSummaryCardSwitcher(
     date: SolarDate,
+    today: SolarDate,
     onOpen: (SolarDate) -> Unit,
     onOpenSchedule: (SolarDate) -> Unit,
 ) {
@@ -692,6 +745,7 @@ private fun AlmanacSummaryCardSwitcher(
     ) { d ->
         AlmanacSummaryCard(
             date = d,
+            today = today,
             onOpen = { onOpen(d) },
             onOpenSchedule = { onOpenSchedule(d) },
         )
@@ -701,10 +755,13 @@ private fun AlmanacSummaryCardSwitcher(
 @Composable
 private fun AlmanacSummaryCard(
     date: SolarDate,
+    today: SolarDate,
     onOpen: () -> Unit,
     onOpenSchedule: () -> Unit,
 ) {
     val detail = remember(date) { AppContainer.almanac.detailOf(date) }
+    // 官方 `setLuckYiJiData`：今天与其它日期的宜忌取词上限不同（见 homeYiJiDescription 注释）。
+    val isToday = date == today
 
     Box(
         modifier = Modifier
@@ -768,7 +825,12 @@ private fun AlmanacSummaryCard(
 
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    text = "第${detail.day.weekOfYear}周  ${detail.day.weekName}",
+                    // 官方「第N周 周X [N天后]」：见 summaryWeekLine 注释（段间单空格、0 天不显示）。
+                    text = summaryWeekLine(
+                        detail.day.weekOfYear,
+                        detail.day.weekName,
+                        LunarEngine.daysBetween(today, date),
+                    ),
                     fontSize = 12.sp,
                     color = AppColor.TextSecondary,
                 )
@@ -776,7 +838,8 @@ private fun AlmanacSummaryCard(
                 YiJiTag("宜", AppColor.YiGreen, AppColor.YiBg)
                 Spacer(Modifier.width(4.dp))
                 Text(
-                    text = detail.yi.take(3).joinToString(" "),
+                    // 官方：今天最多 3 词 / 6 码点；其它日期最多 2 词 / 4 码点（单字词跳过）。
+                    text = homeYiJiDescription(detail.yi, if (isToday) 6 else 4, if (isToday) 3 else 2),
                     fontSize = 11.5.sp,
                     color = AppColor.YiGreen,
                     maxLines = 1,
@@ -785,7 +848,7 @@ private fun AlmanacSummaryCard(
                 YiJiTag("忌", AppColor.JiRed, AppColor.JiBg)
                 Spacer(Modifier.width(4.dp))
                 Text(
-                    text = detail.ji.take(3).joinToString(" "),
+                    text = homeYiJiDescription(detail.ji, if (isToday) 6 else 4, if (isToday) 3 else 2),
                     fontSize = 11.5.sp,
                     color = AppColor.JiRed,
                     maxLines = 1,
@@ -794,6 +857,63 @@ private fun AlmanacSummaryCard(
             }
         }
     }
+}
+
+/**
+ * 官方摘要卡第一行「第N周 周X [N天后/N天前]」。
+ *
+ * 原文（jadx `LifeTimeLineAlmanacWeatherNewCard.setHuangLiData:1072-1084`）：
+ * ```
+ * sb.append("第").append(getWeekOfYear(y, m, d)).append("周")
+ *   .append(" ")                       // PPSLabelView.Code == 一个普通空格
+ *   .append(weekNameOf(y, m, d));      // R.array.zhouX：周日…周六
+ * String desc = getDayIntervalDescription(y, m, d);   // "" / "N天后" / "N天前"
+ * if (!TextUtils.isEmpty(desc)) sb.append(" ").append(desc);
+ * ```
+ * 要点：
+ * ① 段间**只有 1 个空格**（旧实现写成 2 个）；
+ * ② 天数差是「今天 → 选中日」的整日差，**不是**「距下一个节日」；
+ * ③ 选中日就是今天时差为 0，官方不追加后缀。
+ * 真机对照（1260x2800@560dpi）：今天「第48周 周六」、2026-11-30「第49周 周一 2天后」、
+ * 2027-01-01「第1周 周五 34天后」。
+ */
+private fun summaryWeekLine(weekOfYear: Int, weekName: String, dayDelta: Int): String {
+    val sb = StringBuilder()
+    sb.append('第').append(weekOfYear).append('周').append(' ').append(weekName)
+    if (dayDelta != 0) {
+        sb.append(' ')
+        sb.append(abs(dayDelta))
+        sb.append(if (dayDelta < 0) "天前" else "天后")
+    }
+    return sb.toString()
+}
+
+/**
+ * 官方 `getHomeYiJiDescription()`（jadx `LifeTimeLineAlmanacWeatherNewCard.java:588-609`）：
+ * 宜/忌词按**码点数**截断 —— 单字词（码点 < 2）直接跳过，累计码点不超过 [maxCodepoints]，
+ * 最多取 [maxWords] 个词，词间 1 个空格；没有可用词时返回「暂无」。
+ *
+ * 调用处（`setLuckYiJiData:1309-1316`）：
+ * ```
+ * boolean isToday = 选中日 == 今天;
+ * int maxCodepoints = isToday ? 6 : 4;
+ * int maxWords      = isToday ? 3 : 2;
+ * ```
+ * 真机对照：今天 →「祭祀 扫舍 破土」（3 词）；2026-11-30 →「祭祀 沐浴」（2 词）。
+ */
+private fun homeYiJiDescription(words: List<String>, maxCodepoints: Int, maxWords: Int): String {
+    if (words.isEmpty()) return "暂无"
+    val sb = StringBuilder()
+    var used = 0
+    for (w in words.take(maxWords)) {
+        val cp = w.codePointCount(0, w.length)
+        if (cp < 2) continue
+        if (used + cp > maxCodepoints) continue
+        if (sb.isNotEmpty()) sb.append(' ')
+        sb.append(w)
+        used += cp
+    }
+    return sb.toString()
 }
 
 @Composable

@@ -1,0 +1,94 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  官方「中华万年历」v10.1.0 黄历 Tab 用到的颜色 / 尺寸 / 文案。
+  数值全部取自反编译产物 apktool_out/res/values/{colors,dimens,strings}.xml 与
+  布局 view_almanac.xml / layout_huangli_item.xml 中引用的同名资源（一一对应）。
+-->
+<resources>
+    <!-- colors.xml -->
+    <color name="off_white">#ffffffff</color>
+    <color name="off_white_80">#ccffffff</color>
+    <color name="off_trans">#00000000</color>
+    <color name="off_gray2">#ff666666</color>
+    <color name="off_color_333333">#ff333333</color>
+    <color name="off_color_666666">#ff666666</color>
+    <color name="off_color_d03d3d">#ffd03d3d</color>
+    <color name="off_color_985F1C">#ff985f1c</color>
+    <color name="off_color_C28237">#ffc28237</color>
+    <color name="off_color_C28237_50">#7fc28237</color>
+    <color name="off_color_C28237_70">#4dc28237</color>
+    <color name="off_color_A34E1D">#ffa34e1d</color>
+    <color name="off_color_E0433A">#ffe0433a</color>
+    <color name="off_color_389929">#ff389929</color>
+    <color name="off_color_444444">#ff444444</color>
+    <color name="off_color_FCD7A7_80">#33fcd7a7</color>
+    <color name="off_color_f4f5f7">#fff4f5f7</color>
+    <color name="off_color_2b2b2b">#ff2b2b2b</color>
+
+    <!-- dimens.xml：官方把 px 命名统一换算成 dp（如 common_len_22px = 10dp） -->
+    <dimen name="off_len_1px">0.5dp</dimen>
+    <dimen name="off_len_2px">1dp</dimen>
+    <dimen name="off_len_4px">2dp</dimen>
+    <dimen name="off_len_5px">2.5dp</dimen>
+    <dimen name="off_len_6px">3dp</dimen>
+    <dimen name="off_len_8px">3.5dp</dimen>
+    <dimen name="off_len_10px">4dp</dimen>
+    <dimen name="off_len_16px">7dp</dimen>
+    <dimen name="off_len_18px">8dp</dimen>
+    <dimen name="off_len_20px">9dp</dimen>
+    <dimen name="off_len_22px">10dp</dimen>
+    <dimen name="off_len_24px">11dp</dimen>
+    <dimen name="off_len_26px">12dp</dimen>
+    <dimen name="off_len_32px">15dp</dimen>
+    <dimen name="off_len_42px">20dp</dimen>
+    <dimen name="off_len_44px">21dp</dimen>
+    <dimen name="off_len_74px">35dp</dimen>
+    <dimen name="off_len_105px">50dp</dimen>
+    <dimen name="off_text_30px">14dp</dimen>
+    <dimen name="off_text_36px">17dp</dimen>
+    <dimen name="off_titlebar_height">46dp</dimen>
+    <dimen name="off_2_dp">2dp</dimen>
+    <dimen name="off_4_dp">4dp</dimen>
+    <dimen name="off_6_dp">6dp</dimen>
+    <dimen name="off_8_dp">8dp</dimen>
+    <dimen name="off_10_dp">10dp</dimen>
+    <dimen name="off_12_dp">12dp</dimen>
+    <dimen name="off_15_dp">15dp</dimen>
+    <dimen name="off_18_dp">18dp</dimen>
+    <dimen name="off_26_dp">26dp</dimen>
+    <dimen name="off_30_dp">30dp</dimen>
+    <dimen name="off_32_dp">32dp</dimen>
+    <dimen name="off_40_dp">40dp</dimen>
+    <dimen name="off_46_dp">46dp</dimen>
+
+    <!-- strings.xml（黄历卡文案） -->
+    <string name="off_about2">冲煞</string>
+    <string name="off_about3">五行</string>
+    <string name="off_about6">星宿</string>
+    <string name="off_about10">值神</string>
+    <string name="off_about11">建除十二神</string>
+    <string name="off_caishen">财神</string>
+    <string name="off_xishen">喜神</string>
+    <string name="off_fushen">福神</string>
+    <string name="off_yanggui">阳贵</string>
+    <string name="off_taishen">今日胎神</string>
+    <string name="off_almanac_jishen">吉神宜趋</string>
+    <string name="off_almanac_xiongshen">凶神宜忌</string>
+    <string name="off_pengzu">彭祖百忌</string>
+    <string name="off_shichen">时辰\n宜忌</string>
+    <string name="off_zanwu">暂无</string>
+    <string name="off_select_day_query">日程</string>
+    <string name="off_almanac_test_jixion">问问</string>
+    <string name="off_str_rank_di">第</string>
+    <string name="off_str_week">周</string>
+    <string name="off_share">分享</string>
+    <string name="off_str_expand">展开</string>
+    <string name="off_view_more">点击查看更多</string>
+    <string name="off_view_less">收起更多</string>
+    <string name="off_huangdi_prefix">黄帝纪元</string>
+    <string name="off_view_baihua">查看白话文</string>
+    <string name="off_audio_guide">今日宜忌，点击收听</string>
+    <string name="off_today_almanac_guide">每日黄历指南</string>
+    <string name="off_tab_almanac">黄历</string>
+    <string name="off_tab_fortune">好运</string>
+</resources>

@@ -24,9 +24,9 @@
 ## 一、已实现
 
 ### 外壳与底部 Tab 栏
-- 四个 Tab（日历 / 黄历 / 天气 / 我的）纯文字 + 选中红胶囊，无点击水波纹（对齐官方 `MainTabLayout`）
-- Tab 栏顶边 **1 物理像素** 细线：`#E6E6E6`（官方 `layout_main_tab.xml` 的 `tab_line_view`），深色模式 `#2C2C2C`
-- `enableEdgeToEdge` + `navigationBarsPadding`，红/白背景铺满状态栏与手势区
+- 四个 Tab（日历 / 黄历 / 天气 / 我的）：**直接用官方位图** `tab_button_*.png`（105×57px@xxhdpi → 显示 36×19dp，普通 `#333333` / 选中白），选中时 53×30dp / 圆角 15dp / `#D03D3D` 红胶囊；无点击水波纹（对齐官方 `MainTabLayout`，docs/11 R27）
+- Tab 栏总高 **60dp** = 10dp 透明（透出页面）+ **1 物理像素** `#E6E6E6` 线 + 50dp 白底（官方 `main_tab_layout.xml` + `layout_main_tab.xml`），深色模式线 `#2C2C2C`
+- `enableEdgeToEdge`，Tab 白底带保持在导航栏之上（导航栏区域单独补白），红/白背景铺满状态栏与手势区
 
 ### 日历页
 - 顶部红底月份栏（**#D03D3D**，官方 `i0.B/color_d03d3d`）：养生图片入口 + 年/月下拉 + **「今」+ ＋**；「今」选中今天时隐藏（占位保留），点击回到今天/收起/回月历顶部（docs/11 R23）
@@ -199,9 +199,8 @@ adb install -r app/build/outputs/apk/release/app-release-signed.apk
 |---|---|---|---|
 | 月格渲染 | `MyMonthView` Canvas 自绘 3,662 行 | Compose 逐格组件 | 可访问性/点击反馈更好，性能足够 |
 | 外壳 | 单 Activity + Fragment `show/hide` + 自定义 TabLayout | 单 Activity + Compose 状态切换 | 结构更简单 |
-| Tab 图标 | 位图 PNG（105×57） | 文字 + 选中胶囊 | 矢量/可主题化 |
+| Tab label | 官方 PNG 位图（105×57） | 直接复用同一组位图（字节未改） | **已一致**（R27 逐像素 diff=0）；深色模式用 tint 提亮 |
 | 罗盘 | 静态 PNG | Canvas 重绘 24 山 | 无需图片资源 |
-| 缺省 Tab | 4 个（日历/黄历/天气/我的） | 3 个（我的未做） | 按优先级裁剪 |
 | 天气数据源 | 彩云天气（私有接口） | 和风天气（官方 API） | 合规、可上架 |
 | 天气背景 | 远程插画 + Spine 人物动画 | 按天气/昼夜的渐变 | 无美术资源依赖 |
 | 天气图标 | 21 个 PNG（日/夜两套） | emoji 映射 | 零资源、跨平台 |

@@ -54,13 +54,22 @@ data class DayInfo(
     /** 星期文案，如「周五」。 */
     val weekName: String get() = LunarEngine.WEEK_NAMES[date.dayOfWeek % 7]
 
-    /** ISO 周次。 */
-    val weekOfYear: Int
-        get() {
-            val thursday = date.plusDays(4 - date.dayOfWeek)
-            val jan1 = SolarDate(thursday.year, 1, 1)
-            return (thursday.epochDay - jan1.epochDay) / 7 + 1
-        }
+    /**
+     * 周次（官方口径，**不是** ISO 周次）。
+     *
+     * 官方三处实现完全一致（`LifeTimeLineAlmanacWeatherNewCard.getWeekOfYear`、
+     * `AlmanacView.getWeekOfYear`、`common/utils/h.a`，见 jadx `:625-636`、`:705-716`、`h.java:11-21`）：
+     * ```
+     * calendar.setFirstDayOfWeek(周起始设置 == 0 ? SUNDAY : MONDAY);
+     * calendar.setMinimalDaysInFirstWeek(1);   // ← 关键：不是 ISO 的 4
+     * calendar.set(y, m - 1, d);
+     * return calendar.get(WEEK_OF_YEAR);
+     * ```
+     * `minimalDaysInFirstWeek = 1` 使「含 1 月 1 日的那一周」恒为第 1 周，
+     * 所以跨年附近与 ISO 口径会差一周：真机对照 —— 2027-01-01 原版显示「第1周 周五 34天后」，
+     * 而 ISO 为 2026 年第 53 周。
+     */
+    val weekOfYear: Int get() = LunarEngine.weekOfYear(date)
 }
 
 /** 月历网格中的一格。 [inCurrentMonth] 为 false 表示这是相邻月的补位日期。 */
@@ -259,6 +268,43 @@ object LunarEngine {
         }
         return false
     }
+
+    /**
+     * 周次 —— 官方口径：`Calendar.WEEK_OF_YEAR` + `minimalDaysInFirstWeek = 1`。
+     *
+     * 官方 `getWeekOfYear()` 原文（jadx `LifeTimeLineAlmanacWeatherNewCard.java:625-636`）：
+     * ```
+     * Calendar calendar = Calendar.getInstance();
+     * calendar.setFirstDayOfWeek(l0.p(ctx).o0() == 0 ? 1 : 2); // 0 = 周日、其余 = 周一
+     * calendar.setMinimalDaysInFirstWeek(1);
+     * calendar.set(y, m - 1, d);
+     * return calendar.get(3);
+     * ```
+     * 这里直接调用 `java.util.Calendar`，与官方**逐位一致**（包括年末最后一周边界的归属），
+     * 因此不要改成 ISO 公式：两者在跨年附近会差一周。
+     *
+     * @param weekStart 每周起始日；对应官方设置项 `l0.o0()` 的默认值 0（周日）。
+     */
+    fun weekOfYear(date: SolarDate, weekStart: WeekStart = WeekStart.SUNDAY): Int {
+        val c = java.util.Calendar.getInstance()
+        c.firstDayOfWeek = if (weekStart == WeekStart.SUNDAY) {
+            java.util.Calendar.SUNDAY
+        } else {
+            java.util.Calendar.MONDAY
+        }
+        c.minimalDaysInFirstWeek = 1
+        c.set(date.year, date.month - 1, date.day)
+        return c.get(java.util.Calendar.WEEK_OF_YEAR)
+    }
+
+    /**
+     * 两个公历日期相差的天数（`to - from`）。
+     *
+     * 官方摘要卡 `getDayIntervalDescription()`（jadx `LifeTimeLineAlmanacWeatherNewCard.java:549-566`）
+     * 口径是「今天 00:00 → 选中日 00:00」的整日差：`(target - today) / 86400000`，
+     * 结果为 0 时**不显示**，负数显示「N天前」，正数显示「N天后」。
+     */
+    fun daysBetween(from: SolarDate, to: SolarDate): Int = to.epochDay - from.epochDay
 
     /**
      * 农历 → 公历（反向换算）。

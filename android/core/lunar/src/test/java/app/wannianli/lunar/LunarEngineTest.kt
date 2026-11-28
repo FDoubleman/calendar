@@ -118,10 +118,27 @@ class LunarEngineTest {
     }
 
     @Test
-    fun `ISO 周次`() {
-        assertEquals(1, LunarEngine.dayOf(d(2026, 1, 1)).weekOfYear)   // 周四 → 第 1 周
-        assertEquals(53, LunarEngine.dayOf(d(2021, 1, 1)).weekOfYear)  // 周五 → 第 53 周
+    fun `官方周次（minimalDaysInFirstWeek = 1，不是 ISO）`() {
+        // 真机对照：原版 APK 10.1.0（1260x2800@560dpi）
+        //   · 2026-11-30 选中 → 摘要卡「第49周 周一 2天后」
+        //   · 2027-01-01 选中 → 摘要卡「第1周 周五 34天后」（ISO 口径这里是 2026 年第 53 周）
         assertEquals(48, LunarEngine.dayOf(d(2026, 11, 27)).weekOfYear)
+        assertEquals(49, LunarEngine.dayOf(d(2026, 11, 30)).weekOfYear)
+        assertEquals(1, LunarEngine.dayOf(d(2026, 1, 1)).weekOfYear)
+        assertEquals(1, LunarEngine.dayOf(d(2027, 1, 1)).weekOfYear)
+        // 含 1/1 的那一周恒为第 1 周 → 2021-01-01（周五）是第 1 周，ISO 会是 2020 年第 53 周
+        assertEquals(1, LunarEngine.dayOf(d(2021, 1, 1)).weekOfYear)
+        // 每周起始日可配：周一起始时 2026-01-01（周四）仍落在含元旦的那一周
+        assertEquals(1, LunarEngine.weekOfYear(d(2026, 1, 1), WeekStart.MONDAY))
+    }
+
+    @Test
+    fun `摘要卡天差口径`() {
+        // 官方 getDayIntervalDescription：今天 → 选中日的整日差，0 表示不显示
+        assertEquals(0, LunarEngine.daysBetween(d(2026, 11, 28), d(2026, 11, 28)))
+        assertEquals(2, LunarEngine.daysBetween(d(2026, 11, 28), d(2026, 11, 30)))
+        assertEquals(34, LunarEngine.daysBetween(d(2026, 11, 28), d(2027, 1, 1)))
+        assertEquals(-1, LunarEngine.daysBetween(d(2026, 11, 28), d(2026, 11, 27)))
     }
 
     @Test

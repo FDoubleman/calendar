@@ -7,20 +7,24 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
@@ -31,10 +35,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import app.wannianli.lunar.SolarDate
 import app.wannianli.ui.Route
 import app.wannianli.ui.Tab
@@ -66,6 +72,7 @@ import app.wannianli.ui.festival.FestivalDetailScreen
 import app.wannianli.ui.festival.FestivalListScreen
 import app.wannianli.ui.mine.MineScreen
 import app.wannianli.ui.theme.AppColor
+import app.wannianli.ui.theme.AppDimen
 import app.wannianli.ui.theme.WanNianLiTheme
 import app.wannianli.ui.tools.AuspiciousScreen
 import app.wannianli.ui.tools.CompassScreen
@@ -339,64 +346,125 @@ private fun AppRoot() {
     }
 }
 
+/** 官方四个 Tab 的 label 位图（`initRes()`：`R.drawable.tab_button_*`，105×57px @xxhdpi）。 */
+private val Tab.labelNormal: Int
+    get() = when (this) {
+        Tab.CALENDAR -> R.drawable.tab_button_calendar
+        Tab.ALMANAC -> R.drawable.tab_button_huangli
+        Tab.WEATHER -> R.drawable.tab_button_tianqi
+        Tab.MINE -> R.drawable.tab_button_mine
+    }
+
+private val Tab.labelSelected: Int
+    get() = when (this) {
+        Tab.CALENDAR -> R.drawable.tab_button_calendar_selected
+        Tab.ALMANAC -> R.drawable.tab_button_huangli_selected
+        Tab.WEATHER -> R.drawable.tab_button_tianqi_selected
+        Tab.MINE -> R.drawable.tab_button_mine_selected
+    }
+
+/**
+ * 底部 Tab —— 完全按官方反编译产物还原（不参考截图，参数全部来自代码/res）：
+ *
+ * 1. 高度 60dp：`main_tab_layout.xml` 里 `MainTabLayout` = `layout_height="60.0dip"`，
+ *    同时 `layout_main_tab.xml` 根布局 = `@dimen/common_len_125px` = 60dip。
+ * 2. 结构（`layout_main_tab.xml`）：
+ *    - `tab_bg_view`：底部 50dp 白色背景（`@dimen/dimen_50_dp`）；
+ *    - `tab_line_view`：紧贴白底上沿的 `1.0px` 线，颜色 `color_e6e6e6`（#E6E6E6）；
+ *    - `tab_content_layout`：`fill_parent`，四个 `LinearLayout` 各 `weight=1`。
+ *    因此 60dp 里只有 50dp 是白底带，白底之上还有约 10dp 透出页面内容。
+ * 3. 每个 Tab（以日历为例 `layout_main_tab_calendar.xml` + `CalendarTabView.java`）：
+ *    - 选中胶囊 `calendar_local_view`：112px×64px → **53dp×30dp**，
+ *      `UtilsManager.setViewRoundBg(view, common_len_32px)` → 圆角 **15dp**，
+ *      实心色 `i0.B`（`i0.java:87` 默认 `#D03D3D`，运行时取用户主题色 `l0.V()`）；
+ *    - label `calendar_local_img`：75px×40px → **36dp×19dp**，`FIT_CENTER` 显示
+ *      `tab_button_*.png`（普通 `#333333`、选中 `#FFFFFF`，字已烤进位图）；
+ *      位图内 2 个字墨迹 91×46px @3x ≈ 30.3×15.3dp，折算约 17sp 粗体。
+ * 4. 官方点击只有 `setOnClickListener`（`MainTabLayout.java:156-181`），没有
+ *    `selectableItemBackground`，所以这里用 `indication = null` 去掉水波纹。
+ */
 @Composable
 private fun AppTabBar(current: Tab, onSelect: (Tab) -> Unit) {
-    // 官方 tab_line_view 写死 1px（不是 dp）：换算成 1 物理像素，避免 3x 屏上画成 3px。
-    val hairline = with(LocalDensity.current) { 1.toDp() }
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(AppColor.CardBg),
-    ) {
-        Row(
+    // 官方 tab_line_view 写死 1px（物理像素，不是 dp）：换算成 dp 才能保持 1 像素。
+    val density = LocalDensity.current
+    val hairline = with(density) { (1f / this.density).dp }
+    // 官方窗口不含导航栏（非 edge-to-edge），导航栏区域由系统铺白；本 App 是 edge-to-edge，
+    // 所以在 Tab 下方补同样颜色的导航栏高度，保证白底带仍在导航栏之上、总高与官方一致。
+    val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    val dark = AppColor.isDark
+
+    Column(Modifier.fillMaxWidth()) {
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .navigationBarsPadding()
-                .height(60.dp),
-            verticalAlignment = Alignment.CenterVertically,
+                .height(AppDimen.TabBarHeight),
         ) {
-            Tab.entries.forEach { item ->
-                val selected = item == current
-                // 官方底部 Tab（MainTabLayout.java:156-181 + layout_main_tab*.xml）只挂
-                // setOnClickListener，没有 selectableItemBackground / ripple；
-                // 这里用 indication = null 去掉 Compose 默认水波纹，点按不再出现灰色阴影。
-                val interaction = remember { MutableInteractionSource() }
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxSize()
-                        .selectable(
-                            selected = selected,
-                            interactionSource = interaction,
-                            indication = null,
-                            role = Role.Tab,
-                            onClick = { onSelect(item) },
-                        ),
-                    contentAlignment = Alignment.Center,
-                ) {
+            // 白底带上方约 10dp：官方这一段是透明的，透出页面自身内容。
+            Spacer(Modifier.weight(1f))
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .height(hairline)
+                    .background(AppColor.TabBarLine),
+            )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(AppDimen.TabBandHeight)
+                    .background(AppColor.CardBg),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Tab.entries.forEach { item ->
+                    val selected = item == current
+                    val interaction = remember { MutableInteractionSource() }
                     Box(
                         modifier = Modifier
-                            .clip(RoundedCornerShape(17.dp))
-                            .then(if (selected) Modifier.background(AppColor.Primary) else Modifier)
-                            .padding(horizontal = 18.dp, vertical = 7.dp),
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .selectable(
+                                selected = selected,
+                                interactionSource = interaction,
+                                indication = null,
+                                role = Role.Tab,
+                                onClick = { onSelect(item) },
+                            ),
+                        contentAlignment = Alignment.Center,
                     ) {
-                        Text(
-                            text = item.label,
-                            color = if (selected) AppColor.CardBg else AppColor.TextPrimary,
-                            fontSize = 15.sp,
-                            fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
-                        )
+                        Box(
+                            modifier = Modifier
+                                .size(AppDimen.TabPillWidth, AppDimen.TabPillHeight)
+                                .clip(RoundedCornerShape(AppDimen.TabPillRadius))
+                                .background(if (selected) AppColor.Primary else Color.Transparent),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Image(
+                                painter = painterResource(
+                                    if (selected) item.labelSelected else item.labelNormal
+                                ),
+                                contentDescription = item.label,
+                                modifier = Modifier.size(
+                                    AppDimen.TabLabelWidth,
+                                    AppDimen.TabLabelHeight,
+                                ),
+                                contentScale = ContentScale.Fit,
+                                // 位图普通态是 #333333；深色模式下整体提亮，保持可读性。
+                                colorFilter = if (!selected && dark) {
+                                    ColorFilter.tint(AppColor.TextPrimary)
+                                } else {
+                                    null
+                                },
+                            )
+                        }
                     }
                 }
             }
         }
-        // 官方 layout_main_tab.xml:11-16：高 1px、色 #E6E6E6，贴在 Tab 栏顶部。
-        Box(
-            modifier = Modifier
-                .align(Alignment.TopStart)
+        // 导航栏区域：官方是系统白底，这里补成同一颜色。
+        Spacer(
+            Modifier
                 .fillMaxWidth()
-                .height(hairline)
-                .background(AppColor.TabBarLine),
+                .height(navBottom)
+                .background(AppColor.CardBg),
         )
     }
 }

@@ -65,10 +65,23 @@ object AppColor {
 }
 
 object AppDimen {
-    val TabBarHeight = 56.dp
+    // ===== 底部 Tab（官方 main_tab_layout.xml + layout_main_tab.xml + layout_main_tab_*.xml）=====
+    /** `MainTabLayout` 高 60dip（= `@dimen/common_len_125px` 60dip）；其中白底只占底部 50dip。 */
+    val TabBarHeight = 60.dp
+    /** `tab_bg_view` 高 `@dimen/dimen_50_dp` = 50dp，白底带。 */
+    val TabBandHeight = 50.dp
+    /** 选中胶囊：`calendar_local_view` = 112px×64px → 53dp×30dp。 */
+    val TabPillWidth = 53.dp
+    val TabPillHeight = 30.dp
+    /** 胶囊圆角：`UtilsManager.setViewRoundBg(localView, @dimen/common_len_32px)` = 15dp。 */
+    val TabPillRadius = 15.dp
+    /** 文字/图标位图：`calendar_local_img` = 75px×40px → 36dp×19dp（FIT_CENTER）。 */
+    val TabLabelWidth = 36.dp
+    val TabLabelHeight = 19.dp
+
     val TitleBarHeight = 48.dp
     val CardRadius = 14.dp
-    val PillRadius = 18.dp
+    val PillRadius = 15.dp
 
     /** 月历格基准行高（5 行月份）：官方 `MONTH_HEIGHT=320dp` → 5 行 64dp。 */
     val MonthRowHeight = 64.dp

@@ -41,6 +41,7 @@
 | [iOS 版说明](../ios/README.md) | SwiftUI 版架构、与 Android 的功能对照、构建与验证方式 |
 | [10-功能清单与进度](10-功能清单与进度.md) | 功能缺口清单、优先级、完成状态与每轮验证记录 |
 | [09-逆向方法与复现步骤](09-逆向方法与复现步骤.md) | 工具链（REA 未跑起来的原因与替代方案）、命令、可复现性清单、踩坑记录 |
+| [14-APK反编译产物](14-APK反编译产物.md) | **本轮全量反编译**：REA/jadx/apktool 三线产物、清单全量统计、签名、坑位与复现命令 |
 
 ---
 
@@ -56,10 +57,12 @@ rea_rili/
 ├─ tools/
 │   ├─ etouch_ecalendar.db      原版黄历 SQLite（10.7 MB，备查）
 │   ├─ verify_almanac.py        ★ 黄历参考实现 + 对截图的逐字段自检
-│   └─ jadx-cli-1.5.6-all.jar   反编译工具（含 pom.xml 依赖描述）
+│   ├─ jadx-cli-1.5.6-all.jar   反编译工具（含 pom.xml 依赖描述）
+│   └─ rea_*.json               REA 证据（包体清单 / 签名，见 14 号文档）
 ├─ jadx_out/
-│   ├─ sources/                 Java 反编译源码（637 MB，34,932 类）
-│   └─ resources/               AndroidManifest + 2,490 个 layout + values/drawable
+│   ├─ sources/                 Java 反编译源码（524 MB，38,918 个 .java）
+│   └─ resources/               AndroidManifest + res + assets + lib（9,186 文件）
+├─ apktool_out/                 smali（79,541）+ res（8,443）+ 明文清单（802 MB）
 ├─ raw/assets/                  解包后的 assets（149 个文件）
 ├─ manifest_tree.txt            aapt 解码的二进制清单
 └─ jadx.log                     反编译日志（含失败方法统计）
