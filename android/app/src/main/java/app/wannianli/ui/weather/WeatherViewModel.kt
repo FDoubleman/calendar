@@ -88,9 +88,8 @@ class WeatherViewModel(app: Application) : AndroidViewModel(app) {
 
     fun refresh(force: Boolean = true) {
         val city = _state.value.city
-        // 已有内容（含磁盘缓存）时不显示整页 loading，避免闪一下
-        val showLoading = _state.value.snapshot == null
-        _state.value = _state.value.copy(loading = showLoading, error = null)
+        // 保留旧内容时也把 loading 置 true：让下拉刷新指示器转起来（页面内容不会被清空）
+        _state.value = _state.value.copy(loading = true, error = null)
         viewModelScope.launch {
             try {
                 val snapshot = repository.load(city, force = force)
