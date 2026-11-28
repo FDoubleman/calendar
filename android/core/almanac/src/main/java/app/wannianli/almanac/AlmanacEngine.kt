@@ -1,4 +1,4 @@
-package app.wannianli.almanac
+﻿package app.wannianli.almanac
 
 import app.wannianli.lunar.DayInfo
 import app.wannianli.lunar.LunarEngine
@@ -46,12 +46,12 @@ object AlmanacEngine {
         "申不安床鬼祟入房", "酉不会客醉坐颠狂", "戌不吃犬作怪上床", "亥不嫁娶不利新郎",
     )
 
-    private val FANGWEI = arrayOf("东", "北", "西", "南")
+    internal val FANGWEI = arrayOf("东", "北", "西", "南")
 
-    private val CAI_SHEN = arrayOf("东北", "西南", "正西", "正西", "正北", "正北", "正东", "正东", "正南", "正南")
-    private val XI_SHEN = arrayOf("东北", "西北", "西南", "正南", "东南", "东北", "西北", "西南", "正南", "东南")
-    private val FU_SHEN = arrayOf("正北", "西南", "西北", "东南", "东北", "正北", "西南", "西北", "东南", "东北")
-    private val YANG_GUI = arrayOf("西南", "西南", "正西", "西北", "东北", "正北", "东北", "东北", "正东", "东南")
+    internal val CAI_SHEN = arrayOf("东北", "西南", "正西", "正西", "正北", "正北", "正东", "正东", "正南", "正南")
+    internal val XI_SHEN = arrayOf("东北", "西北", "西南", "正南", "东南", "东北", "西北", "西南", "正南", "东南")
+    internal val FU_SHEN = arrayOf("正北", "西南", "西北", "东南", "东北", "正北", "西南", "西北", "东南", "东北")
+    internal val YANG_GUI = arrayOf("西南", "西南", "正西", "西北", "东北", "正北", "东北", "东北", "正东", "东南")
     private val YIN_GUI = arrayOf("东北", "正北", "西北", "正西", "西南", "西南", "西南", "正南", "东南", "正东")
 
     private val TAI_SHEN_A = arrayOf("占门", "碓磨", "厨灶", "仓库", "房床")
@@ -179,6 +179,25 @@ object AlmanacEngine {
         return GAN[gan] + ZHI[zhi]
     }
 
+    /** 时辰干支序号（0..59）：官方 `calDayTimeCyclical` 的 `i + (日干%5)*12`。 */
+    fun shichenGanzhiIndex(dayNum: Int, index: Int): Int =
+        (index + (dayNum.mod(10) % 5) * 12).mod(60)
+
+    /** 时辰冲煞：`冲X(甲乙)煞Y`，官方 `calChongSha(gz)`。 */
+    fun shichenChongSha(gzIndex: Int): String {
+        val zhi = (gzIndex + 6).mod(12)
+        return "冲" + ZODIAC[zhi] + "(" + GAN[(gzIndex + 4).mod(10)] + ZHI[zhi] + ")煞" + FANGWEI[(gzIndex + 3).mod(4)]
+    }
+
+    /** 时辰神煞方位：`财神—X 喜神—Y 福神—Z 阳贵—W `（官方 `d.o()` 取前 4 项，末尾带空格）。 */
+    fun shichenZhuShen(gzIndex: Int): String {
+        val gan = gzIndex.mod(10)
+        return "财神—" + CAI_SHEN[gan] + " " +
+            "喜神—" + XI_SHEN[gan] + " " +
+            "福神—" + FU_SHEN[gan] + " " +
+            "阳贵—" + YANG_GUI[gan] + " "
+    }
+
     fun shichenLucky(dayNum: Int, index: Int): Boolean =
         SHICHEN_LUCK[(dayNum.mod(12)) % 6][index] == 1
 
@@ -209,6 +228,7 @@ object AlmanacEngine {
             val (sYi, sJi) = shichen(gz, i)
             ShichenRow(
                 index = i,
+                ganzhiIndex = shichenGanzhiIndex(dayNum, i),
                 ganzhi = shichenGanzhi(dayNum, i),
                 yi = sYi,
                 ji = sJi,

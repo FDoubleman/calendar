@@ -1,11 +1,16 @@
-package app.wannianli.almanac
+﻿package app.wannianli.almanac
 
 import app.wannianli.lunar.DayInfo
+import app.wannianli.lunar.LunarEngine.GAN as GAN_CHAR
+import app.wannianli.lunar.LunarEngine.ZHI as ZHI_CHAR
+import app.wannianli.lunar.LunarEngine.ZODIAC as ZODIAC_NAME
 
-/** 时辰吉凶与宜忌的一行。 */
+/** 时辰吉凶与宜忌的一行（官方 `e0.f` + `calDayTimeCyclical`）。 */
 data class ShichenRow(
     /** 0=子时 … 11=亥时。 */
     val index: Int,
+    /** 时辰干支序号（0..59，官方 `calDayTimeCyclical` 返回的 `[0]`）。 */
+    val ganzhiIndex: Int,
     /** 时辰干支，如「丙子」。 */
     val ganzhi: String,
     /** 该时辰的宜。 */
@@ -15,16 +20,39 @@ data class ShichenRow(
     /** 是否吉时（官方为 6 条硬编码 12 位数组，按日支取）。 */
     val lucky: Boolean,
 ) {
-    val label: String get() = ZHI[ganzhi.last()] ?: ganzhi
-    val range: String get() = "${HOUR_RANGE[index * 2]}–${HOUR_RANGE[index * 2 + 1]}"
+    val label: String get() = ZHI_LABEL[ganzhi.last()] ?: ganzhi
+
+    /** 时段文案：官方 `R.array.str_shichen_array`，如「23:00-00:59」。 */
+    val timeRange: String get() = SHICHEN_RANGES[index]
+
+    /** 时辰冲煞：`冲X(甲乙)煞Y`。 */
+    val chongSha: String
+        get() = "冲" + ZODIAC_NAME[(ganzhiIndex + 6) % 12] +
+            "(" + GAN_CHAR[(ganzhiIndex + 4) % 10] + ZHI_CHAR[(ganzhiIndex + 6) % 12] + ")煞" +
+            AlmanacEngine.FANGWEI[(ganzhiIndex + 3) % 4]
+
+    /** 神煞方位：`财神—X 喜神—Y 福神—Z 阳贵—W `（官方 `d.o()` 取前 4 项，末尾带空格）。 */
+    val zhuShen: String
+        get() = "财神—" + AlmanacEngine.CAI_SHEN[ganzhiIndex % 10] + " " +
+            "喜神—" + AlmanacEngine.XI_SHEN[ganzhiIndex % 10] + " " +
+            "福神—" + AlmanacEngine.FU_SHEN[ganzhiIndex % 10] + " " +
+            "阳贵—" + AlmanacEngine.YANG_GUI[ganzhiIndex % 10] + " "
 
     companion object {
-        private val ZHI = mapOf(
+        private val ZHI_LABEL = mapOf(
             '子' to "子时", '丑' to "丑时", '寅' to "寅时", '卯' to "卯时",
             '辰' to "辰时", '巳' to "巳时", '午' to "午时", '未' to "未时",
             '申' to "申时", '酉' to "酉时", '戌' to "戌时", '亥' to "亥时",
         )
-        /** 时辰边界，子时 23:00–01:00。 */
+
+        /** 官方 `R.array.str_shichen_array`（12 项，与时辰一一对应）。 */
+        val SHICHEN_RANGES = arrayOf(
+            "23:00-00:59", "01:00-02:59", "03:00-04:59", "05:00-06:59",
+            "07:00-08:59", "09:00-10:59", "11:00-12:59", "13:00-14:59",
+            "15:00-16:59", "17:00-18:59", "19:00-20:59", "21:00-22:59",
+        )
+
+        /** 旧时段边界（保留给其它页面/测试使用）。 */
         val HOUR_RANGE = arrayOf(
             "23:00", "01:00", "01:00", "03:00", "03:00", "05:00", "05:00", "07:00",
             "07:00", "09:00", "09:00", "11:00", "11:00", "13:00", "13:00", "15:00",

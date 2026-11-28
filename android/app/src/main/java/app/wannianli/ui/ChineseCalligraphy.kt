@@ -1,4 +1,4 @@
-package app.wannianli.ui
+﻿package app.wannianli.ui
 
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
@@ -44,6 +44,17 @@ private val GLYPHS: Map<Char, Char> = mapOf(
     '戌' to '\uE6A9',
     '亥' to '\uE6AB',
     '时' to '\uE69E',
+    // 天干（官方 q1.f18809f：甲乙丙丁戊己庚辛壬癸）
+    '甲' to '\uE6BF',
+    '乙' to '\uE6C0',
+    '丙' to '\uE6C1',
+    '丁' to '\uE6C4',
+    '戊' to '\uE6C3',
+    '己' to '\uE6C2',
+    '庚' to '\uE6BD',
+    '辛' to '\uE6AA',
+    '壬' to '\uE6BE',
+    '癸' to '\uE6C5',
 )
 
 /** 把普通农历/时辰文本转成官方书法字体私有区字符串；未收录字符原样保留。 */
