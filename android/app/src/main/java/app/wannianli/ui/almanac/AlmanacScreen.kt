@@ -131,7 +131,7 @@ fun AlmanacScreen(
     }
 
     if (pickingDate) {
-        AlmanacDatePickerDialog(
+        OfficialDatePickerSheet(
             initial = date,
             onDismiss = { pickingDate = false },
             onPick = { picked ->
@@ -178,7 +178,7 @@ private fun AlmanacTopBar(
             ) {
                 Image(
                     painter = painterResource(R.drawable.ic_almanac_daily_sign_share),
-                    contentDescription = "分享",
+                    contentDescription = null,
                     modifier = Modifier.size(30.dp),
                 )
                 Spacer(Modifier.width(2.dp))

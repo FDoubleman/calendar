@@ -1,4 +1,4 @@
-package app.wannianli.ui.almanac
+﻿package app.wannianli.ui.almanac
 
 import android.widget.Toast
 import androidx.annotation.DrawableRes
@@ -42,10 +42,12 @@ import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.res.ResourcesCompat
@@ -56,16 +58,19 @@ import app.wannianli.ui.CalligraphyFont
 import app.wannianli.ui.calligraphy
 
 /**
- * 黄历 Tab 第 1 页：逐项对齐官方 view_almanac.xml 与 layout_huangli_item.xml。
+ * 黄历 Tab 第 1 页：逐项对齐官方 view_almanac.xml + layout_huangli_item.xml。
  *
  * 参数来源全部为反编译产物（不使用截图量取）：
  * - 布局 / 尺寸 / 文案：apktool_out/res/layout 下的 view_almanac、layout_huangli_item、
  *   layout_huangli_wuxing_item、layout_huangli_luopan_item、layout_view_almanac_yiji、
  *   fragment_almanac_main、fragment_huang_li、include_almanac_share_action
  * - 背景 / 图标：apktool_out/res/drawable-xxhdpi 下的原版 PNG（已拷入 app 模块 res）
- * - 颜色 / 字号：res/values/colors.xml，以及 AlmanacView.java 里的 setTextSize/setTextColor 覆盖
+ * - 颜色 / 字号：res/values/colors.xml，以及 AlmanacView.java 里的 setTextSize / setTextColor 覆盖
  * - 文本拼接：AlmanacView.java 的 setAlmanacData / setTraditionalAlmanacData /
  *   setTimeJiXiong / setChipGroupText
+ *
+ * 行高：官方全部是 Android TextView（includeFontPadding=true + 中文 Noto 字体），
+ * 单行行盒 ≈ fontSize × 1.343。Compose 默认行盒只有 ≈1.18×，故这里统一显式给 lineHeight。
  */
 
 // ---------------------------------------------------------------- 官方色板
@@ -87,6 +92,9 @@ private val PageBg = Color(0xFFF4F5F7)
 
 /** 1 物理像素（官方大量 layout_height="1px"）：1px / 3.5density 约 0.29dp。 */
 private val Hairline = 0.29.dp
+
+/** 官方 Android TextView 中文单行行盒系数（16dp → 75px/3.5 = 21.4dp）。 */
+private const val LINE_FACTOR = 1.343f
 
 @Composable
 fun OfficialAlmanacPage(
@@ -126,12 +134,11 @@ fun OfficialAlmanacPage(
                 onToday = onToday,
             )
             LunarHeader(detail = detail, onPrev = onPrevDay, onNext = onNextDay, onHeaderClick = onOpenBaihua)
-            Text(
+            Txt(
                 text = yearLine(detail),
+                size = 15f,
                 color = C666,
-                fontSize = 15.sp,
-                textAlign = TextAlign.Center,
-                maxLines = 1,
+                align = TextAlign.Center,
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(start = 2.dp, end = 2.dp, top = 2.dp),
@@ -157,6 +164,7 @@ fun OfficialAlmanacPage(
 
             Spacer(Modifier.height(10.dp))
             AudioBar(onClick = { AudioSpeaker.speak(context, detail) })
+            Spacer(Modifier.height(10.dp))
 
             NinePatchBox(
                 id = R.drawable.huangli_img_kuang,
@@ -187,11 +195,7 @@ fun OfficialAlmanacPage(
                 contentAlignment = Alignment.Center,
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = if (expanded) "收起更多" else "点击查看更多",
-                        color = CA34E1D,
-                        fontSize = 15.sp,
-                    )
+                    Txt(text = if (expanded) "收起更多" else "点击查看更多", size = 15f, color = CA34E1D)
                     Spacer(Modifier.width(5.dp))
                     Image(
                         painter = painterResource(
@@ -217,12 +221,13 @@ fun OfficialAlmanacPage(
                 .padding(bottom = 12.dp),
         ) {
             Column(Modifier.fillMaxWidth()) {
-                Text(
+                Txt(
                     text = "每日黄历指南",
+                    size = 17f,
                     color = C2B2B2B,
-                    fontSize = 17.sp,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.padding(start = 12.dp, top = 12.dp),
+                    bold = true,
+                    lineHeight = 20.3f,
+                    modifier = Modifier.padding(start = 12.dp, top = 10.dp),
                 )
                 Spacer(Modifier.height(12.dp))
                 Spacer(
@@ -237,6 +242,37 @@ fun OfficialAlmanacPage(
     }
 }
 
+// ------------------------------------------------------------------ 通用文字
+
+/**
+ * 官方 TextView 等价文字：显式行高（默认 size × 1.343，对齐 includeFontPadding 的中文行盒）。
+ */
+@Composable
+private fun Txt(
+    text: String,
+    size: Float,
+    color: Color,
+    modifier: Modifier = Modifier,
+    align: TextAlign? = null,
+    maxLines: Int = Int.MAX_VALUE,
+    bold: Boolean = false,
+    lineHeight: Float? = null,
+    font: FontFamily? = null,
+    weight: FontWeight? = null,
+) {
+    Text(
+        text = text,
+        color = color,
+        fontSize = size.sp,
+        fontFamily = font,
+        fontWeight = weight ?: if (bold) FontWeight.Bold else null,
+        lineHeight = (lineHeight ?: (size * LINE_FACTOR)).sp,
+        textAlign = align,
+        maxLines = maxLines,
+        modifier = modifier,
+    )
+}
+
 // ------------------------------------------------------------------ 标题行
 
 @Composable
@@ -249,18 +285,18 @@ private fun DateTitleRow(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(25.dp)
-            .padding(top = 6.dp),
+            .padding(top = 6.dp)
+            .height(25.dp),
     ) {
         // 官方 RelativeLayout 只把 title_gtime 居中，箭头紧跟文字右侧，故自定义 Layout 摆放。
         Layout(
             modifier = Modifier.fillMaxSize(),
             content = {
-                Text(
+                Txt(
                     text = "%d年%02d月%02d日".format(date.year, date.month, date.day),
+                    size = 14f,
                     color = C666,
-                    fontSize = 14.sp,
-                    maxLines = 1,
+                    lineHeight = 18.9f,
                     modifier = Modifier.clickable(onClick = onPick),
                 )
                 Image(
@@ -283,7 +319,9 @@ private fun DateTitleRow(
         ) { measurables, constraints ->
             val width = constraints.maxWidth
             val height = constraints.maxHeight
-            val placeables = measurables.map { it.measure(Constraints()) }
+            val placeables = measurables.map {
+                it.measure(Constraints(maxWidth = constraints.maxWidth, maxHeight = height))
+            }
             val text = placeables[0]
             val arrow = placeables[1]
             val textLeft = (width - text.width) / 2
@@ -329,13 +367,14 @@ private fun LunarHeader(
                 .clickable(onClick = onPrev),
         )
         Spacer(Modifier.width(20.dp))
+        // 官方 layout_time：tv_date 高 146px = 41.7dp，节气角标 18x30dp 与文字顶部对齐
         Row(verticalAlignment = Alignment.Top) {
-            Text(
+            Txt(
                 text = calligraphy(day.lunarDisplay),
-                fontFamily = CalligraphyFont,
-                fontSize = 41.sp,
+                size = 41f,
                 color = CRed,
-                maxLines = 1,
+                font = CalligraphyFont,
+                lineHeight = 41.7f,
                 modifier = Modifier.clickable(onClick = onHeaderClick),
             )
             day.solarTerm?.let { term ->
@@ -347,7 +386,7 @@ private fun LunarHeader(
                         .clickable(onClick = onHeaderClick),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text(text = term, color = White, fontSize = 10.sp, maxLines = 1)
+                    Txt(text = term, size = 10f, color = White, lineHeight = 13.4f, maxLines = 1)
                 }
             }
         }
@@ -376,38 +415,47 @@ private fun YiJiCard(
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            // ll_yi_ji 的 marginVertical 5dp（卡片内边距）
             .padding(horizontal = 10.dp, vertical = 5.dp),
         verticalAlignment = Alignment.Top,
     ) {
-        Image(
-            painter = painterResource(R.drawable.huangli_img_yi),
-            contentDescription = null,
-            modifier = Modifier.size(21.dp),
-        )
-        Spacer(Modifier.width(5.dp))
-        Column(Modifier.weight(1f)) {
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(5.dp),
+        // tx_yi 的 marginTop 5dp 与 tx_ji 的 marginBottom 8px（3.5dp）
+        Column(Modifier.fillMaxWidth()) {
+            Row(
+                verticalAlignment = Alignment.Top,
+                modifier = Modifier.padding(top = 5.dp, bottom = 2.5.dp),
             ) {
-                detail.yi.ifEmpty { listOf("暂无") }.forEach { Chip(it, C389929, onTermClick) }
+                Image(
+                    painter = painterResource(R.drawable.huangli_img_yi),
+                    contentDescription = null,
+                    modifier = Modifier.size(21.dp),
+                )
+                Spacer(Modifier.width(5.dp))
+                Column(Modifier.weight(1f)) {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(5.dp),
+                    ) {
+                        detail.yi.ifEmpty { listOf("暂无") }.forEach { Chip(it, C389929, onTermClick) }
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(5.dp),
+                    ) {
+                        detail.ji.ifEmpty { listOf("暂无") }.forEach { Chip(it, C444444, onTermClick) }
+                    }
+                }
+                Spacer(Modifier.width(11.dp))
+                Column(
+                    modifier = Modifier.align(Alignment.CenterVertically),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    ImageButton56("日程", CE0433A, R.drawable.huangli_btn_ze, onSchedule)
+                    Spacer(Modifier.height(7.dp))
+                    ImageButton56("问问", CA34E1D, R.drawable.huangli_btn_ce, onAsk)
+                }
             }
-            Spacer(Modifier.height(10.dp))
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(5.dp),
-            ) {
-                detail.ji.ifEmpty { listOf("暂无") }.forEach { Chip(it, C444444, onTermClick) }
-            }
-        }
-        Spacer(Modifier.width(11.dp))
-        Column(
-            modifier = Modifier.align(Alignment.CenterVertically),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            ImageButton56("日程", CE0433A, R.drawable.huangli_btn_ze, onSchedule)
-            Spacer(Modifier.height(7.dp))
-            ImageButton56("问问", CA34E1D, R.drawable.huangli_btn_ce, onAsk)
         }
     }
 }
@@ -415,19 +463,21 @@ private fun YiJiCard(
 @Composable
 private fun Chip(text: String, color: Color, onClick: (String) -> Unit) {
     if (text == "暂无") {
-        Text(text = text, color = color, fontSize = 13.sp)
+        Txt(text = text, size = 13f, color = color)
         return
     }
-    Text(
-        text = text,
-        color = color,
-        fontSize = 13.sp,
-        maxLines = 1,
+    // 官方 chip 是 13dp TextView + padding(4dp,0,4dp,1dp) + 1px 描边，实测行盒 65px(18.57dp)；
+    // Compose 会把 lineHeight 量化到整数 dp，故这里显式固定高度。
+    Box(
         modifier = Modifier
+            .height(18.43.dp)
             .borderHairline(color, 4.dp)
             .clickable { onClick(text) }
-            .padding(start = 4.dp, end = 4.dp, bottom = 1.dp),
-    )
+            .padding(horizontal = 4.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Txt(text = text, size = 13f, color = color, lineHeight = 17.6f, maxLines = 1)
+    }
 }
 
 @Composable
@@ -445,7 +495,7 @@ private fun ImageButton56(text: String, textColor: Color, @DrawableRes bg: Int, 
             contentScale = ContentScale.FillBounds,
             modifier = Modifier.fillMaxSize(),
         )
-        Text(text = text, color = textColor, fontSize = 14.sp, maxLines = 1)
+        Txt(text = text, size = 14f, color = textColor, lineHeight = 18.9f)
     }
 }
 
@@ -471,7 +521,7 @@ private fun AudioBar(onClick: () -> Unit) {
                 modifier = Modifier.size(24.dp),
             )
             Spacer(Modifier.width(6.dp))
-            Text(text = "今日宜忌，点击收听", color = White, fontSize = 14.sp, maxLines = 1)
+            Txt(text = "今日宜忌，点击收听", size = 14f, color = White, lineHeight = 18.9f)
         }
     }
 }
@@ -488,134 +538,149 @@ private fun HuangLiItemCard(
     onOpenShichen: () -> Unit,
 ) {
     Column(Modifier.fillMaxWidth()) {
-    Column(Modifier.fillMaxWidth().padding(horizontal = 15.dp)) {
-        Text(
-            text = "黄帝纪元" + ChineseYearText.of(detail.huangDiYear) + "年",
-            color = C333,
-            fontSize = 16.sp,
-            textAlign = TextAlign.Center,
-            maxLines = 1,
-            modifier = Modifier
-                .fillMaxWidth()
-                .clickable(onClick = onOpenBaihua)
-                .padding(vertical = 9.dp),
-        )
-        HLine(0.5.dp, C985F1C)
-        HLine(2.dp, CC28237_50, top = 2.dp)
-
-        Row(
-            modifier = Modifier.fillMaxWidth().height(58.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            QuadCell("五行", detail.wuxing, Modifier.weight(1f))
-            VLine(height = 14.dp)
-            QuadCell("值神", detail.zhiShen, Modifier.weight(1f))
-            VLine(height = 14.dp)
-            QuadCell("冲煞", detail.chongSha, Modifier.weight(1f))
-            VLine(height = 14.dp)
-            QuadCell("星宿", detail.xingXiu.take(3), Modifier.weight(1f))
-        }
-        HLine(Hairline, CC28237_70)
-
-        Row(Modifier.fillMaxWidth().height(74.dp)) {
-            Column(
-                modifier = Modifier.weight(1f).fillMaxHeight(),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                DirCell("财神", detail.directions.caiShen, Modifier.weight(1f), onOpenCompass)
-                HLine(Hairline, CC28237_70)
-                DirCell("喜神", detail.directions.xiShen, Modifier.weight(1f), onOpenCompass)
-            }
-            VLine(fill = true)
-            Box(
-                modifier = Modifier.weight(1f).fillMaxHeight().clickable(onClick = onOpenCompass),
-                contentAlignment = Alignment.Center,
-            ) {
-                Image(
-                    painter = painterResource(R.drawable.huangli_img_luopan),
-                    contentDescription = "罗盘",
-                    modifier = Modifier.size(65.dp),
-                )
-            }
-            VLine(fill = true)
-            Column(
-                modifier = Modifier.weight(1f).fillMaxHeight(),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                DirCell("福神", detail.directions.fuShen, Modifier.weight(1f), onOpenCompass)
-                HLine(Hairline, CC28237_70)
-                DirCell("阳贵", detail.directions.yangGui, Modifier.weight(1f), onOpenCompass)
-            }
-        }
-        HLine(Hairline, CC28237_70)
-
-        Row(Modifier.fillMaxWidth().height(163.dp)) {
-            Column(Modifier.weight(1f).fillMaxHeight()) {
-                DetailCell("今日胎神", detail.taiShen, Modifier.weight(59f), onOpenBaihua)
-                HLine(Hairline, CC28237_70)
-                DetailCell("吉神宜趋", wrapPairs(detail.jiShen, 3), Modifier.weight(104f), onOpenBaihua)
-            }
-            VLine(fill = true)
-            Column(Modifier.weight(1f).fillMaxHeight()) {
-                DetailCell("彭祖百忌", pengZuLines(detail.pengZu), Modifier.weight(1f), onOpenBaihua, lineSpacing = 0f)
-            }
-            VLine(fill = true)
-            Column(Modifier.weight(1f).fillMaxHeight()) {
-                DetailCell("建除十二神", detail.jianChuDay, Modifier.weight(59f), onOpenBaihua)
-                HLine(Hairline, CC28237_70)
-                DetailCell("凶神宜忌", wrapPairs(detail.xiongShen, 3), Modifier.weight(104f), onOpenBaihua)
-            }
-        }
-    }
-
-    Column(Modifier.fillMaxWidth().padding(horizontal = 15.dp)) {
-        HLine(Hairline, CC28237_70)
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = 5.dp, end = 5.dp, bottom = 5.dp)
-                .clickable(onClick = onOpenShichen),
-        ) {
-            Text(
-                text = "时辰\n宜忌",
-                color = CRed,
-                fontSize = 16.sp,
-                textAlign = TextAlign.Center,
-                lineHeight = 26.2.sp,
-                modifier = Modifier.padding(horizontal = 2.dp).align(Alignment.CenterVertically),
+        // huangli_guide：左右 15dp
+        Column(Modifier.fillMaxWidth().padding(horizontal = 15.dp)) {
+            // 黄帝纪元：paddingTop/Bottom 9dp + 单行 21.4dp
+            Txt(
+                text = "黄帝纪元" + ChineseYearText.of(detail.huangDiYear) + "年",
+                size = 16f,
+                color = C333,
+                align = TextAlign.Center,
+                lineHeight = 21.4f,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable(onClick = onOpenBaihua)
+                    .padding(start = 0.dp, end = 0.dp, top = 10.dp, bottom = 8.dp),
             )
-            detail.shichen.take(12).forEachIndexed { index, row ->
-                val highlight = isToday && index == nowHourIndex
-                val color = if (highlight) CRed else C333
+            HLine(0.5.dp, C985F1C)
+            HLine(2.dp, CC28237_50, top = 2.dp)
+
+            // 四宫格（58dp）
+            Row(
+                modifier = Modifier.fillMaxWidth().height(58.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                QuadCell("五行", detail.wuxing, Modifier.weight(1f))
+                VLine(height = 14.dp)
+                QuadCell("值神", detail.zhiShen, Modifier.weight(1f))
+                VLine(height = 14.dp)
+                QuadCell("冲煞", chongShaShort(detail.chongSha), Modifier.weight(1f))
+                VLine(height = 14.dp)
+                QuadCell("星宿", detail.xingXiu.take(3), Modifier.weight(1f))
+            }
+            HLine(Hairline, CC28237_70)
+
+            // 方位区（74dp）：财神/喜神 | 罗盘图 | 福神/阳贵
+            Row(Modifier.fillMaxWidth().height(74.dp)) {
                 Column(
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.weight(1f).fillMaxHeight(),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    Text(row.ganzhi.take(1), color = color, fontSize = 13.sp, lineHeight = 17.4.sp)
-                    Text(row.ganzhi.drop(1).take(1), color = color, fontSize = 13.sp, lineHeight = 17.4.sp)
-                    Text(if (row.lucky) "吉" else "凶", color = color, fontSize = 13.sp, lineHeight = 17.4.sp)
+                    DirCell("财神", detail.directions.caiShen, Modifier.weight(1f), onOpenCompass)
+                    HLine(Hairline, CC28237_70)
+                    DirCell("喜神", detail.directions.xiShen, Modifier.weight(1f), onOpenCompass)
+                }
+                VLine(fill = true)
+                Box(
+                    modifier = Modifier.weight(1f).fillMaxHeight().clickable(onClick = onOpenCompass),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Image(
+                        painter = painterResource(R.drawable.huangli_img_luopan),
+                        contentDescription = "罗盘",
+                        modifier = Modifier.size(65.dp),
+                    )
+                }
+                VLine(fill = true)
+                Column(
+                    modifier = Modifier.weight(1f).fillMaxHeight(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    DirCell("福神", detail.directions.fuShen, Modifier.weight(1f), onOpenCompass)
+                    HLine(Hairline, CC28237_70)
+                    DirCell("阳贵", detail.directions.yangGui, Modifier.weight(1f), onOpenCompass)
+                }
+            }
+            HLine(Hairline, CC28237_70)
+
+            // 三栏明细（163dp）：胎神+吉神 | 彭祖 | 建除+凶神
+            Row(Modifier.fillMaxWidth().height(163.dp)) {
+                Column(Modifier.weight(1f).fillMaxHeight()) {
+                    DetailCell("今日胎神", detail.taiShen, Modifier.weight(59f), onOpenBaihua, lines = 1)
+                    HLine(Hairline, CC28237_70)
+                    DetailCell("吉神宜趋", wrapPairs(detail.jiShen, 3), Modifier.weight(104f), onOpenBaihua, lines = 2)
+                }
+                VLine(fill = true)
+                Column(Modifier.weight(1f).fillMaxHeight()) {
+                    DetailCell(
+                        "彭祖百忌",
+                        pengZuLines(detail.pengZu),
+                        Modifier.weight(1f),
+                        onOpenBaihua,
+                        lines = 4,
+                        lineHeight = 17.7f,
+                    )
+                }
+                VLine(fill = true)
+                Column(Modifier.weight(1f).fillMaxHeight()) {
+                    DetailCell("建除十二神", detail.jianChuDay, Modifier.weight(59f), onOpenBaihua, lines = 1)
+                    HLine(Hairline, CC28237_70)
+                    DetailCell("凶神宜忌", wrapPairs(detail.xiongShen, 3), Modifier.weight(104f), onOpenBaihua, lines = 2)
                 }
             }
         }
-        HLine(2.dp, CC28237_50)
-        HLine(0.5.dp, C985F1C, top = 2.dp)
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(35.dp)
-                .clickable(onClick = onOpenBaihua),
-            horizontalArrangement = Arrangement.Center,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Image(
-                painter = painterResource(R.drawable.icon_huangli_book),
-                contentDescription = null,
-                modifier = Modifier.size(19.dp, 13.67.dp),
-            )
-            Spacer(Modifier.width(5.dp))
-            Text(text = "查看白话文", color = CA34E1D, fontSize = 15.sp)
+
+        // 时辰 / 白话文：左右 15dp
+        Column(Modifier.fillMaxWidth().padding(horizontal = 15.dp)) {
+            HLine(Hairline, CC28237_70)
+            // ll_time_jixiong：上下 5dp，右侧 5dp；12 列各 16dp 文字（代码里覆盖成 13sp）
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 5.dp, end = 5.dp, bottom = 5.dp)
+                    .clickable(onClick = onOpenShichen),
+            ) {
+                Txt(
+                    text = "时辰\n宜忌",
+                    size = 16f,
+                    color = CRed,
+                    align = TextAlign.Center,
+                    lineHeight = 26.1f,
+                    modifier = Modifier.padding(horizontal = 2.dp).align(Alignment.CenterVertically),
+                )
+                detail.shichen.take(12).forEachIndexed { index, row ->
+                    val highlight = isToday && index == nowHourIndex
+                    val color = if (highlight) CRed else C333
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Txt(row.ganzhi.take(1), size = 13f, color = color, lineHeight = 17.4f, maxLines = 1)
+                        Txt(row.ganzhi.drop(1).take(1), size = 13f, color = color, lineHeight = 17.4f, maxLines = 1)
+                        Txt(if (row.lucky) "吉" else "凶", size = 13f, color = color, lineHeight = 17.4f, maxLines = 1)
+                    }
+                }
+            }
+            HLine(2.dp, CC28237_50)
+            HLine(0.5.dp, C985F1C, top = 2.dp)
+            // 查看白话文（35dp）
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(35.dp)
+                    .clickable(onClick = onOpenBaihua),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Image(
+                    painter = painterResource(R.drawable.icon_huangli_book),
+                    contentDescription = null,
+                    modifier = Modifier.size(19.dp, 13.67.dp),
+                )
+                Spacer(Modifier.width(5.dp))
+                Txt(text = "查看白话文", size = 15f, color = CA34E1D, lineHeight = 20.3f)
+            }
         }
-    }
     }
 }
 
@@ -626,8 +691,8 @@ private fun QuadCell(title: String, value: String, modifier: Modifier = Modifier
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        Text(text = title, color = CRed, fontSize = 16.sp, maxLines = 1)
-        Text(text = value, color = C333, fontSize = 15.sp, maxLines = 1, modifier = Modifier.padding(top = 1.dp))
+        Txt(text = title, size = 16f, color = CRed, lineHeight = 21.4f, maxLines = 1)
+        Txt(text = value, size = 15f, color = C333, lineHeight = 20.3f, maxLines = 1, modifier = Modifier.padding(top = 1.dp))
     }
 }
 
@@ -635,9 +700,9 @@ private fun QuadCell(title: String, value: String, modifier: Modifier = Modifier
 private fun DirCell(title: String, value: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
     Box(modifier = modifier.fillMaxWidth().clickable(onClick = onClick), contentAlignment = Alignment.Center) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(text = title, color = CC28237, fontSize = 16.sp, maxLines = 1)
+            Txt(text = title, size = 16f, color = CC28237, lineHeight = 21.4f, maxLines = 1)
             Spacer(Modifier.width(2.5.dp))
-            Text(text = value, color = C333, fontSize = 15.sp, maxLines = 1)
+            Txt(text = value, size = 15f, color = C333, lineHeight = 20.3f, maxLines = 1)
         }
     }
 }
@@ -648,17 +713,19 @@ private fun DetailCell(
     value: String,
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
-    lineSpacing: Float? = null,
+    lines: Int = 1,
+    lineHeight: Float? = null,
 ) {
     Box(modifier = modifier.fillMaxWidth().clickable(onClick = onClick), contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(text = title, color = CRed, fontSize = 16.sp, maxLines = 1)
-            Text(
+            Txt(text = title, size = 16f, color = CRed, lineHeight = 21.4f, maxLines = 1)
+            Txt(
                 text = value,
+                size = 15f,
                 color = C333,
-                fontSize = 15.sp,
-                textAlign = TextAlign.Center,
-                lineHeight = if (lineSpacing != null) 18.3.sp else 20.3.sp,
+                align = TextAlign.Center,
+                maxLines = lines,
+                lineHeight = lineHeight ?: 21.7f,
                 modifier = Modifier.padding(top = 1.dp),
             )
         }
@@ -725,6 +792,12 @@ private fun yearLine(detail: AlmanacDetail): String {
         append(day.weekName)
         append(" 第").append(day.weekOfYear).append("周 ")
     }
+}
+
+/** 冲煞：主卡用 `d.b()` 的简写「冲X 煞Y」，不带括号干支（完整版在白话文页）。 */
+private fun chongShaShort(full: String): String {
+    val noParen = full.replace(Regex("\\([^)]*\\)"), "")
+    return if ("煞" in noParen && " 煞" !in noParen) noParen.replaceFirst("煞", " 煞") else noParen
 }
 
 /** 吉神宜趋 / 凶神宜忌：按官方规则每行 2 词、最多 maxLines 行（多余丢弃）。 */
