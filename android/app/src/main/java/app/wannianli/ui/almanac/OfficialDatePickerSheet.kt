@@ -1,4 +1,4 @@
-package app.wannianli.ui.almanac
+﻿package app.wannianli.ui.almanac
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -143,10 +144,14 @@ fun OfficialDatePickerSheet(
                     fontSize = 18.sp,
                     fontFamily = FontFamily.SansSerif,
                     fontWeight = FontWeight.Medium,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                     modifier = Modifier
-                        .align(Alignment.TopCenter)
+                        .align(Alignment.Center)
+                        // 官方 TextView：高 52dp、gravity=center、paddingTop=10dp
+                        // → 文本中心 = 10dp + (52-10)/2 = 31dp（相对头部顶），即再下移 5dp
+                        .offset(y = 5.dp)
                         .fillMaxWidth()
-                        .padding(top = 10.dp, start = 60.dp, end = 60.dp),
+                        .padding(start = 60.dp, end = 60.dp),
                 )
                 Box(
                     modifier = Modifier

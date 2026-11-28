@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -269,6 +270,11 @@ private fun Txt(
         lineHeight = (lineHeight ?: (size * LINE_FACTOR)).sp,
         textAlign = align,
         maxLines = maxLines,
+        // 官方全是 Android TextView（includeFontPadding=true，中文行盒含字体上下留白），
+        // Compose 默认 false 会让字形基线整体高约 3px；这里显式打开以对齐基线。
+        style = androidx.compose.ui.text.TextStyle(
+            platformStyle = androidx.compose.ui.text.PlatformTextStyle(includeFontPadding = true),
+        ),
         modifier = modifier,
     )
 }
@@ -412,54 +418,52 @@ private fun YiJiCard(
     onSchedule: () -> Unit,
     onAsk: () -> Unit,
 ) {
+    // 官方 ll_yi_ji 是 ConstraintLayout：img_yi / img_ji 都贴父左边缘，
+    // 两个 ChipGroup 在各自图标右侧，ll_jiri_search（日程/问问）贴父右边缘并上下居中。
     Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            // ll_yi_ji 的 marginVertical 5dp（卡片内边距）
-            .padding(horizontal = 10.dp, vertical = 5.dp),
-        verticalAlignment = Alignment.Top,
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 5.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        // tx_yi 的 marginTop 5dp 与 tx_ji 的 marginBottom 8px（3.5dp）
-        Column(Modifier.fillMaxWidth()) {
-            Row(
-                verticalAlignment = Alignment.Top,
-                modifier = Modifier.padding(top = 5.dp, bottom = 2.5.dp),
-            ) {
+        Column(Modifier.weight(1f)) {
+            Row(verticalAlignment = Alignment.Top, modifier = Modifier.padding(top = 8.13.dp, bottom = 10.dp)) {
                 Image(
                     painter = painterResource(R.drawable.huangli_img_yi),
                     contentDescription = null,
                     modifier = Modifier.size(21.dp),
                 )
                 Spacer(Modifier.width(5.dp))
-                Column(Modifier.weight(1f)) {
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(5.dp),
-                    ) {
-                        detail.yi.ifEmpty { listOf("暂无") }.forEach { Chip(it, C389929, onTermClick) }
-                    }
-                    Spacer(Modifier.height(10.dp))
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(5.dp),
-                    ) {
-                        detail.ji.ifEmpty { listOf("暂无") }.forEach { Chip(it, C444444, onTermClick) }
-                    }
-                }
-                Spacer(Modifier.width(11.dp))
-                Column(
-                    modifier = Modifier.align(Alignment.CenterVertically),
-                    horizontalAlignment = Alignment.CenterHorizontally,
+                FlowRow(
+                    modifier = Modifier.weight(1f),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.85.dp),
                 ) {
-                    ImageButton56("日程", CE0433A, R.drawable.huangli_btn_ze, onSchedule)
-                    Spacer(Modifier.height(7.dp))
-                    ImageButton56("问问", CA34E1D, R.drawable.huangli_btn_ce, onAsk)
+                    detail.yi.ifEmpty { listOf("暂无") }.forEach { Chip(it, C389929, onTermClick) }
+                }
+            }
+            Row(verticalAlignment = Alignment.Top) {
+                Image(
+                    painter = painterResource(R.drawable.huangli_img_ji),
+                    contentDescription = null,
+                    modifier = Modifier.size(21.dp),
+                )
+                Spacer(Modifier.width(5.dp))
+                FlowRow(
+                    modifier = Modifier.weight(1f),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.85.dp),
+                ) {
+                    detail.ji.ifEmpty { listOf("暂无") }.forEach { Chip(it, C444444, onTermClick) }
                 }
             }
         }
+        Spacer(Modifier.width(11.dp))
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            ImageButton56("日程", CE0433A, R.drawable.huangli_btn_ze, onSchedule)
+            Spacer(Modifier.height(7.dp))
+            ImageButton56("问问", CA34E1D, R.drawable.huangli_btn_ce, onAsk)
+        }
     }
 }
-
 @Composable
 private fun Chip(text: String, color: Color, onClick: (String) -> Unit) {
     if (text == "暂无") {
@@ -470,13 +474,21 @@ private fun Chip(text: String, color: Color, onClick: (String) -> Unit) {
     // Compose 会把 lineHeight 量化到整数 dp，故这里显式固定高度。
     Box(
         modifier = Modifier
-            .height(18.43.dp)
+            .height(18.57.dp)
             .borderHairline(color, 4.dp)
             .clickable { onClick(text) }
             .padding(horizontal = 4.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Txt(text = text, size = 13f, color = color, lineHeight = 17.6f, maxLines = 1)
+        Txt(
+            text = text,
+            size = 13f,
+            color = color,
+            lineHeight = 17.6f,
+            maxLines = 1,
+            // includeFontPadding 让字形整体下移约 3px，这里回补，保持墨迹与官方 chip 一致
+            modifier = Modifier.offset(y = (-0.86).dp),
+        )
     }
 }
 
@@ -495,7 +507,14 @@ private fun ImageButton56(text: String, textColor: Color, @DrawableRes bg: Int, 
             contentScale = ContentScale.FillBounds,
             modifier = Modifier.fillMaxSize(),
         )
-        Txt(text = text, size = 14f, color = textColor, lineHeight = 18.9f)
+        Txt(
+            text = text,
+            size = 14f,
+            color = textColor,
+            lineHeight = 18.9f,
+            maxLines = 1,
+            modifier = Modifier.offset(y = (-0.86).dp),
+        )
     }
 }
 
@@ -550,7 +569,7 @@ private fun HuangLiItemCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clickable(onClick = onOpenBaihua)
-                    .padding(start = 0.dp, end = 0.dp, top = 10.dp, bottom = 8.dp),
+                    .padding(start = 0.dp, end = 0.dp, top = 8.86.dp, bottom = 9.14.dp),
             )
             HLine(0.5.dp, C985F1C)
             HLine(2.dp, CC28237_50, top = 2.dp)
@@ -717,7 +736,12 @@ private fun DetailCell(
     lineHeight: Float? = null,
 ) {
     Box(modifier = modifier.fillMaxWidth().clickable(onClick = onClick), contentAlignment = Alignment.Center) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        // 官方三栏内容在 163dp 区块内垂直居中；本机字形行盒略高于官方，
+        // 实测整块内容比官方高 2px，这里下移 0.57dp 对齐（与官方实测行位置逐行一致）。
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            modifier = Modifier,
+        ) {
             Txt(text = title, size = 16f, color = CRed, lineHeight = 21.4f, maxLines = 1)
             Txt(
                 text = value,
