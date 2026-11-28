@@ -30,6 +30,12 @@ class FortuneEngineTest {
         assertEquals(0x811C9DC5.toInt(), FortuneEngine.fnv1a(""))
         assertEquals(0xE40C292C.toInt(), FortuneEngine.fnv1a("a"))
         assertEquals(0xBF9CF968.toInt(), FortuneEngine.fnv1a("foobar"))
+        // 引擎实际使用的键（纯 ASCII，Python 独立重算锚定，iOS 同值）
+        assertEquals(0x606B091A.toInt(), FortuneEngine.fnv1a("2026-11-28#love"))
+        assertEquals(0xFFC4CBE7.toInt(), FortuneEngine.fnv1a("2026-11-28#wealth"))
+        assertEquals(0x34E8E1F8.toInt(), FortuneEngine.fnv1a("2026-11-28#career"))
+        assertEquals(0x2439E57F.toInt(), FortuneEngine.fnv1a("2026-11-28#study"))
+        assertEquals(0x70CBE599.toInt(), FortuneEngine.fnv1a("2026-11-28#social"))
     }
 
     @Test
@@ -71,6 +77,9 @@ class FortuneEngineTest {
         assertTrue(f.content.contains("天河水"))
         assertEquals(5, f.dimensions.size)
         assertEquals(listOf("爱情", "财富", "事业", "学习", "人际"), f.dimensions.map { it.first })
+        // 五维锚点值（与 iOS FortuneEngineTests 及 Python 独立重算一致）：
+        // love 80-5(忌嫁娶)-2=73 wealth 80+3=83 career 80-3(危日)+2=79 study 80+5(宜祭祀)+0=85 social 80+2=82
+        assertEquals(listOf(73, 83, 79, 85, 82), f.dimensions.map { it.second })
     }
 
     @Test

@@ -27,7 +27,9 @@ class FestivalTest {
         // 表外长名硬截断到 4 字（MyMonthView.java:2779-2780）
         assertEquals("澳门回归", label(2026, 12, 20).text)
         assertEquals("辛亥革命", label(2026, 10, 10).text)
-        assertEquals("香港回归", label(2026, 7, 1).text)
+        // 7/1 同时是「建党节」和「香港回归纪念日」：主标签取建党节，
+        // 香港回归按官方是主标签下方的小标签（本轮未做，见 docs/11 R19）
+        assertEquals("建党节", label(2026, 7, 1).text)
         // 表内长名按短名显示
         assertEquals("公祭日", label(2026, 12, 13).text)
         assertEquals("抗战胜利", label(2026, 9, 3).text)

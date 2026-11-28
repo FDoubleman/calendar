@@ -7,7 +7,7 @@ import app.wannianli.lunar.SolarDate
  *
  * 官方数据由服务端按日期下发（`/fortune/...`，AI 生成文案，未登录时全员同分）。
  * 本项目离线复刻：分数与文案全部由当日黄历特征**确定性推导**——同一天在两端
- * （Kotlin/Swift）算出完全一致的结果。规则见 docs/03 §7、docs/11 R18。
+ * （Kotlin/Swift）算出完全一致的结果。规则见 docs/03 §9、docs/11 R20。
  */
 data class FortuneDay(
     val date: SolarDate,

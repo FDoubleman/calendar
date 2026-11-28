@@ -75,7 +75,7 @@ import kotlin.math.sin
  * 宜忌卡（chips + 日程/问问）→ 收听条 → 大卡（黄帝纪元 + 四宫格 + 罗盘方位 +
  * 胎神/彭祖/建除 + 时辰宜忌 12 列 + 查看白话文）→ 查看更多（每日黄历指南）。
  * 第 2 页好运：心情指数卡（综合分 + 爱情/财富/事业/学习/人际 五维）+ 幸运指引 + 快速咨询。
- * 官方好运数据为服务端 AI 下发；本项目由 [FortuneEngine] 离线确定性生成（docs/11 R18）。
+ * 官方好运数据为服务端 AI 下发；本项目由 [FortuneEngine] 离线确定性生成（docs/11 R20）。
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
