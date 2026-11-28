@@ -14,15 +14,20 @@
    + `weather_today_view.xml` 的完整结构：**顶栏透明→滚动渐显红底、固定插画、今日概览、
    42dp 雨卡、74dp 今明卡、70dp 双生活提示、24h、15d、40d、高级功能、4×4 生活服务、
    日出日落月相、页脚**，共 10 个区块。
-2. 所有图标/插画/字体都来自原版 APK 或原版接口：
+2. 原版右侧人物「小丽」用原版 res 立绘 `ic_ai_chat_xl_big` 还原到官方 380×656px 区域
+   （109×187dp，x=217dp/y=121dp），并补上官方 40dp 语音气泡 + 24dp 麦克风；Spine 待机
+   动画不在本轮范围（见 §5）。
+3. 所有图标/插画/字体都来自原版 APK 或原版接口：
    - 天气图标 20 个 `new_weather_*.png`（原版 `d1.f5719e` 索引表）；
    - 生活指数 9 个 `zs_ic_*.png` + 18 个官方接口下发 PNG（`file.bjzhaxikj.net/weather/index/*.png`）；
    - 插画 10 张（晴/多云/阴/浮尘/霾 × 昼/夜，1125×1686，官方接口 `bgPic`）；
    - 温度大字 Avenir：`assets/Avenir-Medium-woff-7.ttf`；
+   - 人物立绘 `ic_ai_chat_xl_big`、语音气泡 `weather_icon_qipao`、麦克风 `weather_icon_sound`；
    - 其余天气页专属 PNG/WebP（分享、加号、箭头、日出日落、月相、40 日插图、高级功能封面）。
-3. 顶栏、今日大字、AQI 徽标、风力/湿度、雨卡、今明卡、生活提示、24h 标题等关键元素的
-   **纵向位置与官方误差 ≤2px，15 日列宽/列中心与官方完全一致（207px / 156+207n）**。
-4. 数据源仍是和风；官方独有的逐日/逐小时 AQI、Spine 人物、40 日（和风 30 日）、
+4. 顶栏、今日大字、AQI 徽标、风力/湿度、雨卡、今明卡、生活提示、24h 标题等关键元素的
+   **纵向位置与官方误差 ≤2px；15 日列宽 207px、列中心 157+207n（官方 156+207n，1px 取整）；
+   24h→15d→40d 的卡片高度链为 901px/1758px，与官方公式 899px/1757px 相差 ≤2px**。
+5. 数据源仍是和风；官方独有的逐日/逐小时 AQI、Spine 人物动画、40 日（和风 30 日）、
    生活服务首项「限行」没有等价数据，按「缺失即隐藏/降级」处理，见 §5。
 
 ---
@@ -51,6 +56,8 @@
 | AQI 徽标 | 高 17dp、最小宽 30dp、左右 padding 4dp、圆角 5dp、11sp 白；文字「优 16」 | `tv_aqi_tag` + `aqi_bg_new_*` + `d1.i()` |
 | 风/湿度 | 14sp 白，左 22dp，上 114dp；中间 1dp×10dp 分隔线 `#F7F7F7` | `tv_feng` / `tv_shidu` / `center_view` |
 | 预警条 | 高 26dp、圆角 14dp、`#33000000`、图标 22dp、文案 13sp、右边 10dp | `item_weather_alarm.xml` |
+| 人物 | 官方 `spine_click_view` 380×656px（109×187dp），x=759px、y=731px（相对内容 217dp/121dp）；本轮用原版 `ic_ai_chat_xl_big` 静态立绘 | `weather_today_view.xml:7`、`WeatherFragment.java:614-660` |
+| 语音入口 | 40dp 气泡 `weather_icon_qipao` + 24dp `weather_icon_sound`，人物左上 305dp/175dp | `fragment_weather_view.xml:30-55` |
 | 底部白色渐变 | `weather_img_zhezhao`，高 108dp，贴插画底 | `ivWeatherShadow` |
 | 雨卡 | 高 42dp、左右 10dp、白底 12dp 圆角、图标 30dp、文案 15sp、箭头 11dp | `WeatherRainCardView` / `view_weather_raining.xml` |
 | 今明卡 | 高 74dp、左右 10dp、白底 12dp 圆角、上下 padding 8/10dp、左右 12dp | `weather_tow_day_layout` |
@@ -154,6 +161,11 @@
 | 15d 列中心 | 156/363/570/777/984/1181 | 修正后 156+207n | 0 |
 | 40d 面板标题 | 1858−1539=319 | 1591−1268=323 | +4px |
 | 40d 面板数值 | 1929−1539=390 | 1663−1268=395 | +5px |
+| 24h→15d 标题间距 | 公式 864+35=899 | 1544−643=901 | +2px |
+| 15d→40d 标题间距 | 公式 1722+35=1757 | 2314−556=1758 | +1px |
+| 15d 列中心（终版） | 156+207n | 157+207n | +1px（取整） |
+| 日出→月出标签间距 | 222 | 224 | +2px |
+| 人物区域渲染 | — | 与加人物前同区域像素变化 17.5%、stddev 26.0→33.3 | 已渲染 |
 
 ### 4.2 颜色/资源
 
@@ -170,8 +182,9 @@
 | `android/screenshots/compare/R33/dev_weather_top.png` | 本机首屏（同尺寸） |
 | `android/screenshots/compare/R33/cmp_weather_top.png` | 官方/本机首屏并排 |
 | `android/screenshots/compare/R33/cmp_weather_hero.png` | 首屏 hero 区 1x 并排（本机 +21px 对齐） |
-| `android/screenshots/compare/R33/dev_weather_15d.png` | 本机 15 日（列宽 207px、列中心对齐） |
+| `android/screenshots/compare/R33/dev_weather_15d.png` | 本机 15 日（列宽 207px、列中心 157+207n） |
 | `android/screenshots/compare/R33/dev_weather_40d.png` | 本机 40 日 + 高级功能 |
+| `android/screenshots/compare/R33/dev_weather_sunmoon.png` | 本机生活服务 / 日出日落月相 / 页脚 |
 
 ---
 
@@ -179,7 +192,7 @@
 
 | # | 差异 | 原因 / 处理 |
 |---|---|---|
-| 1 | 顶部插画上**没有 Spine「小丽」人物** | 原版是 libgdx Spine 骨骼动画（189 骨骼/386 槽位），Compose 无等价运行时；本轮按 docs/07 建议只保留插画，后续可接 Lottie/序列帧 |
+| 1 | 顶部人物用**静态立绘**而非 Spine 动画 | 原版是 libgdx Spine 骨骼动画（189 骨骼/386 槽位），Compose 无等价运行时；本轮改用原版 res 的 `ic_ai_chat_xl_big`（390×625 ink bbox）放到官方 380×656px 区域，位置/尺寸与静态帧一致，无待机呼吸动画 |
 | 2 | 逐小时 AQI 条为单一颜色 | 和风 24h 无逐小时 AQI，用当前 AQI 近似 |
 | 3 | 15 日列底部无 AQI 徽标 | 和风 15d 无逐日 AQI；官方无数据时该徽标也是 GONE |
 | 4 | 今明卡只有「今天」有 AQI | 同上，明天无数据不伪造 |

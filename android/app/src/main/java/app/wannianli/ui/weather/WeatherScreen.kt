@@ -199,7 +199,7 @@ fun WeatherScreen(
                                 }
                                 item("hourly") { HourlyCard(snapshot) }
                                 item("daily15") { Daily15Card(snapshot) }
-                                item("trend40") { Trend40Card(snapshot) }
+                                item("trend40") { Trend40Card(snapshot, onRemind = { showVip = true }) }
                                 item("senior") { SeniorCard(onClick = { showVip = true }) }
                                 item("index") { IndexGridCard(snapshot.indices, onPick = { lifeTip = it }) }
                                 item("sunmoon") { SunMoonCard(snapshot) }
@@ -497,6 +497,36 @@ private fun HeroSection(
             }
         }
 
+        // ---- 原版右侧人物：官方为 Spine「小丽」（380×656px 区域）。此处用原版 res 里的
+        //      小丽静态立绘 `ic_ai_chat_xl_big`（390×625 ink bbox）按同位置/同尺寸摆放，
+        //      详见 docs/15 §5 差异说明。
+        Image(
+            painter = painterResource(R.drawable.weather_character_xl),
+            contentDescription = null,
+            contentScale = ContentScale.Fit,
+            modifier = Modifier
+                .offset(x = 217.dp, y = 121.dp)
+                .size(109.dp, 187.dp),
+        )
+        // 官方语音入口 `fl_speak_weather`（qipao 40dp + 24dp 麦克风，位于人物左上）
+        Box(
+            modifier = Modifier
+                .offset(x = 305.dp, y = 175.dp)
+                .size(40.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Image(
+                painter = painterResource(R.drawable.weather_icon_qipao),
+                contentDescription = null,
+                modifier = Modifier.fillMaxSize(),
+            )
+            Image(
+                painter = painterResource(R.drawable.weather_icon_sound),
+                contentDescription = "语音播报",
+                modifier = Modifier.size(24.dp),
+            )
+        }
+
         // ---- 插画底部白色渐变（官方 `ivWeatherShadow` 108dp）
         Image(
             painter = painterResource(R.drawable.weather_img_zhezhao),
@@ -510,7 +540,9 @@ private fun HeroSection(
 
         // ---- 分钟级降水卡（官方 42dp 高、左右 10dp、距插画底 60dp）
         RainCard(
-            rainCardText,
+            text = rainCardText,
+            icon = if (rainCardText.contains("雪")) R.drawable.new_weather_chancesnow
+            else R.drawable.new_weather_lightrain,
             onClick = onOpenRain,
             modifier = Modifier.offset(x = 10.dp, y = 342.dp),
         )
@@ -658,7 +690,12 @@ private fun DayAqiChip(day: DailyForecast) {
 }
 
 @Composable
-private fun RainCard(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+private fun RainCard(
+    text: String,
+    @androidx.annotation.DrawableRes icon: Int,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -671,7 +708,7 @@ private fun RainCard(text: String, onClick: () -> Unit, modifier: Modifier = Mod
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Image(
-            painter = painterResource(R.drawable.new_weather_lightrain),
+            painter = painterResource(icon),
             contentDescription = null,
             modifier = Modifier.size(30.dp),
         )

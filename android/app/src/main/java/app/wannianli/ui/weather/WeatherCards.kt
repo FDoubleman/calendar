@@ -553,7 +553,7 @@ private fun DailyCurve(
 
 /** 40 日摘要：官方 `view_weather_40_day_trend.xml`（和风套餐最长 30 天，文案改为 30 日）。 */
 @Composable
-internal fun Trend40Card(snapshot: WeatherSnapshot) {
+internal fun Trend40Card(snapshot: WeatherSnapshot, onRemind: () -> Unit) {
     val days = snapshot.daily30.ifEmpty { snapshot.daily }
     if (days.isEmpty()) return
     val warmUp = days.zipWithNext().count { (a, b) -> b.tempMax - a.tempMax > 0 }
@@ -626,7 +626,8 @@ internal fun Trend40Card(snapshot: WeatherSnapshot) {
                 .padding(horizontal = 12.dp)
                 .height(49.dp)
                 .clip(RoundedCornerShape(10.dp))
-                .background(Color(0xFFE0433A)),
+                .background(Color(0xFFE0433A))
+                .clickable(onClick = onRemind),
             contentAlignment = Alignment.Center,
         ) {
             Text("开启提醒", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
@@ -826,8 +827,7 @@ internal fun SunMoonCard(snapshot: WeatherSnapshot) {
             .padding(top = 10.dp)
             .padding(horizontal = 10.dp)
             .clip(RoundedCornerShape(CARD_RADIUS))
-            .background(WP.card)
-            .padding(bottom = 12.dp),
+            .background(WP.card),
     ) {
         Text(
             "日出日落·月相",
@@ -984,12 +984,15 @@ private fun dayLength(sunrise: String, sunset: String): String {
 
 // =================================================================== 页脚
 
-/** 页脚：官方 `weather_source_view.xml`（12sp #D4D4D4 居中，minHeight 57dp）。 */
+/** 页脚：官方 `weather_source_view.xml`（12sp #D4D4D4 居中，paddingTop 15dp，minHeight 57dp）。 */
 @Composable
 internal fun SourceFooter() {
     Box(
-        modifier = Modifier.fillMaxWidth().height(57.dp),
-        contentAlignment = Alignment.Center,
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(57.dp)
+            .padding(top = 15.dp),
+        contentAlignment = Alignment.TopCenter,
     ) {
         Text(
             "天气信息来自和风天气",
