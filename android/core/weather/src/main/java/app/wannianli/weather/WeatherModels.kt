@@ -54,6 +54,22 @@ data class HourlyForecast(
     val pop: Int,
     /** 风力等级文本，如「1-3」（用于 24h 风力条）。 */
     val windScale: String = "",
+    /**
+     * 逐小时 AQI（原版 `x0.aqi`，用于 24h 空气状态轴）。
+     *
+     * 原版由彩云接口直接下发；本工程用和风 `airquality/v1/hourly` 补齐。
+     * -1 表示该小时没有 AQI 数据（页面会回退到当前空气质量，或隐藏状态条）。
+     */
+    val aqi: Int = -1,
+    /** 逐小时空气质量等级名（原版 `x0.aqi_level_name`，如「优」「良」）。 */
+    val aqiCategory: String = "",
+)
+
+/** 逐小时空气质量（和风 `airquality/v1/hourly`，已换算到本地小时）。 */
+data class HourlyAir(
+    val hour: Int,
+    val aqi: Int,
+    val category: String,
 )
 
 /** 逐日预报。 */

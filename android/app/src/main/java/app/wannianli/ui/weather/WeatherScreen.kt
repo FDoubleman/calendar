@@ -149,15 +149,22 @@ fun WeatherScreen(
     }
     val fadeEnd = with(androidx.compose.ui.platform.LocalDensity.current) { (HERO_HEIGHT - 78.dp).toPx() }
     val topAlpha = ((scrollPx - fadeEnd * 0.5f) / (fadeEnd * 0.5f)).coerceIn(0f, 1f)
+    // 插画属于滚动内容：官方 `WeatherBackgroundView` 随列表上移（真机验证：滚动 261px 后
+    // 插画底边也上移 261px）。这里按 1:1 平移，滚过 hero 后不再露出插画。
+    val heroHeightPx = with(androidx.compose.ui.platform.LocalDensity.current) { HERO_HEIGHT.roundToPx() }
+    val imageOffsetPx = scrollPx.coerceAtMost(heroHeightPx)
 
     Box(Modifier.fillMaxSize().background(WP.page)) {
-        // 固定插画：官方 `weather_bg_view`，不随列表滚动
+        // 插画：官方 `weather_bg_view`，与 hero 内容一起滚动
         if (snapshot != null) {
             Image(
                 painter = painterResource(WeatherArt.heroBackground(snapshot.now.icon, night)),
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxWidth().height(HERO_HEIGHT),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(HERO_HEIGHT)
+                    .offset { androidx.compose.ui.unit.IntOffset(0, -imageOffsetPx) },
             )
         }
 

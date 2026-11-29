@@ -10,6 +10,8 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.IOException
+import java.util.Calendar
+import java.util.TimeZone
 import java.util.concurrent.TimeUnit
 
 /** 和风天气返回非 200 的 code 时抛出。 */
@@ -71,6 +73,28 @@ class QWeatherClient(
         val dto = json.decodeFromString<HourlyResponse>(request("/v7/weather/24h", cityId))
         checkCode(dto.code)
         return dto.hourly.orEmpty().mapNotNull { it.toModel() }
+    }
+
+    /**
+     * 逐小时空气质量（和风 Air Quality API v1）。
+     *
+     * 原版 24h 图表的「空气状态轴」用的是接口下发的逐小时 AQI；和风 v7 只给实时 AQI，
+     * 因此这里用 v1 的 `airquality/v1/hourly/{lat}/{lon}` 补齐，按本地小时对齐。
+     * 任何一步失败都返回空表，24h 图表再回退到实时 AQI（不影响其它天气数据）。
+     */
+    suspend fun hourlyAir(cityId: String): Map<Int, HourlyAir> {
+        val coords = coords(cityId) ?: return emptyMap()
+        val url = (baseUrl + "/airquality/v1/hourly/${coords.lat}/${coords.lon}").toHttpUrl().newBuilder()
+            .addQueryParameter("key", key)
+            .build()
+        val dto = json.decodeFromString<AirHourlyResponse>(fetch(url.toString()))
+        return dto.hours.orEmpty().mapNotNull { h ->
+            val index = h.indexes?.firstOrNull { it.code == "cn-mee" } ?: h.indexes?.firstOrNull()
+            val aqi = index?.aqi?.takeIf { it >= 0 } ?: return@mapNotNull null
+            val hour = utcToLocalHour(h.forecastTime ?: return@mapNotNull null, coords.offsetMinutes)
+                ?: return@mapNotNull null
+            hour to HourlyAir(hour, aqi, index.category.orEmpty())
+        }.toMap()
     }
 
     suspend fun daily(cityId: String, days: Int = 15): List<DailyForecast> {
@@ -159,6 +183,56 @@ class QWeatherClient(
     }
 
     // ------------------------------------------------------------------- 内部
+
+    private data class Coords(val lat: String, val lon: String, val offsetMinutes: Int)
+
+    /** 城市 ID → 经纬度/时区（和风 Air Quality v1 只接受经纬度）。进程内缓存。 */
+    private val coordsCache = HashMap<String, Coords>()
+
+    private suspend fun coords(cityId: String): Coords? {
+        coordsCache[cityId]?.let { return it }
+        val url = (geoBaseUrl + "/v2/city/lookup").toHttpUrl().newBuilder()
+            .addQueryParameter("location", cityId)
+            .addQueryParameter("number", "1")
+            .addQueryParameter("key", key)
+            .build()
+        val dto = json.decodeFromString<GeoResponse>(fetch(url.toString()))
+        if (dto.code != "200") return null
+        val loc = dto.location?.firstOrNull() ?: return null
+        val lat = loc.lat?.takeIf { it.isNotBlank() } ?: return null
+        val lon = loc.lon?.takeIf { it.isNotBlank() } ?: return null
+        val offset = parseUtcOffset(loc.utcOffset) ?: 480
+        return Coords(lat, lon, offset).also { coordsCache[cityId] = it }
+    }
+
+    /** `+08:00` → 480；无法解析时返回 null。 */
+    private fun parseUtcOffset(raw: String?): Int? {
+        val text = raw?.trim().orEmpty()
+        if (text.length < 6 || (text[0] != '+' && text[0] != '-')) return null
+        val sign = if (text[0] == '-') -1 else 1
+        val hour = text.substring(1, 3).toIntOrNull() ?: return null
+        val minute = text.substring(4, 6).toIntOrNull() ?: return null
+        return sign * (hour * 60 + minute)
+    }
+
+    /**
+     * 和风空气质量返回 UTC ISO8601（如 `2026-11-29T05:00Z`），转成本地小时。
+     *
+     * 只用 [Calendar]（API 1），避免 minSdk 24 上没有 `java.time`。
+     */
+    private fun utcToLocalHour(raw: String, offsetMinutes: Int): Int? {
+        if (raw.length < 16 || raw[10] != 'T') return null
+        val year = raw.substring(0, 4).toIntOrNull() ?: return null
+        val month = raw.substring(5, 7).toIntOrNull() ?: return null
+        val day = raw.substring(8, 10).toIntOrNull() ?: return null
+        val hour = raw.substring(11, 13).toIntOrNull() ?: return null
+        val minute = raw.substring(14, 16).toIntOrNull() ?: return null
+        val calendar = Calendar.getInstance(TimeZone.getTimeZone("UTC"))
+        calendar.clear()
+        calendar.set(year, month - 1, day, hour, minute, 0)
+        calendar.add(Calendar.MINUTE, offsetMinutes)
+        return calendar.get(Calendar.HOUR_OF_DAY)
+    }
 
     private suspend fun request(path: String, cityId: String, extra: Map<String, String> = emptyMap()): String {
         val builder = (baseUrl + path).toHttpUrl().newBuilder()
@@ -345,6 +419,25 @@ class QWeatherClient(
     )
 
     @Serializable
+    private data class AirHourlyResponse(
+        val hours: List<AirHourDto>? = null,
+    )
+
+    @Serializable
+    private data class AirHourDto(
+        val forecastTime: String? = null,
+        val indexes: List<AirIndexDto>? = null,
+    )
+
+    @Serializable
+    private data class AirIndexDto(
+        val code: String? = null,
+        val aqi: Int? = null,
+        val level: Int? = null,
+        val category: String? = null,
+    )
+
+    @Serializable
     private data class WarningResponse(
         val code: String? = null,
         val warning: List<WarningDto>? = null,
@@ -376,5 +469,8 @@ class QWeatherClient(
         val id: String? = null,
         val adm1: String? = null,
         val adm2: String? = null,
+        val lat: String? = null,
+        val lon: String? = null,
+        val utcOffset: String? = null,
     )
 }

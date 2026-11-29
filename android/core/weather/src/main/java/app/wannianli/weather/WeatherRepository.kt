@@ -40,6 +40,9 @@ class WeatherRepository(
             val hourlyDeferred = async {
                 runCatching { client.hourly24(city.id) }.getOrDefault(emptyList())
             }
+            val hourlyAirDeferred = async {
+                runCatching { client.hourlyAir(city.id) }.getOrDefault(emptyMap())
+            }
             val dailyDeferred = async { loadDaily(city.id) }
             val daily30Deferred = async {
                 runCatching { client.daily(city.id, 30) }.getOrDefault(emptyList())
@@ -54,10 +57,18 @@ class WeatherRepository(
                 runCatching { client.warnings(city.id) }.getOrDefault(emptyList())
             }
 
+            val hourlyAir = hourlyAirDeferred.await()
+            val hourly = hourlyDeferred.await().map { h ->
+                hourlyAir[h.hour]?.let { a ->
+                    if (h.aqi == a.aqi && h.aqiCategory == a.category) h
+                    else h.copy(aqi = a.aqi, aqiCategory = a.category)
+                } ?: h
+            }
+
             WeatherSnapshot(
                 city = city,
                 now = nowDeferred.await(),
-                hourly = hourlyDeferred.await(),
+                hourly = hourly,
                 daily = dailyDeferred.await(),
                 daily30 = daily30Deferred.await(),
                 indices = indicesDeferred.await(),
