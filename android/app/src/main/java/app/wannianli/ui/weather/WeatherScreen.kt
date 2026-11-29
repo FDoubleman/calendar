@@ -470,7 +470,7 @@ private fun WeatherTopBar(
                         .padding(horizontal = 4.dp, vertical = 2.dp)
                         // 原版 `llWeatherShare` 在 46dp 高的 actions 里垂直居中（中心 262px），
                         // 比城市行低约 9dp；这里用 offset 校正视觉位置，不改布局高度。
-                        .offset(y = 5.7.dp),
+                        .offset(x = (-0.57).dp, y = 5.99.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Image(
