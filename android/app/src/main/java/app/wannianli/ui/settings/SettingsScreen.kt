@@ -170,7 +170,7 @@ private fun SettingsToolbar(onBack: () -> Unit) {
             .fillMaxWidth()
             .background(AppColor.Primary)
             .statusBarsPadding()
-            .height(AppDimen.TitleBarHeight)
+            .height(46.dp)
             .padding(horizontal = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -217,7 +217,7 @@ private fun SettingRow(
             style = TextStyle(
                 platformStyle = androidx.compose.ui.text.PlatformTextStyle(includeFontPadding = false),
             ),
-            modifier = Modifier.offset(y = (-3.43).dp),
+            modifier = Modifier.offset(y = (-0.86).dp),
         )
         Spacer(Modifier.weight(1f))
         Image(
@@ -234,7 +234,7 @@ private fun RowDivider() {
         Modifier
             .fillMaxWidth()
             .padding(horizontal = 8.6.dp)
-            .height(1.dp)
+            .height(0.29.dp)
             .background(Color(0xFFEFEFEF)),
     )
 }
