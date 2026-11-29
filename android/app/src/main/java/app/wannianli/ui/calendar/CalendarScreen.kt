@@ -376,13 +376,14 @@ private fun CalendarTopBar(
             .statusBarsPadding()
             .height(46.dp),
     ) {
-        // 左：养生入口（官方 `ivDailyFortune`，图片本身含「养生」二字）
+        // 左：养生入口（官方 `ivDailyFortune` 156×98px @ [53,178]，图片含「养生」二字）
         Image(
             painter = painterResource(R.drawable.ic_header_wellness),
             contentDescription = "养生",
             modifier = Modifier
                 .align(Alignment.CenterStart)
-                .padding(start = 12.dp)
+                .padding(start = 15.1.dp)
+                .width(44.6.dp)
                 .height(28.dp)
                 .clickable(onClick = onWellness),
         )
