@@ -48,7 +48,6 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -56,6 +55,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -150,16 +150,13 @@ fun WeatherScreen(
     // 这里同样用 Column + verticalScroll：所有卡片在数据到达时一次组合完成，
     // 避免滚到 15 日卡时第一次组合（6 列温度曲线 + 农历/节日计算）造成一次顿挫。
     //
-    // 注意：scrollState.value 只在顶栏子组合和 offset 布局 lambda 里读取，
-    // 不在页面根组合读取；否则每一帧滚动都会重组整页（Column 里所有卡片）。
+    // 滚动状态只在顶栏的 drawBehind 里读取；页面根组合、插画都不读 scrollState，
+    // 滚动时只移动滚动节点，不触发任何重组/重排。
     val scrollState = rememberScrollState()
-    val heroHeightPx = with(androidx.compose.ui.platform.LocalDensity.current) { HERO_HEIGHT.roundToPx() }
-    // 插画属于滚动内容：官方 `WeatherBackgroundView` 随列表上移（真机验证：滚动 261px 后
-    // 插画底边也上移 261px）。这里按 1:1 平移，滚过 hero 后不再露出插画。
-    // 读取放在 offset 的 layout lambda 里，滚动时只重排插画，不重组页面。
-
+    // 插画属于页面固定背景：官方 `weather_bg_view` 在 RecyclerView 外层，
+    // 滚动时 bounds 始终是 [0,0][1260,1674]（只移动列表里的温度/天气/风湿度文字）。
     Box(Modifier.fillMaxSize().background(WP.page)) {
-        // 插画：官方 `weather_bg_view`，与 hero 内容一起滚动
+        // 固定插画：官方 `weather_bg_view`
         if (snapshot != null) {
             Image(
                 painter = painterResource(WeatherArt.heroBackground(snapshot.now.icon, night)),
@@ -167,8 +164,7 @@ fun WeatherScreen(
                 contentScale = ContentScale.Crop,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(HERO_IMAGE_HEIGHT)
-                    .offset { androidx.compose.ui.unit.IntOffset(0, -scrollState.value.coerceAtMost(heroHeightPx)) },
+                    .height(HERO_IMAGE_HEIGHT),
             )
         }
 
@@ -347,23 +343,20 @@ private fun WeatherTopBar(
     onShare: () -> Unit,
     onPickCity: (City) -> Unit,
 ) {
-    // 只让顶栏自己重组：读 scrollState.value 计算红底 alpha，页面其余卡片不参与。
+    // 官方 `weather_top_view`：初始透明，滚动后渐变到主题红。
+    // alpha 在 drawBehind 里按 scrollState 现算，滚动时不重组顶栏；节点也始终存在。
     val fadeEnd = with(androidx.compose.ui.platform.LocalDensity.current) { (HERO_HEIGHT - 78.dp).toPx() }
-    val alpha by remember(scrollState) {
-        derivedStateOf {
-            ((scrollState.value - fadeEnd * 0.5f) / (fadeEnd * 0.5f)).coerceIn(0f, 1f)
-        }
-    }
     Box(Modifier.fillMaxWidth()) {
-        // 官方 `weather_top_view`：初始透明，滚动后渐变到主题红。
-        // 这里必须始终保留这个节点：若用 `if (alpha > 0f)` 动态插入，alpha 从 0 变正的那一帧
-        // 会新增一个绘制节点，滚动时表现为一次顿挫（风力/湿度刚消失、红底开始出现的位置）。
         val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
         Box(
             Modifier
                 .fillMaxWidth()
                 .height(46.dp + statusTop)
-                .background(Color(0xFFD03D3D).copy(alpha = alpha)),
+                .drawBehind {
+                    val alpha = ((scrollState.value - fadeEnd * 0.5f) / (fadeEnd * 0.5f))
+                        .coerceIn(0f, 1f)
+                    drawRect(Color(0xFFD03D3D), alpha = alpha)
+                },
         )
         Column(Modifier.fillMaxWidth().statusBarsPadding()) {
             Row(

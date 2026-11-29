@@ -164,7 +164,8 @@ internal fun HourlyCard(snapshot: WeatherSnapshot) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(top = 10.dp)
+            // 原版 24h 卡与生活提示之间的 10dp 间距已包含在 hero 总高里
+            // （`rl_content` 到 24h 卡顶 534.3dp），这里不能再加 top padding。
             .padding(horizontal = 10.dp)
             .clip(RoundedCornerShape(12.dp))
             .background(WP.card),
