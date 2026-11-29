@@ -58,6 +58,8 @@ class CaiyunClient(
         /** 彩云当日最高/最低；用于把「今天」的日高低温对齐 24h 同源数据。 */
         val todayMax: Int? = null,
         val todayMin: Int? = null,
+        /** 彩云时区下的当前小时键（`yyyy-MM-ddTHH`），用于本地历史对齐。 */
+        val nowKey: String? = null,
     )
 
     suspend fun load(cityId: String): CaiyunWeather? {
@@ -104,10 +106,29 @@ class CaiyunClient(
             air = air,
             todayMax = today?.max?.roundToInt(),
             todayMin = today?.min?.roundToInt(),
+            nowKey = localHourKey(dto.serverTime, dto.tzshift ?: 28_800),
         )
     }
 
-    private fun parseHourly(hourly: CaiyunHourly?): List<HourlyForecast>? {
+    /**
+     * 拉取「过去一天 + 今天」的逐小时历史（彩云 `dailystart=-1`）。
+     *
+     * 只在本地历史缺最近 2 小时时调用；返回结果会并入历史缓存，之后靠正常预报
+     * 随时间自然沉淀，不再重复请求。
+     */
+    suspend fun loadHistory(cityId: String): List<HourlyForecast> {
+        if (token.isBlank()) return emptyList()
+        val (lat, lon) = coordinates(cityId) ?: return emptyList()
+        val url = "$baseUrl/$API_VERSION/$token/$lon,$lat/hourly" +
+            "?dailystart=-1&hourlysteps=48&lang=zh_CN&unit=metric"
+        val body = fetch(url)
+        val dto = json.decodeFromString<CaiyunResponse>(body)
+        if (dto.status != "ok") return emptyList()
+        // 历史接口一次给「过去一天 + 今天」，不能按普通预报截 24 条。
+        return parseHourly(dto.result?.hourly, limit = 48).orEmpty()
+    }
+
+    private fun parseHourly(hourly: CaiyunHourly?, limit: Int = 24): List<HourlyForecast>? {
         if (hourly == null) return null
         val temps = hourly.temperature.orEmpty()
         if (temps.isEmpty()) return emptyList()
@@ -115,7 +136,7 @@ class CaiyunClient(
         val winds = hourly.wind.orEmpty()
         val precs = hourly.precipitation.orEmpty()
         val aqis = hourly.airQuality?.aqi.orEmpty()
-        return temps.take(24).mapIndexedNotNull { i, t ->
+        return temps.take(limit).mapIndexedNotNull { i, t ->
             val dt = t.datetime ?: return@mapIndexedNotNull null
             if (dt.length < 16) return@mapIndexedNotNull null
             val hour = dt.substring(11, 13).toIntOrNull() ?: return@mapIndexedNotNull null
@@ -132,6 +153,7 @@ class CaiyunClient(
                 windScale = windLevel(wind?.speed).toString(),
                 aqi = aqi,
                 aqiCategory = if (aqi >= 0) aqiCategory(aqi) else "",
+                timeKey = dt.take(13),
             )
         }
     }
@@ -226,8 +248,19 @@ class CaiyunClient(
         else -> "严重污染"
     }
 
-    private fun formatObsTime(serverTime: Long?, timezone: String?): String {
-        val calendar = Calendar.getInstance(TimeZone.getTimeZone(timezone ?: "Asia/Shanghai"))
+    private fun localHourKey(epochSeconds: Long?, shiftSeconds: Int): String? {
+        if (epochSeconds == null) return null
+        val c = Calendar.getInstance(TimeZone.getTimeZone("UTC"))
+        c.timeInMillis = epochSeconds * 1000L + shiftSeconds * 1000L
+        return "%04d-%02d-%02dT%02d".format(
+            c.get(Calendar.YEAR),
+            c.get(Calendar.MONTH) + 1,
+            c.get(Calendar.DAY_OF_MONTH),
+            c.get(Calendar.HOUR_OF_DAY),
+        )
+    }
+
+    private fun formatObsTime(serverTime: Long?, timezone: String?): String {        val calendar = Calendar.getInstance(TimeZone.getTimeZone(timezone ?: "Asia/Shanghai"))
         if (serverTime != null) calendar.timeInMillis = serverTime * 1000L
         return "%04d-%02d-%02dT%02d:%02d".format(
             calendar.get(Calendar.YEAR),
@@ -244,6 +277,7 @@ class CaiyunClient(
     private data class CaiyunResponse(
         val status: String? = null,
         @SerialName("server_time") val serverTime: Long? = null,
+        val tzshift: Int? = null,
         val timezone: String? = null,
         val result: CaiyunResult? = null,
     ) {

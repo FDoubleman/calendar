@@ -63,6 +63,8 @@ data class HourlyForecast(
     val aqi: Int = -1,
     /** 逐小时空气质量等级名（原版 `x0.aqi_level_name`，如「优」「良」）。 */
     val aqiCategory: String = "",
+    /** 本地小时键（`yyyy-MM-ddTHH`），用于本地历史去重/排序；老缓存可为空。 */
+    val timeKey: String = "",
 )
 
 /** 逐小时空气质量（和风 `airquality/v1/hourly`，已换算到本地小时）。 */

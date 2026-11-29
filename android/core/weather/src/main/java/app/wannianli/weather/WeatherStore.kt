@@ -114,13 +114,16 @@ class WeatherStore(
         val hour: Int, val timeLabel: String, val temp: Int, val text: String,
         val icon: String, val pop: Int, val windScale: String,
         val aqi: Int = -1, val aqiCategory: String = "",
+        val timeKey: String = "",
     ) {
-        fun toModel() = HourlyForecast(hour, timeLabel, temp, text, icon, pop, windScale, aqi, aqiCategory)
+        fun toModel() = HourlyForecast(
+            hour, timeLabel, temp, text, icon, pop, windScale, aqi, aqiCategory, timeKey,
+        )
 
         companion object {
             fun from(h: HourlyForecast) = StoredHourly(
                 h.hour, h.timeLabel, h.temp, h.text, h.icon, h.pop, h.windScale,
-                h.aqi, h.aqiCategory,
+                h.aqi, h.aqiCategory, h.timeKey,
             )
         }
     }

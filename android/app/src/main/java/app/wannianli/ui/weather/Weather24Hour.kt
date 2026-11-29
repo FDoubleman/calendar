@@ -66,7 +66,7 @@ import kotlin.math.sqrt
 
 private val ITEM_WIDTH = 26.dp
 private val CHART_HEIGHT = 195.dp
-private val VIEW_HEIGHT = 171.dp
+private val VIEW_HEIGHT = 172.dp
 private val CONTENT_TOP_REDUCTION = 15.dp
 private val BOTTOM_TEXT_HEIGHT = 29.dp
 private val TEMP_BASE_TOP = 50.dp
@@ -191,7 +191,7 @@ internal fun HourlyCard(snapshot: WeatherSnapshot) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(top = 3.dp, bottom = 12.dp)
+                .padding(top = 3.dp, bottom = 11.dp)
                 .height(VIEW_HEIGHT),
         ) {
             Row(Modifier.fillMaxSize()) {
@@ -415,7 +415,11 @@ private fun DrawScope.drawChart(
     val minTemp = items.take(itemCount).minOf { it.temp }
     val span = (maxTemp - minTemp).coerceAtLeast(1)
     val fmTime = paintTime.fontMetricsInt
-    val timeBaseline = (((chartH - bottomText) + chartH - fmTime.bottom - fmTime.top) / 2f)
+    // 原版用 int 运算：((((mHeight-bottomText)+mHeight)-fm.bottom-fm.top)/2)。
+    // 这里保持同样的整数除法，避免浮点 0.5px 让时间文字整体低半像素、底部贴到裁剪边。
+    val timeBaseline = (
+        ((chartH.toInt() - bottomText.toInt()) + chartH.toInt() - fmTime.bottom - fmTime.top) / 2
+        ).toFloat()
     val maxScroll = maxScrollOffset.coerceAtLeast(1)
     val scrollBarX = (((itemCount - 1) * colW) * scrollOffset / maxScroll).coerceAtLeast(0f)
     val currentIndex = calculateItemIndex(scrollBarX, colW, itemCount)
