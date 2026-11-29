@@ -198,7 +198,7 @@ fun CalendarScreen(
         }
     }
 
-    Column(Modifier.fillMaxSize().background(AppColor.CardBg)) {
+    Column(Modifier.fillMaxSize().background(Color(0xFFF7F7F7))) {
         CalendarTopBar(
             year = shownYear,
             month = shownMonth,
@@ -1281,7 +1281,7 @@ private fun ToolsGrid(
             .fillMaxWidth()
             .padding(horizontal = 10.dp)
             .clip(RoundedCornerShape(AppDimen.CardRadius))
-            .background(AppColor.CardBg),
+            .background(Color.White),
     ) {
         Row(
             modifier = Modifier
@@ -1294,7 +1294,7 @@ private fun ToolsGrid(
                 "实用工具",
                 style = TextStyle(
                     fontSize = 18.sp,
-                    color = AppColor.TextPrimary,
+                    color = Color(0xFF222222),
                     fontWeight = FontWeight.Bold,
                     platformStyle = NoFontPadding,
                 ),
@@ -1394,7 +1394,6 @@ private fun WellnessCard(
             Text(
                 text = "时历养生",
                 fontSize = 18.sp,
-                lineHeight = 24.2.sp,
                 fontWeight = FontWeight.Bold,
                 color = Color(0xFF222222),
                 style = androidx.compose.ui.text.TextStyle(
@@ -1539,22 +1538,40 @@ private fun UpcomingFestivalsCard(
             .fillMaxWidth()
             .padding(horizontal = 10.dp)
             .clip(RoundedCornerShape(AppDimen.CardRadius))
-            .background(AppColor.CardBg)
-            .border(1.dp, AppColor.WarmCardBorder, RoundedCornerShape(AppDimen.CardRadius))
+            .background(Color.White)
             .padding(vertical = 12.dp),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text("近期节日", fontSize = 16.sp, color = AppColor.TextPrimary, fontWeight = FontWeight.Medium)
-            Spacer(Modifier.weight(1f))
             Text(
-                "更多 ›",
-                fontSize = 11.sp,
-                color = AppColor.TextTertiary,
-                modifier = Modifier.clickable(onClick = onOpenAll),
+                "近期节日",
+                fontSize = 16.sp,
+                color = Color(0xFF222222),
+                fontWeight = FontWeight.Medium,
+                style = TextStyle(platformStyle = NoFontPadding),
             )
+            Spacer(Modifier.weight(1f))
+            Row(
+                modifier = Modifier.clickable(onClick = onOpenAll),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    "更多",
+                    style = TextStyle(
+                        fontSize = 14.sp,
+                        color = Color(0xFFAAAAAA),
+                        platformStyle = NoFontPadding,
+                    ),
+                )
+                Spacer(Modifier.width(2.dp))
+                Image(
+                    painter = painterResource(R.drawable.ic_home_card_more_gray),
+                    contentDescription = null,
+                    modifier = Modifier.size(11.dp),
+                )
+            }
         }
         Spacer(Modifier.height(6.dp))
         upcoming.forEach { (festival, day) ->
