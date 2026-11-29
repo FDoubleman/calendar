@@ -113,10 +113,11 @@ fun SettingsScreen(
                     RowDivider()
                     SettingRow("支付设置") { info = "本应用不含支付功能，无需设置。" }
                 }
-                Spacer(Modifier.height(7.4.dp))
+                Spacer(Modifier.height(6.8.dp))
                 SettingsCard {
                     SettingRow("常见问题") { info = FAQ_TEXT }
-                    SettingRow("收藏", inset = 5.7.dp) { info = "暂无收藏。" }
+                    RowDivider()
+                    SettingRow("收藏", startPad = 13.3.dp) { info = "暂无收藏。" }
                     RowDivider()
                     SettingRow("个人信息收集清单") { info = PRIVACY_TEXT }
                     RowDivider()
@@ -198,7 +199,7 @@ private fun SettingsCard(content: @Composable () -> Unit) {
 @Composable
 private fun SettingRow(
     title: String,
-    inset: androidx.compose.ui.unit.Dp = 0.dp,
+    startPad: androidx.compose.ui.unit.Dp? = null,
     onClick: () -> Unit,
 ) {
     Row(
@@ -206,12 +207,13 @@ private fun SettingRow(
             .fillMaxWidth()
             .height(50.dp)
             .clickable(onClick = onClick)
-            .padding(start = 15.dp + inset, end = 15.dp),
+            .padding(start = startPad ?: 15.dp, end = 15.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
             title,
             fontSize = 17.sp,
+            letterSpacing = 0.15.sp,
             color = Color(0xFF222222),
             textAlign = TextAlign.Start,
             style = TextStyle(
