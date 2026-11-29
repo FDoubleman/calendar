@@ -317,9 +317,11 @@ private fun normalizeIconCode(code: String): String {
 
 private fun windText(scale: String): String {
     if (scale.isBlank()) return ""
+    // 和风回退时给的是区间（如「1-3」）；原版 `wp` 是单个值，取区间下限更接近
+    // 原版轻风时的「1级」，避免把「1-3」显示成「3级」。
     val level = scale.split('-', '~', ' ')
         .map { it.trim() }
-        .lastOrNull { it.isNotEmpty() }
+        .firstOrNull { it.isNotEmpty() }
         ?.filter { it.isDigit() }
         .orEmpty()
     return if (level.isEmpty()) "" else "${level}级"
