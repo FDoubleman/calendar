@@ -867,6 +867,7 @@ private fun AlmanacSummaryCard(
                         fontWeight = FontWeight.Normal,
                         platformStyle = NoFontPadding,
                     ),
+                    modifier = Modifier.offset(y = 0.57.dp),
                 )
                 Spacer(Modifier.weight(1f))
                 // 「日程查询」按钮：官方为白底圆角矩形（不是胶囊）+ 日历图标。
