@@ -787,7 +787,7 @@ private fun DayHalf(
                 Spacer(Modifier.weight(1f))
                 AndroidTextView(
                     text = day?.let { weatherRangeText(it) } ?: "--",
-                    sizeSp = 14f,
+                    sizeSp = 14.2f,
                     color = WP.text,
                     bold = true,
                     includeFontPadding = false,
@@ -795,6 +795,7 @@ private fun DayHalf(
                     heightDp = 20.dp,
                     maxLines = 1,
                     ellipsize = TextUtils.TruncateAt.END,
+                    modifier = Modifier.offset(y = (-1.43).dp),
                 )
             }
         }
