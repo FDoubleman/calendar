@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -18,10 +19,12 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -31,6 +34,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
@@ -66,6 +72,9 @@ fun SearchScreen(
     onOpenSchedule: () -> Unit,
 ) {
     var keyword by remember { mutableStateOf("") }
+    val focusManager = LocalFocusManager.current
+    val focusRequester = remember { FocusRequester() }
+    LaunchedEffect(Unit) { focusRequester.requestFocus() }
     val today = remember { AppContainer.today() }
     val schedules by ScheduleRepository.schedules.collectAsState()
 
@@ -125,51 +134,71 @@ fun SearchScreen(
         result
     }
 
-    Column(Modifier.fillMaxSize().background(AppColor.PageBg)) {
+    Column(Modifier.fillMaxSize().background(Color.White)) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(AppColor.Primary)
+                .background(Color.White)
                 .statusBarsPadding()
-                .height(AppDimen.TitleBarHeight)
-                .padding(horizontal = 6.dp),
+                .height(56.dp)
+                .padding(start = 6.dp, end = 0.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(
                 modifier = Modifier.size(40.dp).clip(CircleShape).clickable(onClick = onBack),
                 contentAlignment = Alignment.Center,
-            ) { Text("‹", color = Color.White, fontSize = 20.sp) }
-            Spacer(Modifier.weight(1f))
-            Text("搜索", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Medium)
-            Spacer(Modifier.weight(1f))
-            Spacer(Modifier.size(40.dp))
+            ) { Text("‹", color = Color(0xFF222222), fontSize = 20.sp) }
+            Spacer(Modifier.width(4.dp))
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(start = 12.dp)
+                    .height(44.dp)
+                    .offset(y = (-9.14).dp)
+                    .clip(RoundedCornerShape(22.dp))
+                    .background(Color(0xFFF4F4F4))
+                    .padding(horizontal = 14.dp),
+                contentAlignment = Alignment.CenterStart,
+            ) {
+                BasicTextField(
+                    value = keyword,
+                    onValueChange = { keyword = it.take(20) },
+                    singleLine = true,
+                    textStyle = androidx.compose.ui.text.TextStyle(
+                        fontSize = 15.sp,
+                        color = Color(0xFF222222),
+                    ),
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                    decorationBox = { inner ->
+                        if (keyword.isEmpty()) {
+                            Text("在这里输入搜索内容", fontSize = 15.sp, color = Color(0xFF999999))
+                        }
+                        inner()
+                    },
+                    modifier = Modifier.fillMaxWidth().focusRequester(focusRequester),
+                )
+            }
+            Spacer(Modifier.width(8.3.dp))
+            Box(
+                modifier = Modifier
+                    .align(Alignment.Bottom)
+                    .width(58.3.dp)
+                    .height(46.dp)
+                    .background(Color.White)
+                    .clickable { focusManager.clearFocus() },
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    "搜索",
+                    color = Color(0xFF222222),
+                    fontSize = 15.sp,
+                    modifier = Modifier.offset(x = 0.86.dp, y = (-10.57).dp),
+                )
+            }
         }
 
-        OutlinedTextField(
-            value = keyword,
-            onValueChange = { keyword = it.take(20) },
-            placeholder = { Text("搜节日、节气、日程，或输入 2026-12-01", fontSize = 13.sp) },
-            singleLine = true,
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-            modifier = Modifier.fillMaxWidth().padding(12.dp),
-        )
-
         if (keyword.isBlank()) {
-            Column(Modifier.fillMaxWidth().padding(24.dp)) {
-                Text("试试搜索", fontSize = 13.sp, color = AppColor.TextSecondary)
-                Spacer(Modifier.height(8.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf("春节", "冬至", "2026-12-01").forEach { sample ->
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(14.dp))
-                                .background(AppColor.CardBg)
-                                .clickable { keyword = sample }
-                                .padding(horizontal = 12.dp, vertical = 6.dp),
-                        ) { Text(sample, fontSize = 12.sp, color = AppColor.Accent) }
-                    }
-                }
-            }
+            Spacer(Modifier.height(1.dp))
         } else if (hits.isEmpty()) {
             Text(
                 text = "没有找到「$keyword」相关内容",
