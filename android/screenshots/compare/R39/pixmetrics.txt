@@ -1,0 +1,16 @@
+FILE work\shots\r39\ours_00_calendar.png  size=(1260, 2800)
+  top red band rows: (0, 307)
+  tabbar red cols (y2562..2737): (66, 249)
+  dominant: [('#FFFFFF', 61.5), ('#C04943', 10.2), ('#FEF8ED', 7.9), ('#FBF8F4', 0.5), ('#000000', 0.4), ('#F6F8FC', 0.4), ('#FFFDF9', 0.4), ('#F9F8F6', 0.4)]
+FILE work\shots\r39\orig_00_calendar.png  size=(1260, 2800)
+  top red band rows: (0, 307)
+  tabbar red cols (y2562..2737): (34, 588)
+  dominant: [('#FFFFFF', 57.9), ('#C04943', 10.2), ('#FEF8ED', 8.0), ('#F1F1F1', 1.7), ('#F9F8F6', 0.5), ('#FFFDF9', 0.5), ('#000000', 0.4), ('#F6F8FB', 0.4)]
+FILE work\shots\r39\ours_01_almanac.png  size=(1260, 2800)
+  top red band rows: (0, 307)
+  tabbar red cols (y2562..2737): (381, 564)
+  dominant: [('#FEFBF6', 36.5), ('#FFFFFF', 26.2), ('#C04943', 9.7), ('#EF8A4F', 3.6), ('#FEFCF7', 0.9), ('#FFFCF7', 0.6), ('#FFFFFD', 0.5), ('#FEFCF8', 0.4)]
+FILE work\shots\r39\orig_01_almanac.png  size=(1260, 2800)
+  top red band rows: (0, 307)
+  tabbar red cols (y2562..2737): (286, 588)
+  dominant: [('#FEFBF6', 31.8), ('#FFFFFF', 19.1), ('#C04943', 9.7), ('#F7F5F0', 6.5), ('#FDF7EE', 4.1), ('#F4F5F7', 3.5), ('#FEFCF7', 0.7), ('#B93732', 0.6)]

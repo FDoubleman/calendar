@@ -1,0 +1,11 @@
+image (1260, 2800) band y=2560..2740
+red columns: [(285, 470), (578, 592)]
+dark columns: [(77, 113), (130, 177), (567, 692), (830, 876), (890, 935), (1078, 1187)]
+  dark cluster x=[77,113] center=95.0 w=37
+  dark cluster x=[130,177] center=153.5 w=48
+  dark cluster x=[567,692] center=629.5 w=126
+  dark cluster x=[830,876] center=853.0 w=47
+  dark cluster x=[890,935] center=912.5 w=46
+  dark cluster x=[1078,1187] center=1132.5 w=110
+  red  cluster x=[285,470] center=377.5 w=186
+  red  cluster x=[578,592] center=585.0 w=15
