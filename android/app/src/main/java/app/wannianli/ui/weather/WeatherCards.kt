@@ -8,7 +8,9 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -54,6 +56,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.PlatformTextStyle
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
@@ -181,19 +184,16 @@ internal fun Daily15Card(snapshot: WeatherSnapshot, onOpenDay: (DailyForecast) -
                 // 官方 `layout` 的 paddingStart/End = 5dp，列宽仍按整屏 / 6 计算
                 Box(Modifier.width(totalW + 10.dp).height(itemH).padding(horizontal = 5.dp)) {
                     Box(Modifier.width(totalW).height(itemH)) {
-                        Row(Modifier.fillMaxSize()) {
-                            days.forEachIndexed { index, day ->
-                                TrendColumn(
-                                    day = day,
-                                    index = index,
-                                    todayIndex = todayIndex,
-                                    hasAqi = hasAqi,
-                                    itemH = itemH,
-                                    colW = colW,
-                                    onClick = { onOpenDay(day) },
-                                )
-                            }
-                        }
+                        TrendColumnsCanvas(
+                            days = days,
+                            todayIndex = todayIndex,
+                            hasAqi = hasAqi,
+                            itemH = itemH,
+                            colWpx = colWpx.toFloat(),
+                            viewportWidthPx = screenWpx.toFloat(),
+                            scroll = scroll,
+                            onOpenDay = onOpenDay,
+                        )
                         // 原版 RelativeLayout 里 linearLayout1（列）先加、temperatureView1（曲线）后加，
                         // 曲线画在列之上；这里必须放在 Row 之后，否则「今天」列的渐变背景会盖住折线。
                         TrendCurve(
@@ -257,6 +257,249 @@ private fun trendCurveTextColor(pre: Boolean): Color = when {
     AppColor.isDark -> Color(0xFFBDBDBD)
     pre -> Color(0xFF999999)
     else -> Color(0xFF333333)
+}
+
+private data class TrendColumnUi(
+    val pre: Boolean,
+    val label: TextLayoutResult,
+    val lunar: TextLayoutResult,
+    val date: TextLayoutResult,
+    val badge: TextLayoutResult?,
+    val badgeColor: Color,
+    val dayWeather: TextLayoutResult,
+    val nightWeather: TextLayoutResult,
+    val windDir: TextLayoutResult,
+    val windLevel: TextLayoutResult,
+    val aqi: TextLayoutResult?,
+    val aqiLevel: Int,
+)
+
+/**
+ * 15 日卡的整列绘制（单 Canvas）。
+ *
+ * 原实现每列 3 个 AndroidView × 15 列 = 45 个原生 View，且外部 Column 每帧都会把
+ * 所有离屏列录制进 draw 命令。这里把列背景/文字/图标/AQI 全部画在单个 Canvas 里，
+ * 并只绘制横向可视范围的列；曲线仍由上层 [TrendCurve] 叠加。
+ */
+@Composable
+private fun TrendColumnsCanvas(
+    days: List<DailyForecast>,
+    todayIndex: Int,
+    hasAqi: Boolean,
+    itemH: Dp,
+    colWpx: Float,
+    viewportWidthPx: Float,
+    scroll: androidx.compose.foundation.ScrollState,
+    onOpenDay: (DailyForecast) -> Unit,
+) {
+    val ctx = LocalContext.current
+    val measurer = rememberTextMeasurer()
+    val iconSizePx = with(LocalDensity.current) { 30.dp.roundToPx() }
+
+    val dayIcons = remember(days) {
+        days.map { drawableBitmap(ctx, WeatherArt.icon(it.iconDay, false)) }
+    }
+    val nightIcons = remember(days) {
+        days.map { drawableBitmap(ctx, WeatherArt.icon(it.iconNight, true)) }
+    }
+
+    val items = remember(days, todayIndex, hasAqi, AppColor.isDark) {
+        val labelStyle = TextStyle(
+            fontSize = 15.sp,
+            platformStyle = PlatformTextStyle(includeFontPadding = true),
+        )
+        val lunarStyle = TextStyle(
+            fontSize = 12.sp,
+            platformStyle = PlatformTextStyle(includeFontPadding = true),
+        )
+        val dateStyle = TextStyle(
+            fontSize = 13.sp,
+            platformStyle = PlatformTextStyle(includeFontPadding = true),
+        )
+        val badgeStyle = TextStyle(
+            fontSize = 11.sp,
+            platformStyle = PlatformTextStyle(includeFontPadding = true),
+        )
+        val weatherStyle = TextStyle(
+            fontSize = 14.sp,
+            fontWeight = FontWeight.Bold,
+            platformStyle = PlatformTextStyle(includeFontPadding = true),
+        )
+        val windStyle = TextStyle(
+            fontSize = 12.sp,
+            platformStyle = PlatformTextStyle(includeFontPadding = true),
+        )
+        val aqiStyle = TextStyle(
+            fontSize = 10.sp,
+            platformStyle = PlatformTextStyle(includeFontPadding = true),
+        )
+        days.mapIndexed { index, day ->
+            val info = LunarEngine.dayOf(day.date)
+            val festival = AppContainer.festivals.festivalsOf(info).firstOrNull()?.name
+            val holiday = AppContainer.festivals.holidayStatusOf(day.date)
+            val lunarText = festival
+                ?: if (info.lunar.day == 1) info.lunar.monthName else info.lunar.dayName
+            val label = when (index) {
+                todayIndex -> "今天"
+                todayIndex - 1 -> "昨天"
+                else -> info.weekName
+            }
+            val pre = todayIndex >= 0 && index < todayIndex
+            val badgeText = when (holiday) {
+                HolidayStatus.REST -> "假"
+                HolidayStatus.WORK -> "班"
+                else -> null
+            }
+            TrendColumnUi(
+                pre = pre,
+                label = measurer.measure(AnnotatedString(label), labelStyle),
+                lunar = measurer.measure(AnnotatedString(lunarText), lunarStyle),
+                date = measurer.measure(
+                    AnnotatedString("%02d/%02d".format(day.date.month, day.date.day)),
+                    dateStyle,
+                ),
+                badge = badgeText?.let { measurer.measure(AnnotatedString(it), badgeStyle) },
+                badgeColor = if (holiday == HolidayStatus.REST) Color(0xFFFF7E00) else Color(0xFFFCD300),
+                dayWeather = measurer.measure(AnnotatedString(truncateWeather(day.textDay)), weatherStyle),
+                nightWeather = measurer.measure(AnnotatedString(truncateWeather(day.textNight)), weatherStyle),
+                windDir = measurer.measure(AnnotatedString(windDirText(day.windDirDay)), windStyle),
+                windLevel = measurer.measure(AnnotatedString(windLevelText(day.windScaleDay)), windStyle),
+                aqi = if (hasAqi && day.aqi >= 0) {
+                    measurer.measure(AnnotatedString(day.aqiLabel), aqiStyle)
+                } else {
+                    null
+                },
+                aqiLevel = day.aqiLevel,
+            )
+        }
+    }
+
+    Canvas(
+        modifier = Modifier
+            .fillMaxSize()
+            .pointerInput(days, colWpx) {
+                detectTapGestures { offset ->
+                    val index = (offset.x / colWpx).toInt().coerceIn(0, days.lastIndex)
+                    onOpenDay(days[index])
+                }
+            },
+    ) {
+        val colW = colWpx
+        val labelH = T_LABEL_H.toPx()
+        val subH = T_SUB_H.toPx()
+        val dateH = T_DATE_H.toPx()
+        val textH = T_TEXT_H.toPx()
+        val windH = T_WIND_H.toPx()
+        val badgeH = T_BADGE_H.toPx()
+        val gap10 = 10.dp.toPx()
+        val gap4 = 4.dp.toPx()
+        val gap6 = 6.dp.toPx()
+        val gap8 = 8.dp.toPx()
+        val gap3 = 3.dp.toPx()
+        val gap5 = 5.dp.toPx()
+        val icon30 = 30.dp.toPx()
+
+        val scrollPx = scroll.value.toFloat()
+        val first = (scrollPx / colW).toInt().coerceIn(0, days.lastIndex)
+        val last = ((scrollPx + viewportWidthPx) / colW).toInt().coerceIn(0, days.lastIndex)
+
+        if (todayIndex in first..last) {
+            drawRoundRect(
+                brush = trendTodayGradient(),
+                topLeft = Offset(todayIndex * colW, 0f),
+                size = Size(colW, size.height),
+                cornerRadius = CornerRadius(6.dp.toPx()),
+            )
+        }
+
+        for (i in first..last) {
+            val item = items[i]
+            val x = i * colW
+            val pre = item.pre
+            val mainColor = if (pre) Color(0xFF999999) else WP.text
+            val subColor = if (pre) Color(0xFF999999) else WP.sub
+            val windColor = if (pre) Color(0xFF999999) else WP.text3
+
+            fun centered(layout: TextLayoutResult, color: Color, top: Float, boxH: Float) {
+                drawText(
+                    textLayoutResult = layout,
+                    color = color,
+                    topLeft = Offset(
+                        x + (colW - layout.size.width) / 2f,
+                        top + (boxH - layout.size.height) / 2f,
+                    ),
+                )
+            }
+
+            var y = gap10
+            centered(item.label, mainColor, y, labelH)
+            y += labelH + gap4
+            centered(item.lunar, subColor, y, subH)
+            y += subH + gap6
+
+            // 日期行：日期居中，假/班紧贴其右侧
+            val dateW = item.date.size.width
+            val badgeW = item.badge?.size?.width ?: 0
+            val dateX = x + (colW - dateW) / 2f
+            val dateY = y + (dateH - item.date.size.height) / 2f
+            drawText(item.date, subColor, topLeft = Offset(dateX, dateY))
+            item.badge?.let { b ->
+                drawText(
+                    b,
+                    item.badgeColor,
+                    topLeft = Offset(
+                        x + (colW - dateW - badgeW) / 2f + dateW,
+                        y + (dateH - b.size.height) / 2f + 1.dp.toPx(),
+                    ),
+                )
+            }
+            y += dateH + gap8
+
+            val iconX = x + (colW - icon30) / 2f
+            drawImage(
+                image = dayIcons[i],
+                dstOffset = IntOffset(iconX.toInt(), y.toInt()),
+                dstSize = IntSize(iconSizePx, iconSizePx),
+                alpha = if (pre) 0.6f else 1f,
+            )
+            y += icon30 + gap3
+            centered(item.dayWeather, mainColor, y, textH)
+            y += textH + 185.dp.toPx()
+            centered(item.nightWeather, mainColor, y, textH)
+            y += textH + gap4
+            drawImage(
+                image = nightIcons[i],
+                dstOffset = IntOffset(iconX.toInt(), y.toInt()),
+                dstSize = IntSize(iconSizePx, iconSizePx),
+                alpha = if (pre) 0.6f else 1f,
+            )
+            y += icon30 + gap4
+            centered(item.windDir, windColor, y, windH)
+            y += windH
+            centered(item.windLevel, windColor, y, windH)
+            y += windH
+
+            item.aqi?.let { aqi ->
+                y += gap5
+                val badgeWpx = 32.dp.toPx()
+                val bx = x + (colW - badgeWpx) / 2f
+                drawRoundRect(
+                    color = aqiColor(item.aqiLevel),
+                    topLeft = Offset(bx, y),
+                    size = Size(badgeWpx, badgeH),
+                    cornerRadius = CornerRadius(5.dp.toPx()),
+                )
+                drawText(
+                    aqi,
+                    Color.White,
+                    topLeft = Offset(
+                        bx + (badgeWpx - aqi.size.width) / 2f,
+                        y + (badgeH - aqi.size.height) / 2f,
+                    ),
+                )
+            }
+        }
+    }
 }
 
 @Composable
