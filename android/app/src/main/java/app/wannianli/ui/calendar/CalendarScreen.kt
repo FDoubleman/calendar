@@ -8,6 +8,7 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -122,6 +123,14 @@ fun CalendarScreen(
     onAdd: () -> Unit = {},
     onOpenSchedule: (SolarDate) -> Unit = {},
     weather: WeatherSnapshot? = null,
+    /**
+     * 页面纵向滚动状态。
+     *
+     * 由 AppRoot 持有（而不是页面内部 `rememberScrollState()`）：进入日页/工具页等二级页面时
+     * 本 Composable 会离开组合树，内部 remember 的状态随之丢失，返回后必然回到顶部
+     * （R40 用户反馈 #1）。提升到整个 Tab 容器之上后，返回时沿用同一 ScrollState。
+     */
+    scrollState: ScrollState = rememberScrollState(),
 ) {
     val today = remember { AppContainer.today() }
     val weekStart = WeekStart.SUNDAY
@@ -133,7 +142,6 @@ fun CalendarScreen(
     }
     val pagerState = rememberPagerState(initialPage = initialPage, pageCount = { pageCount })
     val scope = rememberCoroutineScope()
-    val scrollState = rememberScrollState()
     var showMonthPicker by remember { mutableStateOf(false) }
     val wellnessRequester = remember { BringIntoViewRequester() }
 

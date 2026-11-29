@@ -10,6 +10,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -130,6 +131,11 @@ private fun AppRoot() {
     var tab by remember { mutableStateOf(Tab.CALENDAR) }
     var date by remember { mutableStateOf(AppContainer.today()) }
     var route by remember { mutableStateOf<Route>(Route.Tabs) }
+    // R40：四个 Tab 页的滚动状态提升到根容器，二级页面返回后仍在原位置（用户反馈 #1）。
+    // 之前的实现把 rememberScrollState() 放在各页面内部，页面离开组合树即重置到顶部。
+    val calendarScroll = rememberScrollState()
+    val almanacScroll = rememberScrollState()
+    val fortuneScroll = rememberScrollState()
     val weatherVm: WeatherViewModel = viewModel()
     val weatherState by weatherVm.state.collectAsStateWithLifecycle()
 
@@ -194,6 +200,7 @@ private fun AppRoot() {
                                         "%04d-%02d-%02d".format(d.year, d.month, d.day)
                                     )
                                 },
+                                scrollState = calendarScroll,
                             )
 
                             Tab.ALMANAC -> AlmanacScreen(
@@ -204,6 +211,8 @@ private fun AppRoot() {
                                 onOpenBaihua = { route = Route.Baihua(date) },
                                 onOpenSchedule = { iso -> route = Route.Schedule(iso) },
                                 onOpenAuspicious = { route = Route.Auspicious },
+                                almanacScrollState = almanacScroll,
+                                fortuneScrollState = fortuneScroll,
                             )
 
                             Tab.WEATHER -> WeatherScreen(

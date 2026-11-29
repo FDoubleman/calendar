@@ -1,6 +1,7 @@
 package app.wannianli.ui.almanac
 
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -72,6 +73,9 @@ fun AlmanacScreen(
     onOpenBaihua: () -> Unit = {},
     onOpenSchedule: (String) -> Unit = {},
     onOpenAuspicious: () -> Unit = {},
+    /** 黄历主页/好运页的滚动状态由 AppRoot 持有，保证从二级页返回后停在原位置（R40 用户反馈 #1）。 */
+    almanacScrollState: ScrollState = rememberScrollState(),
+    fortuneScrollState: ScrollState = rememberScrollState(),
 ) {
     val context = LocalContext.current
     val detail = remember(date) { AppContainer.almanac.detailOf(date) }
@@ -123,9 +127,10 @@ fun AlmanacScreen(
                     onOpenSchedule = onOpenSchedule,
                     onAsk = { scope.launch { pagerState.animateScrollToPage(1) } },
                     onOpenGuide = onOpenBaihua,
+                    scrollState = almanacScrollState,
                 )
             } else {
-                FortunePage(fortune)
+                FortunePage(fortune, scrollState = fortuneScrollState)
             }
         }
     }
@@ -226,12 +231,15 @@ private fun NavigatorTitle(text: String, selected: Boolean, onClick: () -> Unit)
  * 分数与文案由 [FortuneEngine] 离线生成；AI 问答/社区运营类内容不在复刻范围（docs/07 §5）。
  */
 @Composable
-private fun FortunePage(fortune: FortuneDay) {
+private fun FortunePage(
+    fortune: FortuneDay,
+    scrollState: ScrollState = rememberScrollState(),
+) {
     val context = LocalContext.current
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .verticalScroll(rememberScrollState())
+            .verticalScroll(scrollState)
             .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {

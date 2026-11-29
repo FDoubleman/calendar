@@ -1,8 +1,9 @@
-﻿package app.wannianli.ui.almanac
+package app.wannianli.ui.almanac
 
 import android.widget.Toast
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -114,6 +115,8 @@ fun OfficialAlmanacPage(
     onOpenSchedule: (String) -> Unit,
     onAsk: () -> Unit,
     onOpenGuide: () -> Unit,
+    /** 由 AppRoot 持有的纵向滚动状态，返回本页时恢复原位置。 */
+    scrollState: ScrollState = rememberScrollState(),
 ) {
     val context = LocalContext.current
     var expanded by remember { mutableStateOf(true) }
@@ -122,7 +125,7 @@ fun OfficialAlmanacPage(
         modifier = Modifier
             .fillMaxSize()
             .background(PageBg)
-            .verticalScroll(rememberScrollState()),
+            .verticalScroll(scrollState),
     ) {
         Column(
             modifier = Modifier
