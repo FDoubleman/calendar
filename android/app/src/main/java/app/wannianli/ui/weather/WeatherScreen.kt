@@ -567,7 +567,7 @@ private fun HeroSection(
                 }
             }
             Row(
-                modifier = Modifier.offset(x = 22.dp, y = 114.dp),
+                modifier = Modifier.offset(x = 22.57.dp, y = 112.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
