@@ -949,7 +949,7 @@ private fun AlmanacSummaryCard(
                         color = AppColor.TextPrimary,
                         platformStyle = NoFontPadding,
                     ),
-                    modifier = Modifier.offset(y = (-2.57).dp),
+                    modifier = Modifier.offset(x = 0.29.dp, y = (-2.57).dp),
                 )
                 // 原版 `tv_more_info` → 宜图标：ink 间距约 33.7dp（周文字尾 324 → 宜文字 433）
                 Spacer(Modifier.width(12.8.dp))
