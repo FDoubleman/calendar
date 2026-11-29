@@ -604,12 +604,12 @@ private fun AppTabBar(
                 }
             }
         }
-        // 导航栏区域：官方是系统白底，这里补成同一颜色。
+        // 导航栏区域：官方「我的」是白底，日历/黄历/听日历/天气是黑底。
         Spacer(
             Modifier
                 .fillMaxWidth()
                 .height(navBottom)
-                .background(AppColor.CardBg),
+                .background(if (current == Tab.MINE) AppColor.CardBg else Color.Black),
         )
     }
 }

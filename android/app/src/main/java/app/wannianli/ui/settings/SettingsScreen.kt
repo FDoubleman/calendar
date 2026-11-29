@@ -6,6 +6,7 @@ import android.os.Build
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -14,9 +15,13 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -41,10 +46,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.wannianli.BuildConfig
+import app.wannianli.R
 import app.wannianli.data.AuthStore
 import app.wannianli.data.ScheduleRepository
 import app.wannianli.data.SettingsStore
@@ -56,17 +65,183 @@ import kotlinx.coroutines.launch
 import java.util.Calendar
 
 /**
- * 设置页（版式对照官方 `activity_setting.xml`：分组 + 行式条目 + 右侧箭头）。
+ * 设置页：按官方 `activity_setting.xml` 的分组列表重做。
  *
- * 官方条目包括「系统设置 / 账号与数据 / 主题皮肤 / 时间管理 / 支付 / 收藏 / 意见反馈 /
- * 个人主页 / 第三方授权 / 关于我们 / 退出登录」；本项目只保留能真正工作的一部分：
- * 外观、提醒、账号与数据、关于。
+ * 分组：系统设置/账号与数据、时间观念/我的订单/支付设置、常见问题/收藏/
+ * 个人信息收集清单/第三方信息共享清单/关于我们。行高 50dp、文字 17sp #222、
+ * 右侧 arrow_gray；分隔线 1px #EFEFEF、左右 8.6dp。
+ *
+ * 「系统设置」进入本项目原有的外观/提醒/同步/清除等真实设置。
  */
 @Composable
 fun SettingsScreen(
     onBack: () -> Unit,
     onOpenLogin: () -> Unit,
 ) {
+    var systemOpen by remember { mutableStateOf(false) }
+    var info by remember { mutableStateOf<String?>(null) }
+    val context = LocalContext.current
+    val account by AuthStore.account.collectAsState()
+
+    Box(Modifier.fillMaxSize()) {
+    Column(Modifier.fillMaxSize().background(Color(0xFFF5F5F5))) {
+        SettingsToolbar(
+            onBack = { if (systemOpen) systemOpen = false else onBack() },
+        )
+        if (systemOpen) {
+            SystemSettingsContent(onOpenLogin = onOpenLogin)
+        } else {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState()),
+            ) {
+                Spacer(Modifier.height(0.dp))
+                SettingsCard {
+                    SettingRow("系统设置") { systemOpen = true }
+                    RowDivider()
+                    SettingRow("账号与数据") {
+                        info = account?.let { "已登录：${it.nickname}（${it.phone}）" } ?: "未登录"
+                        if (account == null) onOpenLogin()
+                    }
+                }
+                Spacer(Modifier.height(7.4.dp))
+                SettingsCard {
+                    SettingRow("时间观念") { info = "时间观念：按节气与时辰安排作息，当前版本提供黄历时辰宜忌。" }
+                    RowDivider()
+                    SettingRow("我的订单") { info = "当前账号暂无订单（本应用不含付费项目）。" }
+                    RowDivider()
+                    SettingRow("支付设置") { info = "本应用不含支付功能，无需设置。" }
+                }
+                Spacer(Modifier.height(7.4.dp))
+                SettingsCard {
+                    SettingRow("常见问题") { info = FAQ_TEXT }
+                    SettingRow("收藏", inset = 5.7.dp) { info = "暂无收藏。" }
+                    RowDivider()
+                    SettingRow("个人信息收集清单") { info = PRIVACY_TEXT }
+                    RowDivider()
+                    SettingRow("第三方信息共享清单") { info = THIRD_PARTY_TEXT }
+                    RowDivider()
+                    SettingRow("关于我们") {
+                        info = "中华万年历复刻版 v${BuildConfig.VERSION_NAME}\n" +
+                            "基于官方 v10.1.0 反编译资源与布局逐像素复刻，仅用于学习研究。"
+                    }
+                }
+                Spacer(Modifier.height(20.dp))
+            }
+        }
+    }
+        Box(
+            Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .height(WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding())
+                .background(Color.Black),
+        )
+    }
+
+    if (info != null) {
+        AlertDialog(
+            onDismissRequest = { info = null },
+            title = { Text("提示") },
+            text = { Text(info!!, fontSize = 14.sp, lineHeight = 21.sp) },
+            confirmButton = {
+                TextButton(onClick = { info = null }) { Text("知道了") }
+            },
+        )
+    }
+}
+
+private const val FAQ_TEXT = "1. 如何添加日程？在日历页点日期后选择「日程查询」。\n" +
+    "2. 提醒不响？请在系统设置中允许通知权限。\n" +
+    "3. 天气数据来源？和风天气 QWeather。\n" +
+    "4. 黄历数据范围？1900–2101 年。"
+
+private const val PRIVACY_TEXT = "本应用仅在本地保存日程、账号与设置数据；" +
+    "天气查询会向和风天气发送城市坐标，不包含个人身份信息。"
+
+private const val THIRD_PARTY_TEXT = "天气：和风天气 QWeather（城市、经纬度）。\n" +
+    "系统组件：AndroidX、Jetpack Compose、Kotlin。"
+
+@Composable
+private fun SettingsToolbar(onBack: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(AppColor.Primary)
+            .statusBarsPadding()
+            .height(AppDimen.TitleBarHeight)
+            .padding(horizontal = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            modifier = Modifier.size(40.dp).clip(CircleShape).clickable(onClick = onBack),
+            contentAlignment = Alignment.Center,
+        ) { Text("‹", color = Color.White, fontSize = 20.sp) }
+        Spacer(Modifier.weight(1f))
+        Text("设置", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+        Spacer(Modifier.weight(1f))
+        Spacer(Modifier.size(40.dp))
+    }
+}
+
+@Composable
+private fun SettingsCard(content: @Composable () -> Unit) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(Color.White),
+        content = { content() },
+    )
+}
+
+@Composable
+private fun SettingRow(
+    title: String,
+    inset: androidx.compose.ui.unit.Dp = 0.dp,
+    onClick: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(50.dp)
+            .clickable(onClick = onClick)
+            .padding(start = 15.dp + inset, end = 15.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            title,
+            fontSize = 17.sp,
+            color = Color(0xFF222222),
+            textAlign = TextAlign.Start,
+            style = TextStyle(
+                platformStyle = androidx.compose.ui.text.PlatformTextStyle(includeFontPadding = false),
+            ),
+            modifier = Modifier.offset(y = (-3.43).dp),
+        )
+        Spacer(Modifier.weight(1f))
+        Image(
+            painter = painterResource(R.drawable.arrow_gray),
+            contentDescription = null,
+            modifier = Modifier.size(11.dp),
+        )
+    }
+}
+
+@Composable
+private fun RowDivider() {
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 8.6.dp)
+            .height(1.dp)
+            .background(Color(0xFFEFEFEF)),
+    )
+}
+
+/** 原设置页内容（外观/提醒/同步/清除），作为「系统设置」子页保留。 */
+@Composable
+private fun SystemSettingsContent(onOpenLogin: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val theme by SettingsStore.theme.collectAsState()
@@ -88,160 +263,131 @@ fun SettingsScreen(
         }
     }
 
-    Column(Modifier.fillMaxSize().background(AppColor.PageBg)) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(AppColor.Primary)
-                .statusBarsPadding()
-                .height(AppDimen.TitleBarHeight)
-                .padding(horizontal = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Box(
-                modifier = Modifier.size(40.dp).clip(CircleShape).clickable(onClick = onBack),
-                contentAlignment = Alignment.Center,
-            ) { Text("‹", color = Color.White, fontSize = 20.sp) }
-            Spacer(Modifier.weight(1f))
-            Text("设置", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Medium)
-            Spacer(Modifier.weight(1f))
-            Spacer(Modifier.size(40.dp))
-        }
-
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            // 外观
-            Group {
-                RowItem(
-                    icon = "🎨",
-                    title = "主题",
-                    value = theme.label,
-                    onClick = { showThemePicker = true },
-                )
-            }
-
-            // 提醒
-            Group {
-                RowItem(
-                    icon = "🔔",
-                    title = "日程提醒",
-                    value = if (remind) "已开启" else "已关闭",
-                    trailing = {
-                        Switch(
-                            checked = remind,
-                            onCheckedChange = { on ->
-                                SettingsStore.setRemindEnabled(on)
-                                if (on) {
-                                    ensureNotificationPermission()
-                                    ReminderScheduler.rescheduleAll(context)
-                                } else {
-                                    schedules.forEach { ReminderScheduler.cancel(context, it) }
-                                }
-                            },
-                        )
-                    },
-                    onClick = {
-                        SettingsStore.setRemindEnabled(!remind)
-                        if (!remind) {
-                            ensureNotificationPermission()
-                            ReminderScheduler.rescheduleAll(context)
-                        } else {
-                            schedules.forEach { ReminderScheduler.cancel(context, it) }
-                        }
-                    },
-                )
-                Divider()
-                RowItem(
-                    icon = "📤",
-                    title = "发送测试提醒",
-                    value = "10 秒后",
-                    onClick = {
-                        ensureNotificationPermission()
-                        val cal = Calendar.getInstance().apply { add(Calendar.SECOND, 10) }
-                        val demo = app.wannianli.data.Schedule(
-                            uid = "demo-reminder",
-                            title = "测试提醒",
-                            date = "%04d-%02d-%02d".format(
-                                cal.get(Calendar.YEAR), cal.get(Calendar.MONTH) + 1, cal.get(Calendar.DAY_OF_MONTH),
-                            ),
-                            time = "%02d:%02d".format(cal.get(Calendar.HOUR_OF_DAY), cal.get(Calendar.MINUTE)),
-                            note = "若看到这条通知，说明提醒链路正常",
-                            remind = true,
-                        )
-                        ReminderScheduler.schedule(context, demo)
-                        Toast.makeText(context, "10 秒后你会收到一条测试提醒", Toast.LENGTH_LONG).show()
-                    },
-                )
-            }
-
-            // 账号与数据
-            Group {
-                RowItem(
-                    icon = "👤",
-                    title = "账号",
-                    value = account?.let { "${it.nickname}（${it.phone}）" } ?: "未登录",
-                    onClick = if (account == null) onOpenLogin else ({}),
-                )
-                Divider()
-                RowItem(
-                    icon = "🔄",
-                    title = "立即同步",
-                    value = if (account == null) "需登录" else "本地 ${schedules.size} 条",
-                    onClick = {
-                        scope.launch {
-                            val ok = ScheduleRepository.sync()
-                            Toast.makeText(
-                                context,
-                                if (ok) "同步完成" else "同步失败：${ScheduleRepository.lastSyncError.value ?: "请先登录"}",
-                                Toast.LENGTH_SHORT,
-                            ).show()
-                        }
-                    },
-                )
-                Divider()
-                RowItem(
-                    icon = "🗑",
-                    title = "清除本地日程",
-                    value = "云端不受影响",
-                    valueColor = AppColor.JiRed,
-                    onClick = { confirmClear = true },
-                )
-                if (account != null) {
-                    Divider()
-                    RowItem(
-                        icon = "🚪",
-                        title = "退出登录",
-                        value = "",
-                        onClick = { AuthStore.logout() },
-                    )
-                }
-            }
-
-            // 关于
-            Group {
-                RowItem(icon = "📖", title = "版本", value = "v${BuildConfig.VERSION_NAME}", onClick = {})
-                Divider()
-                RowItem(icon = "🌐", title = "服务端", value = BuildConfig.WNL_API_BASE, onClick = {})
-                Divider()
-                RowItem(icon = "☁️", title = "天气数据", value = "和风天气 QWeather", onClick = {})
-                Divider()
-                RowItem(icon = "📅", title = "农历范围", value = "1900–2101", onClick = {})
-            }
-
-            Text(
-                text = "日历与黄历数据来自对官方「中华万年历」v10.1.0 的逆向分析，仅用于学习研究。",
-                fontSize = 10.sp,
-                color = AppColor.TextTertiary,
-                lineHeight = 15.sp,
-                modifier = Modifier.padding(horizontal = 4.dp),
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Group {
+            RowItem(
+                icon = "🎨",
+                title = "主题",
+                value = theme.label,
+                onClick = { showThemePicker = true },
             )
-            Spacer(Modifier.height(12.dp))
         }
+        Group {
+            RowItem(
+                icon = "🔔",
+                title = "日程提醒",
+                value = if (remind) "已开启" else "已关闭",
+                trailing = {
+                    Switch(
+                        checked = remind,
+                        onCheckedChange = { on ->
+                            SettingsStore.setRemindEnabled(on)
+                            if (on) {
+                                ensureNotificationPermission()
+                                ReminderScheduler.rescheduleAll(context)
+                            } else {
+                                schedules.forEach { ReminderScheduler.cancel(context, it) }
+                            }
+                        },
+                    )
+                },
+                onClick = {
+                    SettingsStore.setRemindEnabled(!remind)
+                    if (!remind) {
+                        ensureNotificationPermission()
+                        ReminderScheduler.rescheduleAll(context)
+                    } else {
+                        schedules.forEach { ReminderScheduler.cancel(context, it) }
+                    }
+                },
+            )
+            Divider()
+            RowItem(
+                icon = "📤",
+                title = "发送测试提醒",
+                value = "10 秒后",
+                onClick = {
+                    ensureNotificationPermission()
+                    val cal = Calendar.getInstance().apply { add(Calendar.SECOND, 10) }
+                    val demo = app.wannianli.data.Schedule(
+                        uid = "demo-reminder",
+                        title = "测试提醒",
+                        date = "%04d-%02d-%02d".format(
+                            cal.get(Calendar.YEAR), cal.get(Calendar.MONTH) + 1, cal.get(Calendar.DAY_OF_MONTH),
+                        ),
+                        time = "%02d:%02d".format(cal.get(Calendar.HOUR_OF_DAY), cal.get(Calendar.MINUTE)),
+                        note = "若看到这条通知，说明提醒链路正常",
+                        remind = true,
+                    )
+                    ReminderScheduler.schedule(context, demo)
+                    Toast.makeText(context, "10 秒后你会收到一条测试提醒", Toast.LENGTH_LONG).show()
+                },
+            )
+        }
+        Group {
+            RowItem(
+                icon = "👤",
+                title = "账号",
+                value = account?.let { "${it.nickname}（${it.phone}）" } ?: "未登录",
+                onClick = if (account == null) onOpenLogin else ({}),
+            )
+            Divider()
+            RowItem(
+                icon = "🔄",
+                title = "立即同步",
+                value = if (account == null) "需登录" else "本地 ${schedules.size} 条",
+                onClick = {
+                    scope.launch {
+                        val ok = ScheduleRepository.sync()
+                        Toast.makeText(
+                            context,
+                            if (ok) "同步完成" else "同步失败：${ScheduleRepository.lastSyncError.value ?: "请先登录"}",
+                            Toast.LENGTH_SHORT,
+                        ).show()
+                    }
+                },
+            )
+            Divider()
+            RowItem(
+                icon = "🗑",
+                title = "清除本地日程",
+                value = "云端不受影响",
+                valueColor = AppColor.JiRed,
+                onClick = { confirmClear = true },
+            )
+            if (account != null) {
+                Divider()
+                RowItem(
+                    icon = "🚪",
+                    title = "退出登录",
+                    value = "",
+                    onClick = { AuthStore.logout() },
+                )
+            }
+        }
+        Group {
+            RowItem(icon = "📖", title = "版本", value = "v${BuildConfig.VERSION_NAME}", onClick = {})
+            Divider()
+            RowItem(icon = "🌐", title = "服务端", value = BuildConfig.WNL_API_BASE, onClick = {})
+            Divider()
+            RowItem(icon = "☁️", title = "天气数据", value = "和风天气 QWeather", onClick = {})
+            Divider()
+            RowItem(icon = "📅", title = "农历范围", value = "1900–2101", onClick = {})
+        }
+        Text(
+            text = "日历与黄历数据来自对官方「中华万年历」v10.1.0 的逆向分析，仅用于学习研究。",
+            fontSize = 10.sp,
+            color = AppColor.TextTertiary,
+            lineHeight = 15.sp,
+            modifier = Modifier.padding(horizontal = 4.dp),
+        )
+        Spacer(Modifier.height(12.dp))
     }
 
     if (showThemePicker) {
