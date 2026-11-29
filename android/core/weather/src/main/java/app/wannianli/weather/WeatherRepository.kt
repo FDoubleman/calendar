@@ -82,13 +82,14 @@ class WeatherRepository(
                     runCatching { client.airDaily(city.id) }.getOrDefault(emptyMap())
                 } ?: emptyMap()
             }
-            // 原版 forecast15 的逐日 AQI（16 天，含昨天）；失败回退和风 5 日。
-            val etouchAqiDeferred = async {
+            // 原版扩展数据：逐日 AQI、穿衣/雨具、生活服务 16 项、限行、更多指数入口。
+            // 一次请求全部拿回；失败时各区块回退和风。
+            val etouchDeferred = async {
                 etouch?.let {
-                    withTimeoutOrNull(5_000) {
-                        runCatching { it.aqiByDate(city.id, today) }.getOrDefault(emptyMap())
+                    withTimeoutOrNull(6_000) {
+                        runCatching { it.extras(city.id, today) }.getOrNull()
                     }
-                } ?: emptyMap()
+                }
             }
             val yesterdayDeferred = async {
                 val storeHit = yesterdayFromStore(stored, yesterdayDate)
@@ -134,7 +135,8 @@ class WeatherRepository(
             }
 
             val airDaily = airDailyDeferred.await()
-            val etouchAqi = etouchAqiDeferred.await()
+            val etouchExtras = etouchDeferred.await()
+            val etouchAqi = etouchExtras?.aqiByDate.orEmpty()
 
             /**
              * 逐日 AQI：原版 forecast15（etouch）覆盖 16 天；拿不到时回退和风 5 日，
@@ -150,19 +152,25 @@ class WeatherRepository(
                     }
                 }
 
+            val qIndices = indicesDeferred.await()
             WeatherSnapshot(
                 city = city,
                 now = now,
                 hourly = hourly,
                 daily = withAqi(mergeToday(qDaily)),
                 daily30 = withAqi(mergeToday(qDaily30)),
-                indices = indicesDeferred.await(),
+                indices = qIndices,
                 air = caiyunWeather?.air ?: airDeferred.await(),
                 warnings = warnDeferred.await(),
                 updateTimeMillis = clock(),
                 yesterday = yesterdayDeferred.await()?.let { y ->
                     etouchAqi[y.date]?.let { y.copy(aqi = it) } ?: y
                 },
+                lifeTips = etouchExtras?.basicLife.orEmpty()
+                    .ifEmpty { fallbackLifeTips(qIndices, qDaily, hourly) },
+                lifeIndexes = buildLifeGrid(etouchExtras, qIndices, today),
+                moreIndexUrl = etouchExtras?.moreIndexUrl.orEmpty(),
+                trend40 = etouchExtras?.trend40,
             )
         }
         cache[city.id] = Entry(snapshot, clock())
@@ -204,5 +212,121 @@ class WeatherRepository(
 
     fun clearCache() {
         cache.clear()
+    }
+
+    // ------------------------------------------------------- 原版生活指数与回退
+
+    /**
+     * 生活服务宫格：优先用原版 `all_life_indexes`（16 项），并把当天命中的 `xianhao`
+     * 覆盖到第 1 项（原版 `WeatherIndexView.i()` 的 `listSubList.set(0, e1Var)`）。
+     *
+     * 原版接口不可用时回退和风 `indices`（顺序/名称不同，但图标、取值、弹窗仍可用）。
+     */
+    private fun buildLifeGrid(
+        extras: EtouchWeatherClient.Extras?,
+        qIndices: List<LifeIndex>,
+        today: SolarDate,
+    ): List<LifeIndexItem> {
+        val all = extras?.allLife.orEmpty()
+        if (all.isNotEmpty()) {
+            val list = all.toMutableList()
+            val xianhao = extras?.xianhao?.firstOrNull { it.date == today }
+            if (xianhao != null) list[0] = xianhao.toLifeIndex()
+            return list.take(16)
+        }
+        return fallbackLifeGrid(qIndices)
+    }
+
+    /** `xianhao` → 宫格首项（原版 `WeatherIndexView.i()` 的 e1 组装规则）。 */
+    private fun XianhaoItem.toLifeIndex(): LifeIndexItem {
+        val parts = number.split(",")
+        val value = if (parts.size >= 2) parts[0].trim() + "，" + parts[1].trim() else number
+        return LifeIndexItem(
+            name = title.ifBlank { "限行" },
+            shortName = newTitle.ifBlank { "限行尾号" },
+            value = value,
+            valueV2 = value,
+            link = clickUrl,
+            iconUrl = iconUrl,
+            xianhao = true,
+        )
+    }
+
+    /**
+     * 穿衣/雨具回退：原版 `basic_life_indexes` 不可用时用和风穿衣指数 + 未来降水推导。
+     *
+     * 文案/配色仍按原版两条生活提示的固定值（第一条蓝、第二条雨具橙），
+     * 这样接口失败时页面不会整块消失。
+     */
+    private fun fallbackLifeTips(
+        indices: List<LifeIndex>,
+        daily: List<DailyForecast>,
+        hourly: List<HourlyForecast>,
+    ): List<LifeIndexItem> {
+        val dress = indices.firstOrNull { it.type == 3 }
+        val today = daily.firstOrNull()
+        val rain = (today != null && (
+            today.textDay.contains("雨") || today.textDay.contains("雪") || today.precip > 0.0
+            )) || hourly.take(2).any {
+            it.pop >= 40 || it.text.contains("雨") || it.text.contains("雪")
+        }
+        return listOf(
+            LifeIndexItem(
+                name = "穿衣指数",
+                shortName = "穿衣",
+                value = dress?.category.orEmpty().ifBlank { "--" },
+                valueV2 = dress?.category.orEmpty(),
+                desc = dress?.text.orEmpty(),
+                backgroundColor = "#E1F5FF",
+                buttonColor = "#70BCF3",
+            ),
+            LifeIndexItem(
+                name = "雨具指数",
+                shortName = "雨具",
+                value = if (rain) "需要" else "不需要",
+                valueV2 = if (rain) "需要" else "不需要",
+                desc = if (rain) "未来有降水，出门记得带伞" else "不必带雨具",
+                backgroundColor = "#FFF0DF",
+                buttonColor = "#F89F5B",
+            ),
+        )
+    }
+
+    /** 和风 `indices` → 原版宫格条目（保留和风顺序；配色按原版同义指数的配色）。 */
+    private fun fallbackLifeGrid(indices: List<LifeIndex>): List<LifeIndexItem> =
+        indices.map { item ->
+            val (bg, button) = lifeColors(item.shortName)
+            LifeIndexItem(
+                name = item.name.ifBlank { item.shortName + "指数" },
+                shortName = item.shortName,
+                value = item.category,
+                valueV2 = item.category,
+                desc = item.text,
+                backgroundColor = bg,
+                buttonColor = button,
+            )
+        }
+
+    /** 原版 `all_life_indexes` 实测配色（与 `WeatherLifeDialog` 的渐变/按钮一致）。 */
+    private fun lifeColors(shortName: String): Pair<String, String> = when (shortName) {
+        "路况" -> "#FFF6E1" to "#F2B02F"
+        "约会" -> "#FFEFF4" to "#F480B2"
+        "运动" -> "#E1FFEA" to "#4BD587"
+        "骑行" -> "#E1F5FF" to "#73BCF0"
+        "钓鱼" -> "#E1F5FF" to "#88B2E9"
+        "紫外线", "紫外线强度" -> "#FFECE1" to "#F48B71"
+        "晾晒" -> "#FFE7E1" to "#F57D78"
+        "心情" -> "#FFEEE0" to "#F09073"
+        "舒适度" -> "#E7FFE4" to "#84CB58"
+        "旅游" -> "#E1F5FF" to "#70BCF3"
+        "洗车" -> "#DCF9FC" to "#5CC9E4"
+        "晨练" -> "#E1F5FF" to "#73BCF0"
+        "感冒" -> "#E7FFE4" to "#84CB58"
+        "过敏" -> "#FFF6E1" to "#F2B02F"
+        "污染" -> "#FFF0DF" to "#F89F5B"
+        "中暑" -> "#DCF9FC" to "#5CC9E4"
+        "穿衣" -> "#E1F5FF" to "#70BCF3"
+        "雨具" -> "#FFF0DF" to "#F89F5B"
+        else -> "#E1FFEA" to "#4BD587"
     }
 }

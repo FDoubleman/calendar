@@ -141,6 +141,108 @@ data class LifeIndex(
     val shortName: String get() = name.removeSuffix("指数")
 }
 
+/**
+ * 原版生活指数条目。
+ *
+ * 对应 `basic_life_indexes`（穿衣/雨具两条生活提示）与 `all_life_indexes`（生活服务 4×4 宫格），
+ * 字段名与 `e0.e1` 一一对应：
+ *
+ * | 原版字段 | 本类 |
+ * |---|---|
+ * | `name` (f100983a) | [name] |
+ * | `value` (f100984b) | [value] |
+ * | `desc` (f100985c) | [desc] |
+ * | `link` (f100986d) | [link] |
+ * | `valueV2` (f100987e) | [valueV2] |
+ * | `ext.icon` (f100988f) | [iconUrl] |
+ * | `short_name` (f100992j) | [shortName] |
+ * | `background_color` (f100993k) | [backgroundColor] |
+ * | `button_color` (f100994l) | [buttonColor] |
+ *
+ * 注意：原版 `e1` 的 `name/value/desc` 来自 Gson 自动映射（`e0.a1` 直接反序列化 API JSON），
+ * `short_name` 在代码里写成了 `shortName`（`e1.a()` 的 `put("shortName", …)`），
+ * 所以这里统一用驼峰命名，解析层负责 `@SerialName`。
+ */
+data class LifeIndexItem(
+    val name: String = "",
+    val shortName: String = "",
+    val value: String = "",
+    val valueV2: String = "",
+    val desc: String = "",
+    val link: String = "",
+    val iconUrl: String = "",
+    val backgroundColor: String = "",
+    val buttonColor: String = "",
+    /** 是否为「限行尾号」替换项（原版 `xianhao` 覆盖 `all_life_indexes[0]`）。 */
+    val xianhao: Boolean = false,
+) {
+    /** 原版 `WeatherLifeTipView.getTipTitle`：`name` → `short_name` → 「生活指数」。 */
+    val displayTitle: String
+        get() = name.ifBlank { shortName.ifBlank { "生活指数" } }
+
+    /** 原版 `WeatherIndexAdapter` 的 `tv_text`：`valueV2` 非空取它，否则 `value`。 */
+    val displayValue: String
+        get() = valueV2.ifBlank { value }
+
+    /**
+     * 原版 `WeatherLifeTipView.getTipValue` 的完整回退链：
+     * `valueV2` → `value` → `short_name` → `desc` → 「--」。
+     */
+    val tipValue: String
+        get() = valueV2.ifBlank { value }.ifBlank { shortName }.ifBlank { desc }.ifBlank { "--" }
+
+    /** 生活服务宫格的副标题：原版 `tv_life_tip`，限行项为 `new_title`（「限行尾号」）。 */
+    val gridLabel: String
+        get() = if (xianhao) shortName.ifBlank { "限行尾号" } else shortName
+}
+
+/** 原版 `xianhao[]` 的一条限行数据（`e0.z0`）。 */
+data class XianhaoItem(
+    val date: SolarDate? = null,
+    val number: String = "",
+    val title: String = "",
+    val newTitle: String = "",
+    val clickUrl: String = "",
+    val iconUrl: String = "",
+    val actionType: String = "",
+    val itemId: String = "",
+    val postId: String = "",
+)
+
+/**
+ * 原版未来 40 日趋势统计（`a1.P` = `WeatherForecastBean`）。
+ *
+ * 原版 40 日卡的两行文案来自接口汇总字段，而不是客户端按 30 天重算：
+ * `future_remind` 实测「未来40天无降温、2天升温、1天降雨」→
+ * 温度「2天升温」、降水「1天有雨」。用服务端汇总才能和原版逐字一致。
+ */
+data class FortyDayTrend(
+    val upDays: Int = 0,
+    val downDays: Int = 0,
+    val rainDays: Int = 0,
+    val snowDays: Int = 0,
+) {
+    /** 原版 `weather_temp_up_trend` / `weather_temp_down_trend` / `weather_temp_stable_trend`。 */
+    val tempText: String
+        get() {
+            val parts = buildList {
+                if (upDays > 0) add("${upDays}天升温")
+                if (downDays > 0) add("${downDays}天降温")
+            }
+            return if (parts.isEmpty()) "预计近期气温平稳" else parts.joinToString("/")
+        }
+
+    /** 原版 `weather_rain_day_trend` / `weather_snow_day_trend` / `weather_rain_none_trend`。 */
+    val rainText: String
+        get() {
+            val parts = buildList {
+                if (rainDays > 0) add("${rainDays}天有雨")
+                if (snowDays > 0) add("${snowDays}天有雪")
+            }
+            return if (parts.isEmpty()) "预计近期无雨水" else parts.joinToString("/")
+        }
+}
+
 /** 空气质量。 */
 data class AirQuality(
     val aqi: Int,
@@ -201,6 +303,29 @@ data class WeatherSnapshot(
      * 失败时为 null，15 日卡退化为「今天 → 今天+14」（与原版 `iH == 0` 分支一致）。
      */
     val yesterday: DailyForecast? = null,
+    /**
+     * 原版 `basic_life_indexes`（穿衣 + 雨具）。
+     *
+     * 24 小时预报上方的两条生活提示直接用这里的 `name/value/title`，
+     * 文字颜色由条目下标决定（第一条蓝、第二条雨具橙），与原版
+     * `WeatherLifeTipView.bindFirstItem/bindSecondItem` 一致。
+     */
+    val lifeTips: List<LifeIndexItem> = emptyList(),
+    /**
+     * 原版 `all_life_indexes`（生活服务 16 项，首项可能被 `xianhao` 替换）。
+     *
+     * 为空时页面回退到和风 `indices`（见 `WeatherRepository`），宫格自身不隐藏。
+     */
+    val lifeIndexes: List<LifeIndexItem> = emptyList(),
+    /** 原版 `weatherUrls.w_life_index_more`；为空时「更多指数」按原版 GONE。 */
+    val moreIndexUrl: String = "",
+    /**
+     * 原版未来 40 日趋势汇总（`a1.P`，来自接口 `future_remind`）。
+     *
+     * 原版 40 日卡的「N天升温 / N天有雨」是服务端按 40 天统计的；和风只有 30 天，
+     * 本地重算会少 10 天，因此优先使用该汇总。
+     */
+    val trend40: FortyDayTrend? = null,
 ) {
     val today: DailyForecast? get() = daily.firstOrNull()
     val tomorrow: DailyForecast? get() = daily.getOrNull(1)

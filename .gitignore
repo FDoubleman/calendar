@@ -28,6 +28,10 @@
 /android/**/build/
 /android/app/release/
 
+# release 签名私钥与口令（务必自行备份，切勿入库）
+/android/keystore.properties
+/android/keystore/
+
 # iOS 构建产物与 Xcode 用户数据
 /ios/build/
 /ios/DerivedData/

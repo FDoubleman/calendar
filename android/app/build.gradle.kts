@@ -1,8 +1,23 @@
+import java.io.FileInputStream
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
 }
+
+/**
+ * release 签名配置：从 `android/keystore.properties` 读取（该文件与 `android/keystore/` 均已 gitignore）。
+ * 文件不存在时构建仍可继续，只是产出未签名的 release 包，避免在 CI / 新机器上直接炸掉。
+ */
+val keystorePropsFile = rootProject.file("keystore.properties")
+val keystoreProps = Properties().apply {
+    if (keystorePropsFile.exists()) {
+        FileInputStream(keystorePropsFile).use { load(it) }
+    }
+}
+val hasReleaseSigning = keystorePropsFile.exists() && !keystoreProps.getProperty("storeFile").isNullOrBlank()
 
 android {
     namespace = "app.wannianli"
@@ -12,8 +27,8 @@ android {
         applicationId = "app.wannianli"
         minSdk = 24
         targetSdk = 35
-        versionCode = 14
-        versionName = "0.8.1"
+        versionCode = 15
+        versionName = "0.8.2"
 
         // 和风天气 key：优先读 -Pqweather.key / gradle.properties，缺省用内置值
         val qweatherKey = (project.findProperty("qweather.key") as String?)
@@ -34,9 +49,30 @@ android {
         buildConfigField("String", "WNL_API_BASE", "\"$apiBase\"")
     }
 
+    signingConfigs {
+        if (hasReleaseSigning) {
+            create("release") {
+                storeFile = rootProject.file(keystoreProps.getProperty("storeFile"))
+                storePassword = keystoreProps.getProperty("storePassword")
+                keyAlias = keystoreProps.getProperty("keyAlias")
+                keyPassword = keystoreProps.getProperty("keyPassword")
+            }
+        }
+    }
+
     buildTypes {
         release {
-            isMinifyEnabled = false
+            // R8 压缩 + 资源裁剪：debug 包 17 个 dex / 18MB，安装时 dexopt 太久会被系统熄屏，
+            // 正式包压到 1~2 个 dex 后安装只需几秒。
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro",
+            )
+            if (hasReleaseSigning) {
+                signingConfig = signingConfigs.getByName("release")
+            }
         }
     }
 

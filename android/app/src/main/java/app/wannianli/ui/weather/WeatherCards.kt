@@ -1,6 +1,7 @@
 package app.wannianli.ui.weather
 
 import android.content.Context
+import android.text.TextUtils
 import android.view.Gravity
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.Canvas
@@ -19,6 +20,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -73,7 +75,7 @@ import app.wannianli.festival.HolidayStatus
 import app.wannianli.lunar.LunarEngine
 import app.wannianli.ui.theme.AppColor
 import app.wannianli.weather.DailyForecast
-import app.wannianli.weather.LifeIndex
+import app.wannianli.weather.LifeIndexItem
 import app.wannianli.weather.TrendDays
 import app.wannianli.weather.WeatherSnapshot
 import app.wannianli.weather.todaySolarDate
@@ -663,7 +665,19 @@ private fun marker(ctx: Context, @DrawableRes id: Int): CurveMarker {
 
 // =================================================================== 40 日
 
-/** 40 日摘要：官方 `view_weather_40_day_trend.xml`（和风套餐最长 30 天，文案改为 30 日）。 */
+/**
+ * 40 日摘要：官方 `view_weather_40_day_trend.xml`。
+ *
+ * 关键几何（本机 3.5x）：
+ * - 卡片左右/上 margin 10dp、白底 12dp 圆角、底部 12dp；
+ * - 标题 18sp bold `#222`、上 12dp、start 12dp、minHeight 25dp；「查看详情」14sp `#aaa` + 11dp 箭头；
+ * - 两块趋势图：高 90dp，左图 `[12dp, 中心+5dp]`、右图 `[中心−5dp, 宽−12dp]`（中间重叠 10dp），
+ *   背景 `bg_weather_temperature_trend` / `bg_weather_precipitation_trend`（32dp 渐变边）；
+ * - 图标 60dp，左图距右 18dp、右图距右 12dp；
+ * - 左图文字 start 10dp/end 20dp，右图 start 25dp/end 12dp，标题 12sp bold `#777`、
+ *   值 16sp bold `#222`；面板顶部 = 标题下 29dp，文字标题再下 37dp；
+ * - 「开启提醒」高 49dp、圆角 10dp、`#E0433A`、16sp bold 白字，上距面板 15dp。
+ */
 @Composable
 internal fun Trend40Card(snapshot: WeatherSnapshot, onRemind: () -> Unit) {
     val days = snapshot.daily30.ifEmpty { snapshot.daily }
@@ -672,15 +686,15 @@ internal fun Trend40Card(snapshot: WeatherSnapshot, onRemind: () -> Unit) {
     val coolDown = days.zipWithNext().count { (a, b) -> a.tempMax - b.tempMax > 0 }
     val rain = days.count { it.textDay.contains("雨") }
     val snow = days.count { it.textDay.contains("雪") }
-    val tempText = when {
-        warmUp == 0 && coolDown == 0 -> "温度平稳"
-        warmUp >= coolDown -> "$warmUp 天升温"
-        else -> "$coolDown 天降温"
+    val tempText = snapshot.trend40?.tempText ?: when {
+        warmUp == 0 && coolDown == 0 -> "预计近期气温平稳"
+        warmUp >= coolDown -> "${warmUp}天升温"
+        else -> "${coolDown}天降温"
     }
-    val rainText = when {
-        rain + snow == 0 -> "无雨雪"
-        snow > rain -> "$snow 天有雪"
-        else -> "$rain 天有雨"
+    val rainText = snapshot.trend40?.rainText ?: when {
+        rain + snow == 0 -> "预计近期无雨水"
+        snow > rain -> "${snow}天有雪"
+        else -> "${rain}天有雨"
     }
 
     Column(
@@ -696,39 +710,73 @@ internal fun Trend40Card(snapshot: WeatherSnapshot, onRemind: () -> Unit) {
             Modifier.fillMaxWidth().padding(start = 12.dp, end = 10.dp, top = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(
-                "未来${days.size}日天气",
-                fontSize = 18.sp,
-                fontWeight = FontWeight.Bold,
+            // 原版是 TextView + DEFAULT_BOLD；Compose Bold 在 vivo 上偏重 28%，改用原生。
+            AndroidTextView(
+                text = "未来40日天气",
+                sizeSp = 18f,
                 color = WP.text,
+                bold = true,
+                includeFontPadding = false,
+                gravity = Gravity.CENTER_VERTICAL,
+                heightDp = 25.dp,
             )
             Spacer(Modifier.weight(1f))
-            Text("查看详情", fontSize = 14.sp, color = WP.faint)
-            Image(
-                painter = painterResource(R.drawable.icon_home_card_more_gray),
-                contentDescription = null,
-                modifier = Modifier.size(13.dp),
-            )
+            Row(
+                Modifier.height(25.dp).clickable(onClick = onRemind),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                AndroidTextView(
+                    text = "查看详情",
+                    sizeSp = 14f,
+                    color = WP.faint,
+                    includeFontPadding = false,
+                    gravity = Gravity.CENTER_VERTICAL,
+                    heightDp = 25.dp,
+                )
+                Image(
+                    painter = painterResource(R.drawable.icon_home_card_more_gray),
+                    contentDescription = null,
+                    modifier = Modifier.padding(start = 1.dp).size(11.dp),
+                )
+            }
         }
-        Spacer(Modifier.height(29.dp))
-        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
+        // 原版两块趋势图的相对位置：左图 [12dp, 中心+5dp]、右图 [中心−5dp, 宽−12dp]。
+        // 以卡片内容宽为基准（本机 340dp）：每块 163dp、中间重叠 10dp。
+        // 图标不是画在面板里：`weather_img_tem/umb` 约束在标题下方 10dp，比面板顶高 19dp，
+        // 因此需要把图标放在面板 Box 之外、压在面板上沿（原版 ConstraintLayout 后加图标）。
+        Box(Modifier.fillMaxWidth().height(119.dp)) {
             TrendPanel(
                 title = "温度趋势",
                 value = tempText,
-                icon = R.drawable.weather_img_tem,
                 background = Color(0xFFFDF7EC),
                 edge = R.drawable.weather_trend_temp_edge,
                 edgeAtEnd = true,
-                modifier = Modifier.weight(1f).padding(end = 5.dp),
+                textStart = 10.dp,
+                textEnd = 20.dp,
+                shape = RoundedCornerShape(topStart = 8.dp, bottomStart = 8.dp),
+                modifier = Modifier.align(Alignment.TopStart).offset(x = 12.dp, y = 29.dp).width(163.dp),
             )
             TrendPanel(
                 title = "降水趋势",
                 value = rainText,
-                icon = R.drawable.weather_img_umb,
                 background = Color(0xFFE8F2FF),
                 edge = R.drawable.weather_trend_rain_edge,
                 edgeAtEnd = false,
-                modifier = Modifier.weight(1f).padding(start = 5.dp),
+                textStart = 25.dp,
+                textEnd = 12.dp,
+                shape = RoundedCornerShape(topEnd = 8.dp, bottomEnd = 8.dp),
+                modifier = Modifier.align(Alignment.TopStart).offset(x = 165.dp, y = 29.dp).width(163.dp),
+            )
+            // 左图距面板右端 18dp，右图距面板右端 12dp；图标宽 60dp。
+            Image(
+                painter = painterResource(R.drawable.weather_img_tem),
+                contentDescription = null,
+                modifier = Modifier.offset(x = 97.dp, y = 10.dp).size(60.dp),
+            )
+            Image(
+                painter = painterResource(R.drawable.weather_img_umb),
+                contentDescription = null,
+                modifier = Modifier.offset(x = 256.dp, y = 10.dp).size(60.dp),
             )
         }
         Spacer(Modifier.height(15.dp))
@@ -751,36 +799,50 @@ internal fun Trend40Card(snapshot: WeatherSnapshot, onRemind: () -> Unit) {
 private fun TrendPanel(
     title: String,
     value: String,
-    @DrawableRes icon: Int,
     background: Color,
     @DrawableRes edge: Int,
     edgeAtEnd: Boolean,
+    textStart: Dp,
+    textEnd: Dp,
+    shape: RoundedCornerShape,
     modifier: Modifier = Modifier,
 ) {
     Box(
         modifier = modifier
             .height(90.dp)
-            .clip(RoundedCornerShape(8.dp))
+            .clip(shape)
             .background(background),
     ) {
+        // 原版边饰是 32dp 宽的 layer-list bitmap，不是 16dp。
         Image(
             painter = painterResource(edge),
             contentDescription = null,
             contentScale = ContentScale.FillBounds,
             modifier = Modifier
                 .align(if (edgeAtEnd) Alignment.CenterEnd else Alignment.CenterStart)
-                .width(16.dp)
+                .width(32.dp)
                 .fillMaxHeight(),
         )
-        Image(
-            painter = painterResource(icon),
-            contentDescription = null,
-            modifier = Modifier.align(Alignment.TopEnd).padding(top = 10.dp, end = 10.dp).size(60.dp),
-        )
-        Column(Modifier.align(Alignment.TopStart).padding(start = 10.dp, top = 37.dp, end = 20.dp)) {
-            Text(title, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color(0xFF777777))
+        Column(Modifier.align(Alignment.TopStart).padding(start = textStart, top = 37.dp, end = textEnd)) {
+            AndroidTextView(
+                text = title,
+                sizeSp = 12f,
+                color = Color(0xFF777777),
+                bold = true,
+                includeFontPadding = false,
+                gravity = Gravity.CENTER_VERTICAL,
+                heightDp = 17.dp,
+            )
             Spacer(Modifier.height(3.dp))
-            Text(value, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color(0xFF222222))
+            AndroidTextView(
+                text = value,
+                sizeSp = 16f,
+                color = Color(0xFF222222),
+                bold = true,
+                includeFontPadding = false,
+                gravity = Gravity.CENTER_VERTICAL,
+                heightDp = 23.dp,
+            )
         }
     }
 }
@@ -856,9 +918,26 @@ private fun SeniorItem(
 
 // =================================================================== 生活服务
 
-/** 生活服务宫格：官方 `view_weather_zhishu_new.xml` + `view_weather_zhishu_item.xml`，4 列。 */
+/**
+ * 生活服务宫格：官方 `view_weather_zhishu_new.xml` + `view_weather_zhishu_item.xml`，4 列。
+ *
+ * 尺寸/间距逐项取自反编译资源：
+ * - 卡片：白底、上下左右 margin 10dp、圆角 12dp；
+ * - 标题行：marginTop 12dp、minHeight 25dp，标题 18sp bold `#222`、start 12dp；
+ *   「更多指数」14sp `#AAAAAA` + 11dp 箭头，`w_life_index_more` 为空时整块 GONE；
+ * - 热门咨询行（有数据时）：42dp 高、marginTop 10dp、左右 12dp、`#F7F7F7` 圆角 10dp；
+ * - 宫格：左右 margin 4dp、上 4dp、下 3dp；单元格高 95dp（上下 padding 9dp），
+ *   图标 36dp、取值 14sp `#444` 高 20dp、短名 12sp `#AAAAAA` 高 17dp。
+ */
 @Composable
-internal fun IndexGridCard(indices: List<LifeIndex>, onPick: (LifeTipDialog) -> Unit) {
+internal fun IndexGridCard(
+    indices: List<LifeIndexItem>,
+    moreUrl: String,
+    onPick: (LifeIndexItem) -> Unit,
+    onMore: () -> Unit,
+    consultQuestion: String? = null,
+    onConsult: () -> Unit = {},
+) {
     if (indices.isEmpty()) return
     Column(
         modifier = Modifier
@@ -866,59 +945,95 @@ internal fun IndexGridCard(indices: List<LifeIndex>, onPick: (LifeTipDialog) -> 
             .padding(top = 10.dp)
             .padding(horizontal = 10.dp)
             .clip(RoundedCornerShape(CARD_RADIUS))
-            .background(WP.card)
-            .padding(bottom = 3.dp),
+            .background(WP.card),
     ) {
-        Row(
-            Modifier.fillMaxWidth().padding(start = 12.dp, end = 10.dp, top = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text("生活服务", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = WP.text)
-            Spacer(Modifier.weight(1f))
-            Text("更多指数", fontSize = 14.sp, color = WP.faint)
-            Image(
-                painter = painterResource(R.drawable.icon_home_card_more_gray),
-                contentDescription = null,
-                modifier = Modifier.size(13.dp),
+        // 官方 index_tile_layout：marginTop 12dp、minHeight 25dp
+        Box(Modifier.fillMaxWidth().padding(top = 12.dp).heightIn(min = 25.dp)) {
+            AndroidTextView(
+                text = "生活服务",
+                sizeSp = 18f,
+                color = WP.text,
+                bold = true,
+                includeFontPadding = false,
+                gravity = Gravity.CENTER_VERTICAL,
+                heightDp = 25.dp,
+                modifier = Modifier.padding(start = 12.dp),
+            )
+            if (moreUrl.isNotBlank()) {
+                Row(
+                    modifier = Modifier
+                        .align(Alignment.CenterEnd)
+                        .height(25.dp)
+                        .clickable(onClick = onMore)
+                        .padding(start = 20.dp, end = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text("更多指数", fontSize = 14.sp, color = WP.faint)
+                    Image(
+                        painter = painterResource(R.drawable.icon_home_card_more_gray),
+                        contentDescription = null,
+                        modifier = Modifier.padding(start = 1.dp).size(11.dp),
+                    )
+                }
+            }
+        }
+        if (!consultQuestion.isNullOrBlank()) {
+            Spacer(Modifier.height(10.dp))
+            HotConsultRow(
+                question = consultQuestion,
+                onLook = onConsult,
+                modifier = Modifier.padding(horizontal = 12.dp),
             )
         }
-        Spacer(Modifier.height(4.dp))
-        indices.take(16).chunked(4).forEach { row ->
-            Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp)) {
-                row.forEach { item ->
-                    Column(
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(95.dp)
-                            .clickable {
-                                onPick(LifeTipDialog(item.shortName + "指数", item.category, item.text))
-                            },
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        Spacer(Modifier.height(9.dp))
-                        Image(
-                            painter = painterResource(WeatherArt.indexIcon(item.type)),
-                            contentDescription = null,
-                            modifier = Modifier.size(36.dp),
-                        )
-                        Spacer(Modifier.height(3.dp))
-                        Text(
-                            item.category,
-                            fontSize = 14.sp,
-                            color = WP.text4,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        Text(
-                            indexShortName(item),
-                            fontSize = 12.sp,
-                            color = WP.faint,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .padding(start = 4.dp, end = 4.dp, top = 4.dp, bottom = 3.dp),
+        ) {
+            indices.take(16).chunked(4).forEach { row ->
+                Row(Modifier.fillMaxWidth()) {
+                    row.forEach { item ->
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(95.dp)
+                                .clickable { onPick(item) },
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            Spacer(Modifier.height(9.dp))
+                            Image(
+                                painter = painterResource(LifeStyle.icon(item)),
+                                contentDescription = null,
+                                modifier = Modifier.size(36.dp),
+                            )
+                            Spacer(Modifier.height(3.dp))
+                            AndroidTextView(
+                                text = item.displayValue,
+                                sizeSp = 14f,
+                                color = WP.text4,
+                                includeFontPadding = false,
+                                gravity = Gravity.CENTER,
+                                heightDp = 20.dp,
+                                maxLines = 1,
+                                ellipsize = TextUtils.TruncateAt.END,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                            Spacer(Modifier.height(1.dp))
+                            AndroidTextView(
+                                text = item.gridLabel,
+                                sizeSp = 12f,
+                                color = WP.faint,
+                                includeFontPadding = false,
+                                gravity = Gravity.CENTER,
+                                heightDp = 17.dp,
+                                maxLines = 1,
+                                ellipsize = TextUtils.TruncateAt.END,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
                     }
+                    repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
                 }
-                repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
             }
         }
     }

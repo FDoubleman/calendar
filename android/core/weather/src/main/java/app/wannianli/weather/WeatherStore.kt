@@ -49,6 +49,10 @@ class WeatherStore(
         val warnings: List<StoredWarning> = emptyList(),
         val updateTimeMillis: Long,
         val yesterday: StoredDaily? = null,
+        val lifeTips: List<StoredLifeIndex> = emptyList(),
+        val lifeIndexes: List<StoredLifeIndex> = emptyList(),
+        val moreIndexUrl: String = "",
+        val trend40: StoredTrend40? = null,
     ) {
         fun toModel(): WeatherSnapshot = WeatherSnapshot(
             city = city.toModel(),
@@ -61,6 +65,10 @@ class WeatherStore(
             warnings = warnings.map { it.toModel() },
             updateTimeMillis = updateTimeMillis,
             yesterday = yesterday?.toModel(),
+            lifeTips = lifeTips.map { it.toModel() },
+            lifeIndexes = lifeIndexes.map { it.toModel() },
+            moreIndexUrl = moreIndexUrl,
+            trend40 = trend40?.toModel(),
         )
 
         companion object {
@@ -75,6 +83,10 @@ class WeatherStore(
                 warnings = s.warnings.map { StoredWarning.from(it) },
                 updateTimeMillis = s.updateTimeMillis,
                 yesterday = s.yesterday?.let { StoredDaily.from(it) },
+                lifeTips = s.lifeTips.map { StoredLifeIndex.from(it) },
+                lifeIndexes = s.lifeIndexes.map { StoredLifeIndex.from(it) },
+                moreIndexUrl = s.moreIndexUrl,
+                trend40 = s.trend40?.let { StoredTrend40.from(it) },
             )
         }
     }
@@ -170,6 +182,46 @@ class WeatherStore(
 
         companion object {
             fun from(i: LifeIndex) = StoredIndex(i.type, i.name, i.level, i.category, i.text)
+        }
+    }
+
+    @Serializable
+    private data class StoredLifeIndex(
+        val name: String = "",
+        val shortName: String = "",
+        val value: String = "",
+        val valueV2: String = "",
+        val desc: String = "",
+        val link: String = "",
+        val iconUrl: String = "",
+        val backgroundColor: String = "",
+        val buttonColor: String = "",
+        val xianhao: Boolean = false,
+    ) {
+        fun toModel() = LifeIndexItem(
+            name, shortName, value, valueV2, desc, link, iconUrl,
+            backgroundColor, buttonColor, xianhao,
+        )
+
+        companion object {
+            fun from(i: LifeIndexItem) = StoredLifeIndex(
+                i.name, i.shortName, i.value, i.valueV2, i.desc, i.link, i.iconUrl,
+                i.backgroundColor, i.buttonColor, i.xianhao,
+            )
+        }
+    }
+
+    @Serializable
+    private data class StoredTrend40(
+        val upDays: Int = 0,
+        val downDays: Int = 0,
+        val rainDays: Int = 0,
+        val snowDays: Int = 0,
+    ) {
+        fun toModel() = FortyDayTrend(upDays, downDays, rainDays, snowDays)
+
+        companion object {
+            fun from(t: FortyDayTrend) = StoredTrend40(t.upDays, t.downDays, t.rainDays, t.snowDays)
         }
     }
 

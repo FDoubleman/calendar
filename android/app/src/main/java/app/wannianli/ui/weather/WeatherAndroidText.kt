@@ -2,6 +2,7 @@ package app.wannianli.ui.weather
 
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.text.TextUtils
 import android.util.TypedValue
 import android.view.Gravity
 import android.widget.TextView
@@ -30,31 +31,50 @@ internal fun AndroidTextView(
     color: Color,
     modifier: Modifier = Modifier,
     bold: Boolean = false,
+    /** 原版 `sans-serif-medium`（生活提示的数值、生活指数宫格等）。 */
+    medium: Boolean = false,
     includeFontPadding: Boolean = true,
     gravity: Int = Gravity.TOP or Gravity.CENTER_HORIZONTAL,
     heightDp: Dp? = null,
+    maxLines: Int = Int.MAX_VALUE,
+    ellipsize: TextUtils.TruncateAt? = null,
 ) {
+    val typeface = rememberTypeface(bold, medium)
     AndroidView(
         factory = { ctx ->
             TextView(ctx).apply {
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, sizeSp)
-                typeface = if (bold) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
+                this.typeface = typeface
                 this.includeFontPadding = includeFontPadding
                 this.gravity = gravity
                 setTextColor(color.toArgb())
                 this.text = text
+                this.maxLines = maxLines
+                this.ellipsize = ellipsize
             }
         },
         update = { tv ->
             tv.text = text
             tv.setTextColor(color.toArgb())
-            tv.typeface = if (bold) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
+            tv.typeface = typeface
             tv.includeFontPadding = includeFontPadding
             tv.gravity = gravity
+            tv.maxLines = maxLines
+            tv.ellipsize = ellipsize
         },
         modifier = if (heightDp != null) modifier.height(heightDp) else modifier,
     )
 }
+
+@Composable
+private fun rememberTypeface(bold: Boolean, medium: Boolean): Typeface =
+    androidx.compose.runtime.remember(bold, medium) {
+        when {
+            bold -> Typeface.DEFAULT_BOLD
+            medium -> Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            else -> Typeface.DEFAULT
+        }
+    }
 
 /**
  * AQI 徽标：原版就是「TextView 本体 = 圆角徽标」（`tv_text` / `tvWeatherDayAqi`），

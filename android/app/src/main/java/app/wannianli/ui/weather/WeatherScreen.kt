@@ -2,10 +2,13 @@ package app.wannianli.ui.weather
 
 import android.app.Activity
 import android.content.Context
+import android.text.TextUtils
+import android.view.Gravity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -80,7 +83,7 @@ import app.wannianli.ui.common.shareText
 import app.wannianli.ui.theme.AppColor
 import app.wannianli.weather.City
 import app.wannianli.weather.DailyForecast
-import app.wannianli.weather.LifeIndex
+import app.wannianli.weather.LifeIndexItem
 import app.wannianli.weather.WeatherAnomaly
 import app.wannianli.weather.WeatherAnomalyBuilder
 import app.wannianli.weather.WeatherIcon
@@ -107,10 +110,11 @@ fun WeatherScreen(
 ) {
     val state by vm.state.collectAsStateWithLifecycle()
     var showSearch by remember { mutableStateOf(false) }
-    var lifeTip by remember { mutableStateOf<LifeTipDialog?>(null) }
+    var lifeTip by remember { mutableStateOf<app.wannianli.weather.LifeIndexItem?>(null) }
     var showRain by remember { mutableStateOf(false) }
     var showVip by remember { mutableStateOf(false) }
     var dayDetail by remember { mutableStateOf<DailyForecast?>(null) }
+    val consultQuestion = remember { consultQuestionForToday() }
 
     val context = LocalContext.current
     val keyboard = LocalSoftwareKeyboardController.current
@@ -209,7 +213,28 @@ fun WeatherScreen(
                                 item("daily15") { Daily15Card(snapshot) { dayDetail = it } }
                                 item("trend40") { Trend40Card(snapshot, onRemind = { showVip = true }) }
                                 item("senior") { SeniorCard(onClick = { showVip = true }) }
-                                item("index") { IndexGridCard(snapshot.indices, onPick = { lifeTip = it }) }
+                                item("index") {
+                                    IndexGridCard(
+                                        indices = snapshot.lifeIndexes,
+                                        moreUrl = snapshot.moreIndexUrl,
+                                        onPick = { item ->
+                                            if (item.link.isNotBlank()) {
+                                                openUrl(context, item.link)
+                                            } else {
+                                                lifeTip = item
+                                            }
+                                        },
+                                        onMore = { openUrl(context, snapshot.moreIndexUrl) },
+                                        consultQuestion = consultQuestion,
+                                        onConsult = {
+                                            openUrl(
+                                                context,
+                                                "https://www.baidu.com/s?wd=" +
+                                                    android.net.Uri.encode(consultQuestion),
+                                            )
+                                        },
+                                    )
+                                }
                                 item("sunmoon") { SunMoonCard(snapshot) }
                                 item("source") { SourceFooter() }
                             }
@@ -259,21 +284,13 @@ fun WeatherScreen(
         )
     }
 
-    lifeTip?.let { tip ->
-        AlertDialog(
-            onDismissRequest = { lifeTip = null },
-            title = { Text(tip.title, fontSize = 17.sp, fontWeight = FontWeight.Bold) },
-            text = {
-                Column {
-                    Text(tip.value, fontSize = 22.sp, fontWeight = FontWeight.Medium, color = WP.text)
-                    if (tip.desc.isNotBlank()) {
-                        Spacer(Modifier.height(8.dp))
-                        Text(tip.desc, fontSize = 14.sp, color = WP.sub, lineHeight = 21.sp)
-                    }
-                }
-            },
-            confirmButton = { TextButton(onClick = { lifeTip = null }) { Text("知道了") } },
-        )
+    lifeTip?.let { item ->
+        // 原版 WeatherLifeDialog：315dp 宽、背景色/按钮色来自指数条目、dim 0.6。
+        DisposableEffect(item) {
+            val dialog = WeatherLifeDialog(context, item)
+            dialog.show()
+            onDispose { dialog.dismiss() }
+        }
     }
 
     if (showRain) {
@@ -313,11 +330,17 @@ internal object WP {
 /** 插画高度：官方 1758px / 3.5 = 502.3dp（`z.b()` 在本机的结果）。 */
 private val HERO_HEIGHT = 502.dp
 
-/** 今日底块（插画内的内容区）高度：官方 1492px / 3.5 = 426.3dp（`z.f()`）。 */
-private val HERO_BASE = 426.dp
+/**
+ * 今日底块（插画内的内容区）高度：官方 `weatherTodayBaseView` 实测
+ * [0,343][1260,1751] = 1408px / 3.5 = 402.3dp（`z.f()`）。
+ */
+private val HERO_BASE = 402.3.dp
 
-/** 首页 hero 区块总高（含今明卡与生活提示）：官方 1917px / 3.5 ≈ 548dp。 */
-private val HERO_TOTAL = 548.dp
+/**
+ * 首页 hero 区块总高：官方 `rl_content` [0,343][1260,1933] = 1590px / 3.5 = 454.3dp，
+ * 再加生活提示下方 10dp 间距 → 24h 卡顶部相对 hero 起点 534.3dp。
+ */
+private val HERO_TOTAL = 534.3.dp
 
 private val AvenirFamily = FontFamily(Font(R.font.avenir_weather))
 
@@ -351,7 +374,7 @@ private fun WeatherTopBar(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(34.dp)
-                    .padding(start = 14.dp, end = 14.dp),
+                    .padding(start = 14.dp, end = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Row(
@@ -422,6 +445,9 @@ private fun WeatherTopBar(
             } else {
                 Spacer(Modifier.height(8.dp))
             }
+            // 官方 `weather_top_view` 高 56dp（343px / 3.5）；城市行 34dp + 指示点 8dp
+            // 之后再补 4dp，让 `weather_refresh_layout` 从 y=343px 开始。
+            Spacer(Modifier.height(4.dp))
         }
     }
 }
@@ -435,7 +461,7 @@ private fun HeroSection(
     anomalies: List<WeatherAnomaly>,
     onOpenAnomaly: (WeatherAnomaly) -> Unit,
     onOpenRain: () -> Unit,
-    onLifeTip: (LifeTipDialog) -> Unit,
+    onLifeTip: (LifeIndexItem) -> Unit,
 ) {
     val today = snapshot.today
     val air = snapshot.air
@@ -444,8 +470,6 @@ private fun HeroSection(
         if (today == null) raw else raw.coerceIn(today.tempMin, today.tempMax)
     }
     val weatherText = snapshot.now.text
-    val dress = snapshot.indices.firstOrNull { it.type == 3 }
-    val rain = remember(snapshot) { rainGearNeeded(snapshot) }
     val rainCardText = remember(snapshot) { rainCardText(snapshot) }
 
     Box(Modifier.fillMaxWidth().height(HERO_TOTAL)) {
@@ -556,25 +580,24 @@ private fun HeroSection(
             icon = if (rainCardText.contains("雪")) R.drawable.new_weather_chancesnow
             else R.drawable.new_weather_lightrain,
             onClick = onOpenRain,
-            modifier = Modifier.offset(x = 10.dp, y = 342.dp),
+            modifier = Modifier.offset(x = 10.dp, y = 318.3.dp),
         )
 
         // ---- 今明两日卡（官方 74dp，浮在插画底块之上）
         TodayTomorrowCard(
             snapshot = snapshot,
             modifier = Modifier
-                .offset(x = 10.dp, y = 394.dp)
+                .offset(x = 10.dp, y = 370.3.dp)
                 .fillMaxWidth()
                 .padding(end = 20.dp),
         )
 
         // ---- 两个生活提示（官方 70dp）
         LifeTipRow(
-            dress = dress,
-            rain = rain,
+            tips = snapshot.lifeTips,
             onTip = onLifeTip,
             modifier = Modifier
-                .offset(x = 10.dp, y = 478.dp)
+                .offset(x = 10.dp, y = 454.3.dp)
                 .fillMaxWidth()
                 .padding(end = 20.dp),
         )
@@ -591,6 +614,8 @@ private fun AqiTag(aqi: Int, category: String) {
         aqi <= 300 -> 4
         else -> 5
     }
+    // 原版 `y.java:548`：`d1.i(ctx, aqi) + " " + aqi`，d1.i 返回短等级（优/良/轻度/…）。
+    val label = DailyForecast.AQI_LABELS.getOrElse(level) { category }
     Box(
         modifier = Modifier
             .height(17.dp)
@@ -601,7 +626,7 @@ private fun AqiTag(aqi: Int, category: String) {
         contentAlignment = Alignment.Center,
     ) {
         Text(
-            text = "$category $aqi",
+            text = "$label $aqi",
             color = Color.White,
             fontSize = 11.sp,
             maxLines = 1,
@@ -616,7 +641,7 @@ private fun TodayTomorrowCard(snapshot: WeatherSnapshot, modifier: Modifier = Mo
             .height(74.dp)
             .clip(RoundedCornerShape(12.dp))
             .background(WP.card)
-            .padding(horizontal = 12.dp, vertical = 8.dp),
+            .padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         DayHalf(
@@ -637,6 +662,15 @@ private fun TodayTomorrowCard(snapshot: WeatherSnapshot, modifier: Modifier = Mo
     }
 }
 
+/**
+ * 今明卡单侧：官方 `weather_today_layout` / `weather_tow_layout`（ConstraintLayout）。
+ *
+ * - 30dp 天气图标贴内容区顶部（与 23dp 的「今天」文字行重叠，不是同一行，避免被 23dp 裁切）；
+ * - 「今天」16sp bold、高 23dp，垂直居中于 30dp 图标 → 距内容顶 3.5dp；
+ * - AQI 27×17dp 10sp 白字，距文字 5dp，只显示短等级（优/良/轻度/…）；
+ * - 温度 15sp bold、高 21dp 贴底；天气现象 14sp bold、高 20dp 贴底靠右；
+ * - 中间 1×32dp `#F4F4F4` 分隔条。
+ */
 @Composable
 private fun DayHalf(
     label: String,
@@ -646,51 +680,72 @@ private fun DayHalf(
     startPadding: Dp = 0.dp,
     endPadding: Dp = 0.dp,
 ) {
-    Column(modifier.padding(start = startPadding, end = endPadding)) {
-        Row(
-            Modifier.fillMaxWidth().height(23.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(label, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = WP.text)
-            if (air != null && air.aqi > 0) {
-                Spacer(Modifier.width(5.dp))
-                Box(
-                    modifier = Modifier
-                        .width(27.dp)
-                        .height(17.dp)
-                        .clip(RoundedCornerShape(5.dp))
-                        .background(WeatherArt.aqiColor(air.level)),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(air.category, color = Color.White, fontSize = 10.sp, maxLines = 1)
+    Box(modifier.padding(start = startPadding, end = endPadding)) {
+        if (day != null) {
+            Image(
+                painter = painterResource(WeatherArt.icon(day.iconDay, false)),
+                contentDescription = null,
+                modifier = Modifier.align(Alignment.TopEnd).size(30.dp),
+            )
+        }
+        Column(Modifier.fillMaxSize()) {
+            // 23dp 文字行在 30dp 图标范围内垂直居中：上移 3.5dp
+            Row(
+                Modifier.fillMaxWidth().height(23.dp).offset(y = 3.5.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                AndroidTextView(
+                    text = label,
+                    sizeSp = 16f,
+                    color = WP.text,
+                    bold = true,
+                    includeFontPadding = false,
+                    gravity = Gravity.CENTER_VERTICAL,
+                    heightDp = 23.dp,
+                )
+                if (air != null && air.aqi > 0) {
+                    Spacer(Modifier.width(5.dp))
+                    Box(
+                        modifier = Modifier
+                            .width(27.dp)
+                            .height(17.dp)
+                            .clip(RoundedCornerShape(5.dp))
+                            .background(WeatherArt.aqiColor(air.level)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = DailyForecast.AQI_LABELS.getOrElse(air.level) { air.category },
+                            color = Color.White,
+                            fontSize = 10.sp,
+                            maxLines = 1,
+                        )
+                    }
                 }
             }
             Spacer(Modifier.weight(1f))
-            if (day != null) {
-                Image(
-                    painter = painterResource(WeatherArt.icon(day.iconDay, false)),
-                    contentDescription = null,
-                    modifier = Modifier.size(30.dp),
+            Row(Modifier.fillMaxWidth().height(21.dp), verticalAlignment = Alignment.CenterVertically) {
+                AndroidTextView(
+                    text = if (day != null) "${day.tempMax}/${day.tempMin}˚C" else "--/--˚C",
+                    sizeSp = 15f,
+                    color = WP.text,
+                    bold = true,
+                    includeFontPadding = false,
+                    gravity = Gravity.CENTER_VERTICAL,
+                    heightDp = 21.dp,
+                )
+                Spacer(Modifier.weight(1f))
+                AndroidTextView(
+                    text = day?.let { weatherRangeText(it) } ?: "--",
+                    sizeSp = 14f,
+                    color = WP.text,
+                    bold = true,
+                    includeFontPadding = false,
+                    gravity = Gravity.END or Gravity.CENTER_VERTICAL,
+                    heightDp = 20.dp,
+                    maxLines = 1,
+                    ellipsize = TextUtils.TruncateAt.END,
                 )
             }
-        }
-        Spacer(Modifier.weight(1f))
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                text = if (day != null) "${day.tempMax}/${day.tempMin}˚C" else "--/--˚C",
-                fontSize = 15.sp,
-                fontWeight = FontWeight.Bold,
-                color = WP.text,
-            )
-            Spacer(Modifier.weight(1f))
-            Text(
-                text = day?.let { weatherRangeText(it) } ?: "--",
-                fontSize = 14.sp,
-                fontWeight = FontWeight.Bold,
-                color = WP.text,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
         }
     }
 }
@@ -743,13 +798,19 @@ private fun RainCard(
 
 // ------------------------------------------------------------- 生活提示卡
 
+/**
+ * 24 小时预报上方的两条生活提示：官方 `WeatherLifeTipView` + `view_weather_life_tip.xml`。
+ *
+ * 文字/取值/弹窗数据全部来自原版 `basic_life_indexes`（见 `LifeIndexItem`）；
+ * 颜色规则：第一条恒为 `#19B9F3`，第二条标题含「雨/伞」用 `#FF873D`，否则同第一条蓝色。
+ */
 @Composable
 private fun LifeTipRow(
-    dress: LifeIndex?,
-    rain: Boolean,
-    onTip: (LifeTipDialog) -> Unit,
+    tips: List<LifeIndexItem>,
+    onTip: (LifeIndexItem) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    if (tips.isEmpty()) return
     Box(modifier.height(70.dp)) {
         Row(
             Modifier
@@ -759,40 +820,21 @@ private fun LifeTipRow(
                 .padding(1.dp),
         ) {
             LifeTipCell(
-                icon = WeatherArt.lifeTipIcon(false),
-                title = "穿衣指数",
-                value = dress?.category ?: "—",
-                desc = dress?.text.orEmpty(),
+                item = tips.getOrNull(0),
+                index = 0,
                 start = true,
-                onClick = {
-                    onTip(
-                        LifeTipDialog(
-                            title = "穿衣指数",
-                            value = dress?.category ?: "—",
-                            desc = dress?.text.orEmpty(),
-                        ),
-                    )
-                },
+                onTip = onTip,
                 modifier = Modifier.weight(1f).fillMaxSize(),
             )
-            Spacer(Modifier.width(2.dp))
-            LifeTipCell(
-                icon = WeatherArt.lifeTipIcon(true),
-                title = "雨具指数",
-                value = if (rain) "需要" else "不需要",
-                desc = if (rain) "未来有降水，出门记得带伞" else "不必带雨具",
-                start = false,
-                onClick = {
-                    onTip(
-                        LifeTipDialog(
-                            title = "雨具指数",
-                            value = if (rain) "需要" else "不需要",
-                            desc = if (rain) "未来有降水，出门记得带伞" else "不必带雨具",
-                        ),
-                    )
-                },
-                modifier = Modifier.weight(1f).fillMaxSize(),
-            )
+            if (tips.size > 1) {
+                LifeTipCell(
+                    item = tips[1],
+                    index = 1,
+                    start = false,
+                    onTip = onTip,
+                    modifier = Modifier.weight(1f).fillMaxSize(),
+                )
+            }
         }
         // 官方 `v_weather_life_tip_divider`：30dp 宽渐变分隔图，叠在两张卡中间
         Image(
@@ -809,52 +851,77 @@ private fun LifeTipRow(
 
 @Composable
 private fun LifeTipCell(
-    icon: Int,
-    title: String,
-    value: String,
-    desc: String,
+    item: LifeIndexItem?,
+    index: Int,
     start: Boolean,
-    onClick: () -> Unit,
+    onTip: (LifeIndexItem) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    if (item == null) return
+    val title = item.displayTitle
+    val valueColor = LifeStyle.tipValueColor(index, title)
     Row(
         modifier = modifier
             .clip(
-                if (start) RoundedCornerShape(topStart = 11.dp, bottomStart = 11.dp)
-                else RoundedCornerShape(topEnd = 11.dp, bottomEnd = 11.dp),
+                if (start) RoundedCornerShape(topStart = 12.dp, bottomStart = 12.dp)
+                else RoundedCornerShape(topEnd = 12.dp, bottomEnd = 12.dp),
             )
             .background(
                 Brush.verticalGradient(
-                    listOf(Color.White.copy(alpha = if (AppColor.isDark) 0.06f else 1f), if (start) WP.lifeLeftEnd else WP.lifeRightEnd),
+                    listOf(
+                        Color.White.copy(alpha = if (AppColor.isDark) 0.06f else 1f),
+                        if (start) WP.lifeLeftEnd else WP.lifeRightEnd,
+                    ),
                 ),
             )
-            .clickable(onClick = onClick)
-            .padding(start = if (start) 10.dp else 15.dp, end = 10.dp),
+            .clickable { onTip(item) }
+            .padding(start = if (start) 10.dp else 15.dp, end = if (start) 15.dp else 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Image(
-            painter = painterResource(icon),
+            painter = painterResource(LifeStyle.icon(item)),
             contentDescription = null,
             modifier = Modifier.size(36.dp),
         )
         Spacer(Modifier.width(7.dp))
-        Column(Modifier.weight(1f)) {
-            Text(title, fontSize = 14.sp, color = WP.faint, maxLines = 1)
-            Spacer(Modifier.height(1.dp))
-            Text(
-                value,
-                fontSize = 16.sp,
-                fontWeight = FontWeight.Medium,
-                color = WP.text,
+        // 原版两个 TextView 的基线比同参数原生 TextView 高约 5px（同一设备实测），
+        // 这里把整列上移 1.5dp，让标题/数值墨迹与原版 0–1px（见 docs/25 参数表）。
+        Column(Modifier.weight(1f).offset(y = (-1.5).dp)) {
+            // 原版 title：14sp #AAAAAA、高 20dp、includeFontPadding=false、gravity=center_vertical
+            AndroidTextView(
+                text = title,
+                sizeSp = 14f,
+                color = WP.faint,
+                includeFontPadding = false,
+                gravity = Gravity.CENTER_VERTICAL,
+                heightDp = 20.dp,
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+                ellipsize = TextUtils.TruncateAt.END,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Spacer(Modifier.height(1.dp))
+            // 原版 value：16sp sans-serif-medium、高 23dp、颜色见上
+            AndroidTextView(
+                text = item.tipValue,
+                sizeSp = 16f,
+                color = valueColor,
+                medium = true,
+                includeFontPadding = false,
+                gravity = Gravity.CENTER_VERTICAL,
+                heightDp = 23.dp,
+                maxLines = 1,
+                ellipsize = TextUtils.TruncateAt.END,
+                modifier = Modifier.fillMaxWidth(),
             )
         }
+        Spacer(Modifier.width(7.dp))
+        // 原版 `iv_weather_life_tip_*_arrow`：21dp 白圆 + 0.5dp #26DCE0E7 描边、内边距 5dp
         Box(
             modifier = Modifier
                 .size(21.dp)
                 .clip(CircleShape)
-                .background(Color.White.copy(alpha = if (AppColor.isDark) 0.12f else 1f))
+                .background(Color.White)
+                .border(0.5.dp, Color(0x26DCE0E7), CircleShape)
                 .padding(5.dp),
             contentAlignment = Alignment.Center,
         ) {
@@ -1088,9 +1155,6 @@ private fun CitySearchDialog(
 
 // ---------------------------------------------------------------- 数据辅助
 
-/** 数据类：生活提示弹窗内容。 */
-internal data class LifeTipDialog(val title: String, val value: String, val desc: String)
-
 /** 当前是否夜间：官方 `checkIsDateOrNight` 用日出/日落的分钟级闭区间。 */
 internal fun isNightNow(s: WeatherSnapshot): Boolean {
     if (WeatherIcon.isNight(s.now.icon)) return true
@@ -1113,13 +1177,6 @@ internal fun weatherRangeText(day: DailyForecast): String {
     return text
 }
 
-/** 雨具指数：官方来自 `basic_life_indexes`；和风无此项，这里按未来 2 小时降水/天气推导。 */
-internal fun rainGearNeeded(s: WeatherSnapshot): Boolean {
-    val day = s.today
-    if (day != null && (day.textDay.contains("雨") || day.textDay.contains("雪") || day.precip > 0.0)) return true
-    return s.hourly.take(2).any { it.pop >= 40 || it.text.contains("雨") || it.text.contains("雪") }
-}
-
 /** 分钟级降水卡文案（官方 `WeatherRainCardView` 文案区）。 */
 internal fun rainCardText(s: WeatherSnapshot?): String {
     if (s == null) return "暂无降水数据"
@@ -1133,13 +1190,15 @@ internal fun rainCardText(s: WeatherSnapshot?): String {
     }
 }
 
-/** 和风生活指数 → 官方两字简称（`weather_zhishu_item` 的 `tv_life_tip`）。 */
-internal fun indexShortName(item: LifeIndex): String = when (item.type) {
-    1 -> "运动"; 2 -> "洗车"; 3 -> "穿衣"; 4 -> "钓鱼"
-    5 -> "紫外线强度"; 6 -> "旅游"; 7 -> "过敏"; 8 -> "舒适度"
-    9 -> "感冒"; 10 -> "污染"; 11 -> "空调"; 12 -> "太阳镜"
-    13 -> "化妆"; 14 -> "晾晒"; 15 -> "交通"; 16 -> "防晒"
-    else -> item.shortName
+/** 原版「更多指数」/限行项是 WebViewActivity；项目内没有内嵌浏览器，交给系统打开。 */
+private fun openUrl(context: Context, url: String) {
+    if (url.isBlank()) return
+    runCatching {
+        context.startActivity(
+            android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))
+                .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
+        )
+    }
 }
 
 private fun toast(context: Context, message: String) {
