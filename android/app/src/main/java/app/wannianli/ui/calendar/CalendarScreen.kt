@@ -851,7 +851,7 @@ private fun AlmanacSummaryCard(
             .clickable(onClick = onOpen)
             // R32：官方卡内左右内边距 10dp（真机大字 ink 起点 78px = 卡左 35 + 43≈12.3dp，
             // 含字形左侧留白），底部 padding 6dp（官方 inner paddingBottom 20px≈5.7dp）。
-            .padding(start = 10.dp, end = 10.dp, top = 10.dp, bottom = 9.dp),
+            .padding(start = 10.dp, end = 10.dp, top = 10.dp, bottom = 6.dp),
     ) {
         Column {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -896,23 +896,28 @@ private fun AlmanacSummaryCard(
 
             // 行距对齐官方卡内节奏（真机 ink：大字底 1681 → 干支顶 1725 = 44px≈12.6dp；
             // 干支底 1768 → 周次顶 1808 = 40px≈11.4dp）。
-            Spacer(Modifier.height(7.dp))
+            Spacer(Modifier.height(7.6.dp))
 
-            // 官方 `tv_festival`：干支 + 生肖（截图逐字为「丙午年 己亥月 丙午日[属马]」），
-            // 13dp / #888888（旧实现误用 #222）。
+            // 官方 `tv_festival`：干支 + 生肖，原版 ink 545×45px（13sp、#888888），
+            // 比大字行多缩进 2dp。
             Text(
                 text = "${detail.day.ganzhi.year}年 ${detail.day.ganzhi.month}月 " +
                     "${detail.day.ganzhi.day}日[属${detail.day.zodiac}]",
                 style = TextStyle(
                     fontSize = 13.sp,
+                    letterSpacing = 0.25.sp,
                     color = if (AppColor.isDark) AppColor.TextSecondary else Color(0xFF888888),
                     platformStyle = NoFontPadding,
                 ),
+                modifier = Modifier.padding(start = 2.dp),
             )
 
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(8.dp))
 
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                modifier = Modifier.padding(start = 2.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 Text(
                     // 官方「第N周 周X [N天后]」：见 summaryWeekLine 注释（段间单空格、0 天不显示）。
                     text = summaryWeekLine(
