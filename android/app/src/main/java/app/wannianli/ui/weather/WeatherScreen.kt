@@ -937,7 +937,7 @@ private fun LifeTipCell(
         Spacer(Modifier.width(7.dp))
         // 原版两个 TextView 的基线比同参数原生 TextView 高约 5px（同一设备实测），
         // 这里把整列上移 1.5dp，让标题/数值墨迹与原版 0–1px（见 docs/25 参数表）。
-        Column(Modifier.weight(1f).offset(y = (-1.5).dp)) {
+        Column(Modifier.weight(1f).offset(y = 0.21.dp)) {
             // 原版 title：14sp #AAAAAA、高 20dp、includeFontPadding=false、gravity=center_vertical
             AndroidTextView(
                 text = title,
