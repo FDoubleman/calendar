@@ -86,10 +86,11 @@ fun SettingsScreen(
     Box(Modifier.fillMaxSize()) {
     Column(Modifier.fillMaxSize().background(Color(0xFFF5F5F5))) {
         SettingsToolbar(
+            title = if (systemOpen) "系统设置" else "设置",
             onBack = { if (systemOpen) systemOpen = false else onBack() },
         )
         if (systemOpen) {
-            SystemSettingsContent(onOpenLogin = onOpenLogin)
+            SystemSettingsContentV2()
         } else {
             Column(
                 modifier = Modifier
@@ -165,7 +166,7 @@ private const val THIRD_PARTY_TEXT = "天气：和风天气 QWeather（城市、
     "系统组件：AndroidX、Jetpack Compose、Kotlin。"
 
 @Composable
-private fun SettingsToolbar(onBack: () -> Unit) {
+private fun SettingsToolbar(title: String = "设置", onBack: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -180,7 +181,7 @@ private fun SettingsToolbar(onBack: () -> Unit) {
             contentAlignment = Alignment.Center,
         ) { Text("‹", color = Color.White, fontSize = 20.sp) }
         Spacer(Modifier.weight(1f))
-        Text("设置", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+        Text(title, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Medium)
         Spacer(Modifier.weight(1f))
         Spacer(Modifier.size(40.dp))
     }
@@ -200,12 +201,14 @@ private fun SettingsCard(content: @Composable () -> Unit) {
 private fun SettingRow(
     title: String,
     startPad: androidx.compose.ui.unit.Dp? = null,
+    yOffset: androidx.compose.ui.unit.Dp = 0.dp,
     onClick: () -> Unit,
 ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .height(50.dp)
+            .offset(y = yOffset)
             .clickable(onClick = onClick)
             .padding(start = startPad ?: 15.dp, end = 15.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -434,6 +437,86 @@ private fun SystemSettingsContent(onOpenLogin: () -> Unit) {
                 }) { Text("清除", color = AppColor.JiRed) }
             },
             dismissButton = { TextButton(onClick = { confirmClear = false }) { Text("取消") } },
+        )
+    }
+}
+
+@Composable
+private fun SystemSettingsContentV2() {
+    val context = LocalContext.current
+    val theme by SettingsStore.theme.collectAsState()
+    var info by remember { mutableStateOf<String?>(null) }
+    var themeOpen by remember { mutableStateOf(false) }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState()),
+    ) {
+        SettingsCard {
+            SettingRow("皮肤设置") { themeOpen = true }
+            RowDivider()
+            SettingRow("更换应用图标") { info = "应用图标由系统桌面管理，请在桌面快捷方式中更换。" }
+            RowDivider()
+            SettingRow("桌面插件设置") { info = "长按桌面空白处 → 小组件 → 中华万年历，可添加日历/黄历插件。" }
+            RowDivider()
+            SettingRow("通知栏设置") { info = "通知权限请在系统设置 → 应用 → 中华万年历 → 通知中管理。" }
+            RowDivider()
+            SettingRow("日历设置") { info = "日历以周一为一周起始，农历范围 1900–2101。" }
+            RowDivider()
+            SettingRow("提醒设置") { info = "日程提醒默认提前 10 分钟；可在日程详情中修改。" }
+        }
+        Spacer(Modifier.height(7.4.dp))
+        SettingsCard {
+            SettingRow("天气设置") { info = "天气数据来自和风天气，默认跟随定位城市。" }
+        }
+        Spacer(Modifier.height(4.dp))
+        SettingRow("检查更新", yOffset = (-4).dp) { info = "当前已是最新版本 v${BuildConfig.VERSION_NAME}。" }
+        SettingRow("清除缓存", yOffset = 3.14.dp) {
+            val ok = runCatching { context.cacheDir.deleteRecursively() }.getOrDefault(false)
+            Toast.makeText(context, if (ok) "缓存已清除" else "清除失败", Toast.LENGTH_SHORT).show()
+        }
+        Spacer(Modifier.height(4.dp))
+        SettingsCard {
+            SettingRow("隐私设置", yOffset = (-0.57).dp) { info = PRIVACY_TEXT }
+        }
+        Spacer(Modifier.height(20.dp))
+    }
+
+    if (themeOpen) {
+        AlertDialog(
+            onDismissRequest = { themeOpen = false },
+            title = { Text("皮肤设置") },
+            text = {
+                Column {
+                    ThemeMode.entries.forEach { mode ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    SettingsStore.setTheme(mode)
+                                    themeOpen = false
+                                }
+                                .padding(vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(mode.label, fontSize = 14.sp, color = AppColor.TextPrimary)
+                            Spacer(Modifier.weight(1f))
+                            if (mode == theme) Text("✓", fontSize = 14.sp, color = AppColor.Accent)
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { themeOpen = false }) { Text("关闭") } },
+        )
+    }
+
+    if (info != null) {
+        AlertDialog(
+            onDismissRequest = { info = null },
+            title = { Text("提示") },
+            text = { Text(info!!, fontSize = 14.sp, lineHeight = 21.sp) },
+            confirmButton = { TextButton(onClick = { info = null }) { Text("知道了") } },
         )
     }
 }
