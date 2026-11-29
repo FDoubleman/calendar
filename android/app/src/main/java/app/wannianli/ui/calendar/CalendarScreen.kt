@@ -932,7 +932,8 @@ private fun AlmanacSummaryCard(
                         platformStyle = NoFontPadding,
                     ),
                 )
-                Spacer(Modifier.width(6.dp))
+                // 原版 `tv_more_info` → 宜图标：ink 间距约 33.7dp（周文字尾 324 → 宜文字 433）
+                Spacer(Modifier.width(12.8.dp))
                 // 官方 `iv_home_yi` / `iv_home_ji`：18dp 位图印章，不是文字 tag。
                 Image(
                     painter = painterResource(R.drawable.home_summary_yi),
@@ -950,7 +951,7 @@ private fun AlmanacSummaryCard(
                     ),
                     maxLines = 1,
                 )
-                Spacer(Modifier.width(6.dp))
+                Spacer(Modifier.width(12.3.dp))
                 Image(
                     painter = painterResource(R.drawable.home_summary_ji),
                     contentDescription = "忌",
