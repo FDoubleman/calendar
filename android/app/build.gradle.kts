@@ -27,8 +27,8 @@ android {
         applicationId = "app.wannianli"
         minSdk = 24
         targetSdk = 35
-        versionCode = 58
-        versionName = "0.8.45"
+        versionCode = 59
+        versionName = "0.8.46"
 
         // 和风天气 key：优先读 -Pqweather.key / gradle.properties，缺省用内置值
         val qweatherKey = (project.findProperty("qweather.key") as String?)
