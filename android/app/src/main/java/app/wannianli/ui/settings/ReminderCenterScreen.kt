@@ -1,5 +1,6 @@
 package app.wannianli.ui.settings
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -31,9 +32,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.wannianli.R
 import app.wannianli.data.ScheduleRepository
 import app.wannianli.notify.ReminderScheduler
 import app.wannianli.ui.theme.AppColor
@@ -64,13 +68,21 @@ fun ReminderCenterScreen(
                 .background(AppColor.Primary)
                 .statusBarsPadding()
                 .height(46.dp)
-                .padding(horizontal = 6.dp),
+                .padding(start = 3.dp, end = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(
                 modifier = Modifier.size(40.dp).clip(CircleShape).clickable(onClick = onBack),
                 contentAlignment = Alignment.Center,
-            ) { Text("‹", color = Color.White, fontSize = 20.sp) }
+            ) {
+                Image(
+                    painter = painterResource(R.drawable.icon_back),
+                    contentDescription = "返回",
+                    modifier = Modifier
+                        .size(30.5.dp)
+                        .offset(y = (-0.29).dp),
+                )
+            }
             Spacer(Modifier.weight(1f))
             Text(
                 "消息中心",
