@@ -147,10 +147,10 @@ fun OfficialAlmanacPage(
                 align = TextAlign.Center,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(start = 2.dp, end = 2.dp, top = 2.dp),
+                    .padding(start = 2.dp, end = 2.dp, top = 0.6.dp),
             )
 
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(11.4.dp))
             NinePatchBox(
                 id = R.drawable.huangli_img_kuang,
                 modifier = Modifier
@@ -428,11 +428,13 @@ private fun YiJiCard(
     // 官方 ll_yi_ji 是 ConstraintLayout：img_yi / img_ji 都贴父左边缘，
     // 两个 ChipGroup 在各自图标右侧，ll_jiri_search（日程/问问）贴父右边缘并上下居中。
     Row(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 5.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 10.dp, end = 10.dp, top = 5.dp, bottom = 5.86.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
-            Row(verticalAlignment = Alignment.Top, modifier = Modifier.padding(top = 8.13.dp, bottom = 6.4.dp)) {
+            Row(verticalAlignment = Alignment.Top, modifier = Modifier.padding(top = 4.13.dp, bottom = 6.4.dp)) {
                 Image(
                     painter = painterResource(R.drawable.huangli_img_yi),
                     contentDescription = null,
@@ -447,6 +449,7 @@ private fun YiJiCard(
                     detail.yi.ifEmpty { listOf("暂无") }.forEach { Chip(it, C389929, onTermClick) }
                 }
             }
+            Spacer(Modifier.height(3.14.dp))
             Row(verticalAlignment = Alignment.Top) {
                 Image(
                     painter = painterResource(R.drawable.huangli_img_ji),

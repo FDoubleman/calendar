@@ -1174,7 +1174,7 @@ private fun LuckyMiniCard(modifier: Modifier, onClick: () -> Unit) {
             Image(
                 painter = painterResource(R.drawable.ic_tile_ji),
                 contentDescription = null,
-                modifier = Modifier.height(30.dp).widthIn(max = 64.dp),
+                modifier = Modifier.height(32.dp).widthIn(max = 64.dp),
                 contentScale = androidx.compose.ui.layout.ContentScale.Fit,
             )
         },
