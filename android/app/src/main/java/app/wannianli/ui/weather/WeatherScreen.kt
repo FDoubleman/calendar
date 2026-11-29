@@ -776,7 +776,7 @@ private fun DayHalf(
             Spacer(Modifier.weight(1f))
             Row(Modifier.fillMaxWidth().height(21.dp), verticalAlignment = Alignment.CenterVertically) {
                 AndroidTextView(
-                    text = if (day != null) "${day.tempMax}/${day.tempMin}˚C" else "--/--˚C",
+                    text = if (day != null) "${day.tempMax}/${day.tempMin}°C" else "--/--°C",
                     sizeSp = 15f,
                     color = WP.text,
                     bold = true,
@@ -787,7 +787,7 @@ private fun DayHalf(
                 Spacer(Modifier.weight(1f))
                 AndroidTextView(
                     text = day?.let { weatherRangeText(it) } ?: "--",
-                    sizeSp = 14.2f,
+                    sizeSp = 14f,
                     color = WP.text,
                     bold = true,
                     includeFontPadding = false,
@@ -795,7 +795,7 @@ private fun DayHalf(
                     heightDp = 20.dp,
                     maxLines = 1,
                     ellipsize = TextUtils.TruncateAt.END,
-                    modifier = Modifier.offset(y = (-1.43).dp),
+                    modifier = Modifier.offset(y = (-1.71).dp),
                 )
             }
         }
