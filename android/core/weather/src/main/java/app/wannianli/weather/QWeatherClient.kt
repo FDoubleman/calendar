@@ -97,6 +97,18 @@ class QWeatherClient(
         }.toMap()
     }
 
+    /**
+     * 城市 ID → 经纬度（Caiyun 等按 lon,lat 取数的接口用）。
+     *
+     * 复用 GeoAPI 结果并做进程内缓存；城市搜索里已经带 lat/lon 的结果也走同一缓存路径。
+     */
+    suspend fun coordinates(cityId: String): Pair<Double, Double>? {
+        val c = coords(cityId) ?: return null
+        val lat = c.lat.toDoubleOrNull() ?: return null
+        val lon = c.lon.toDoubleOrNull() ?: return null
+        return lat to lon
+    }
+
     suspend fun daily(cityId: String, days: Int = 15): List<DailyForecast> {
         val path = when {
             days >= 30 -> "/v7/weather/30d"

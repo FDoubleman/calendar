@@ -12,6 +12,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.viewModelScope
 import app.wannianli.BuildConfig
+import app.wannianli.weather.CaiyunClient
 import app.wannianli.weather.City
 import app.wannianli.weather.QWeatherClient
 import app.wannianli.weather.WeatherRepository
@@ -60,11 +61,23 @@ class WeatherViewModel(app: Application) : AndroidViewModel(app) {
         writeRaw = { raw -> prefs.edit().putString(KEY_SNAPSHOT, raw).apply() },
     )
 
+    private val qweather = QWeatherClient(
+        key = BuildConfig.QWEATHER_KEY,
+        baseUrl = BuildConfig.QWEATHER_HOST,
+    )
+
+    /**
+     * 原版数据源：彩云（实时 + 24h + 实时 AQI）。经纬度复用和风 GeoAPI 的缓存；
+     * 彩云失败/限流时仓库自动回退和风。
+     */
+    private val caiyun = CaiyunClient(
+        token = BuildConfig.CAIYUN_TOKEN,
+        coordinates = { cityId -> qweather.coordinates(cityId) },
+    )
+
     private val repository = WeatherRepository(
-        QWeatherClient(
-            key = BuildConfig.QWEATHER_KEY,
-            baseUrl = BuildConfig.QWEATHER_HOST,
-        ),
+        client = qweather,
+        caiyun = caiyun,
         store = store,
     )
 

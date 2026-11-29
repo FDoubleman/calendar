@@ -31,7 +31,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -476,7 +475,7 @@ private fun DrawScope.drawChart(
                             points[i + 1].x, points[i + 1].y,
                         )
                     }
-                    drawPath(line, COL_LINE, style = Stroke(width = rpx(2.dp), cap = StrokeCap.Round))
+                    drawPath(line, COL_LINE, style = Stroke(width = rpx(2.dp)))
                 }
                 if (items[i].iconRes != -1) {
                     val next = findNextItem(items, i)
@@ -710,8 +709,11 @@ private fun controlPoint(
     val k2 = if (l3 + l2 == 0f) 0f else l2 / (l3 + l2)
     val t1 = Offset(m1.x + (m2.x - m1.x) * k1, m1.y + (m2.y - m1.y) * k1)
     val t2 = Offset(m2.x + (m3.x - m2.x) * k2, m2.y + (m3.y - m2.y) * k2)
-    val c1 = Offset(p2.x + (t1.x - p2.x) * 0.6f, p2.y + (t1.y - p2.y) * 0.6f)
-    val c2 = Offset(p3.x + (t2.x - p3.x) * 0.6f, p3.y + (t2.y - p3.y) * 0.6f)
+    // 官方：p2 + 0.6·(m2 - t1)、p3 + 0.6·(m2 - t2)。
+    // 注意是「m2 − t」而不是「t − p」——后者会破坏相邻段的切线连续性，曲线在每小时
+    // 数据点处出现折角（R41 修正前的问题）。
+    val c1 = Offset(p2.x + (m2.x - t1.x) * 0.6f, p2.y + (m2.y - t1.y) * 0.6f)
+    val c2 = Offset(p3.x + (m2.x - t2.x) * 0.6f, p3.y + (m2.y - t2.y) * 0.6f)
     return c1 to c2
 }
 

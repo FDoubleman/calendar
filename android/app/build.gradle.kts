@@ -23,6 +23,11 @@ android {
         buildConfigField("String", "QWEATHER_KEY", "\"$qweatherKey\"")
         buildConfigField("String", "QWEATHER_HOST", "\"$qweatherHost\"")
 
+        // 彩云天气 token（原版数据源；优先 -Pcaiyun.token / gradle.properties）
+        val caiyunToken = (project.findProperty("caiyun.token") as String?)
+            ?: "g4F36JhY1mn9XyWS"
+        buildConfigField("String", "CAIYUN_TOKEN", "\"$caiyunToken\"")
+
         // 自建服务端（阿里云）基址
         val apiBase = (project.findProperty("wnl.api") as String?)
             ?: "https://8-141-101-195.sslip.io/wnl"
