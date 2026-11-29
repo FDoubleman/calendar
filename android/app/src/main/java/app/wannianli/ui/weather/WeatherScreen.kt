@@ -600,6 +600,17 @@ private fun HeroSection(
         )
 
         // ---- 两个生活提示（官方 70dp）
+        // 穿衣/雨具提示区域（含今明卡下方 10dp 间隙、左右页边距）铺页面纯色底：
+        // 原版插画只到 hero 底块，生活提示已经在插画下方；之前固定插画会从
+        // 提示卡四周的透明区域露出来，看起来像图片背景漏了。
+        Box(
+            Modifier
+                .offset(y = 444.3.dp)
+                .fillMaxWidth()
+                .height(90.dp)
+                .background(WP.page),
+        )
+
         LifeTipRow(
             tips = snapshot.lifeTips,
             onTip = onLifeTip,
@@ -609,15 +620,6 @@ private fun HeroSection(
                 .padding(end = 20.dp),
         )
 
-        // 生活提示下方 10dp 属于 hero 总高；原版 24h 区块根布局是灰底 `#F1F1F1`，
-        // 这里补一条灰带，避免固定插画从卡片缝隙/页边距露出来。
-        Box(
-            Modifier
-                .offset(y = 524.3.dp)
-                .fillMaxWidth()
-                .height(10.dp)
-                .background(WP.page),
-        )
     }
 }
 
