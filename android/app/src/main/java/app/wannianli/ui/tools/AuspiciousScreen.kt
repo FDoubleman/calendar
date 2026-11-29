@@ -243,7 +243,7 @@ private fun YijiCell(text: String, modifier: Modifier = Modifier, onClick: () ->
             fontSize = 18.sp,
             lineHeight = (18 * 1.343f).sp,
             color = C9B6A31,
-            modifier = Modifier.offset(y = (-1.1).dp),
+            modifier = Modifier.offset(x = (-0.57).dp, y = (-1.1).dp),
             style = androidx.compose.ui.text.TextStyle(
                 platformStyle = androidx.compose.ui.text.PlatformTextStyle(includeFontPadding = false),
                 lineHeightStyle = androidx.compose.ui.text.style.LineHeightStyle(
