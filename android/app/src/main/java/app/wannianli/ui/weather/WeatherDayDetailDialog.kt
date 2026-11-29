@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.Alignment
@@ -53,6 +52,60 @@ import app.wannianli.weather.DailyForecast
  *   24x3dp 分隔条 / 日出（日落）16sp 中等、行高 23dp；
  * - 按钮「好的」16sp 中等、高 51dp、圆角 25dp、底色 `#F0F1F3`，左右 20dp、下 20dp。
  */
+// 原版 `dialog_weather_onedaydetail.xml` 的文字样式。
+// 注意：fontSize/fontWeight/color 必须并进同一个 style —— 若用 `Text(fontSize=…)` 参数再叠加
+// `style`，Compose 会丢掉 style 里的 platformStyle(includeFontPadding=…)，文字在固定行盒里
+// 整体下移 4–7px（同设备对照：标题 +6px、日出 +7px、按钮 +7px）。
+private val DlgTitleStyle = TextStyle(
+    fontSize = 17.sp,
+    fontWeight = FontWeight.Medium,
+    color = Color(0xFF222222),
+    platformStyle = PlatformTextStyle(includeFontPadding = false),
+)
+private val DlgAqiStyle = TextStyle(
+    fontSize = 10.sp,
+    fontWeight = FontWeight.Medium,
+    color = Color.White,
+    platformStyle = PlatformTextStyle(includeFontPadding = true),
+)
+private val DlgLabelStyle = TextStyle(
+    fontSize = 13.sp,
+    color = Color(0x99222222),
+    platformStyle = PlatformTextStyle(includeFontPadding = false),
+)
+private val DlgDescStyle = TextStyle(
+    fontSize = 15.sp,
+    fontWeight = FontWeight.Medium,
+    color = Color(0xFF222222),
+    platformStyle = PlatformTextStyle(includeFontPadding = false),
+)
+private val DlgWindStyle = TextStyle(
+    fontSize = 12.sp,
+    color = Color(0xFF222222).copy(alpha = 0.4f),
+    platformStyle = PlatformTextStyle(includeFontPadding = false),
+)
+private val DlgAstroStyle = TextStyle(
+    fontSize = 16.sp,
+    fontWeight = FontWeight.Medium,
+    color = Color(0xFF222222),
+    platformStyle = PlatformTextStyle(includeFontPadding = false),
+)
+private val DlgButtonStyle = TextStyle(
+    fontSize = 16.sp,
+    fontWeight = FontWeight.Medium,
+    color = Color(0xFF222222),
+    platformStyle = PlatformTextStyle(includeFontPadding = false),
+)
+
+/**
+ * 弹窗文字额外下移 1.8dp。
+ *
+ * 弹窗里的 Text 都放在 `height`/`heightIn(min)` 的自动高度行盒里，Compose 的基线修正
+ * 会把文字多抬 6–7px（对照：标题/日出/按钮 -7px、白天 -6px）；统一补回 1.8dp（3.5x = 6.3px），
+ * 真机实测墨迹与 TextView 基线一致。
+ */
+private val DLG_ADJUST = 1.8.dp
+
 @Composable
 internal fun WeatherDayDetailDialog(day: DailyForecast, onDismiss: () -> Unit) {
     Dialog(
@@ -102,12 +155,11 @@ internal fun WeatherDayDetailDialog(day: DailyForecast, onDismiss: () -> Unit) {
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Box(Modifier.height(24.dp), contentAlignment = Alignment.Center) {
-                    Text(
+                    BaselineText(
                         text = "${day.date.month}月${day.date.day}日",
-                        fontSize = 17.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = Color(0xFF222222),
-                        style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false)),
+                        style = DlgTitleStyle,
+                        includeFontPadding = false,
+                        adjust = DLG_ADJUST,
                     )
                 }
                 if (day.aqi >= 0) {
@@ -121,13 +173,12 @@ internal fun WeatherDayDetailDialog(day: DailyForecast, onDismiss: () -> Unit) {
                             .padding(horizontal = 4.dp),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Text(
+                        BaselineText(
                             text = day.aqiLabel,
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = Color.White,
+                            style = DlgAqiStyle,
+                            includeFontPadding = true,
                             maxLines = 1,
-                            style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false)),
+                            adjust = DLG_ADJUST,
                         )
                     }
                 }
@@ -173,12 +224,11 @@ internal fun WeatherDayDetailDialog(day: DailyForecast, onDismiss: () -> Unit) {
                     .clickable(onClick = onDismiss),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(
+                BaselineText(
                     text = "好的",
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = Color(0xFF222222),
-                    style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false)),
+                    style = DlgButtonStyle,
+                    includeFontPadding = false,
+                    adjust = DLG_ADJUST,
                 )
             }
         }
@@ -207,36 +257,35 @@ private fun DayNightColumn(
         )
         Spacer(Modifier.height(12.dp))
         Box(Modifier.fillMaxWidth().height(18.dp), contentAlignment = Alignment.Center) {
-            Text(
+            BaselineText(
                 text = label,
-                fontSize = 13.sp,
-                color = Color(0x99222222),
-                style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false)),
+                style = DlgLabelStyle,
+                includeFontPadding = false,
+                adjust = DLG_ADJUST,
             )
         }
         Spacer(Modifier.height(3.dp))
         Box(Modifier.fillMaxWidth().heightIn(min = 21.dp), contentAlignment = Alignment.Center) {
-            Text(
+            BaselineText(
                 text = description,
-                fontSize = 15.sp,
-                fontWeight = FontWeight.Medium,
-                color = Color(0xFF222222),
+                style = DlgDescStyle,
+                includeFontPadding = false,
                 textAlign = TextAlign.Center,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
-                style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false)),
+                adjust = DLG_ADJUST,
             )
         }
         Spacer(Modifier.height(3.dp))
         Box(Modifier.fillMaxWidth().heightIn(min = 17.dp), contentAlignment = Alignment.Center) {
-            Text(
+            BaselineText(
                 text = wind,
-                fontSize = 12.sp,
-                color = Color(0xFF222222).copy(alpha = 0.4f),
+                style = DlgWindStyle,
+                includeFontPadding = false,
                 textAlign = TextAlign.Center,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
-                style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false)),
+                adjust = DLG_ADJUST,
             )
         }
         Spacer(Modifier.height(10.dp))
@@ -253,20 +302,18 @@ private fun DayNightColumn(
                 horizontalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(
+                BaselineText(
                     text = astroLabel,
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = Color(0xFF222222),
-                    style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false)),
+                    style = DlgAstroStyle,
+                    includeFontPadding = false,
+                    adjust = DLG_ADJUST,
                 )
                 Spacer(Modifier.width(4.dp))
-                Text(
+                BaselineText(
                     text = astroValue,
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = Color(0xFF222222),
-                    style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false)),
+                    style = DlgAstroStyle,
+                    includeFontPadding = false,
+                    adjust = DLG_ADJUST,
                 )
             }
         }

@@ -57,6 +57,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
@@ -137,10 +138,13 @@ internal fun Daily15Card(snapshot: WeatherSnapshot, onOpenDay: (DailyForecast) -
     if (days.isEmpty()) return
     val todayIndex = remember(days) { TrendDays.todayIndex(days, today) }
     val hasAqi = days.any { it.aqi >= 0 }
-    val itemH = if (hasAqi) TREND_ITEM_AQI_H else TREND_ITEM_H
+    val density = LocalDensity.current
+    // 列高必须按「每个元素各自四舍五入后的 px」累加：原版 LinearLayout 的子 View 高度是逐个取整的，
+    // 若用 dp 总和（430.59dp）一次性换算会少 2px，最后一行 AQI 徽标会被裁掉底部。
+    val itemHpx = with(density) { trendItemHeightPx(hasAqi) }
+    val itemH = with(density) { itemHpx.toDp() }
     val curveTop = if (hasAqi) 155.dp else 128.dp
 
-    val density = LocalDensity.current
     val screenWpx = with(density) { LocalConfiguration.current.screenWidthDp.dp.roundToPx() }
     val pad5px = with(density) { 5.dp.roundToPx() }
     // 官方：this.f23095s = (i0.f5850v - dip2px(5)) / 6，整数 px
@@ -162,12 +166,18 @@ internal fun Daily15Card(snapshot: WeatherSnapshot, onOpenDay: (DailyForecast) -
             Modifier.padding(start = 12.dp).height(25.dp),
             contentAlignment = Alignment.CenterStart,
         ) {
-            Text(
-                "15日预报",
-                fontSize = 18.sp,
-                fontWeight = FontWeight.Bold,
-                color = WP.text,
-                style = TEXT_NO_PADDING,
+            BaselineText(
+                text = "15日预报",
+                style = TextStyle(
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = WP.text,
+                    platformStyle = PlatformTextStyle(includeFontPadding = false),
+                ),
+                includeFontPadding = false,
+                // 原版标题 TextView 是 height=25dp + gravity=center_vertical + padding=false；
+                // 实测 Compose 会先高 8px，补 2dp（真机同字号对照墨迹 +11 → +11）。
+                adjust = 2.dp,
             )
         }
         Spacer(Modifier.height(12.dp))
@@ -216,23 +226,19 @@ private val T_TEXT_H = 18.86.dp // text_3 / text_4 66px
 private val T_WIND_H = 16.29.dp // tv_fengxiang / tv_fengli 57px
 private val T_BADGE_H = 17.dp // tv_text 17dp
 
-/** 无 AQI 徽标时的列高（原版 `z10 == false`）。 */
-private val TREND_ITEM_H = 10.dp + T_LABEL_H + 4.dp + T_SUB_H + 6.dp + T_DATE_H + 8.dp +
-    30.dp + 3.dp + T_TEXT_H + 185.dp + T_TEXT_H + 4.dp + 30.dp + 4.dp + T_WIND_H + T_WIND_H
+/** 有无 AQI 徽标时的列高（px 逐个累加，见 [Daily15Card] 注释）。 */
+private fun Density.trendItemHeightPx(hasAqi: Boolean): Int {
+    var h = 10.dp.roundToPx() + T_LABEL_H.roundToPx() + 4.dp.roundToPx() + T_SUB_H.roundToPx()
+    h += 6.dp.roundToPx() + T_DATE_H.roundToPx() + 8.dp.roundToPx() + 30.dp.roundToPx()
+    h += 3.dp.roundToPx() + T_TEXT_H.roundToPx() + 185.dp.roundToPx() + T_TEXT_H.roundToPx()
+    h += 4.dp.roundToPx() + 30.dp.roundToPx() + 4.dp.roundToPx() + T_WIND_H.roundToPx()
+    h += T_WIND_H.roundToPx()
+    if (hasAqi) h += 5.dp.roundToPx() + T_BADGE_H.roundToPx()
+    return h
+}
 
-/** 有 AQI 徽标时的列高（原版 `z10 == true`，多 5dp + 17dp）。 */
-private val TREND_ITEM_AQI_H = TREND_ITEM_H + 5.dp + T_BADGE_H
-
-/** 标题/徽标等 includeFontPadding=false 的文本样式。 */
-private val TEXT_NO_PADDING = TextStyle(
-    platformStyle = PlatformTextStyle(includeFontPadding = false),
-)
-
-/** TextView 默认 includeFontPadding=true 的文本样式。 */
-private val TEXT_WITH_PADDING = TextStyle(
-    platformStyle = PlatformTextStyle(includeFontPadding = true),
-)
-
+// 说明：所有 Text 都必须把 fontSize/fontWeight/color 并进 style，否则
+// `Text(fontSize=…)` 参数会丢掉 style 里的 platformStyle，文字在固定行盒里下移。
 /** 原版 `bg_rd_14_gradent`：`#EAF9FF → #F4FCFF → white`，圆角 6dp（深色模式给同色系深色底）。 */
 private fun trendTodayGradient(): Brush = if (AppColor.isDark) {
     Brush.verticalGradient(
@@ -334,12 +340,16 @@ private fun TrendColumn(
         Box(Modifier.fillMaxWidth().height(T_DATE_H)) {
             Text(dateText, style = dateStyle, modifier = Modifier.align(Alignment.Center))
             if (badgeText != null) {
-                Text(
+                BaselineText(
                     text = badgeText,
-                    fontSize = 11.sp,
-                    color = if (holiday == HolidayStatus.REST) Color(0xFFFF7E00) else Color(0xFFFCD300),
-                    style = TEXT_WITH_PADDING,
+                    style = TextStyle(
+                        fontSize = 11.sp,
+                        color = if (holiday == HolidayStatus.REST) Color(0xFFFF7E00) else Color(0xFFFCD300),
+                        platformStyle = PlatformTextStyle(includeFontPadding = true),
+                    ),
+                    includeFontPadding = true,
                     modifier = Modifier.align(Alignment.Center).offset(x = badgeOffsetX, y = 1.dp),
+                    maxLines = 1,
                 )
             }
         }
@@ -372,12 +382,17 @@ private fun TrendColumn(
                     .background(aqiColor(day.aqiLevel)),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(
-                    day.aqiLabel,
-                    fontSize = 10.sp,
-                    color = Color.White,
+                BaselineText(
+                    text = day.aqiLabel,
+                    style = TextStyle(
+                        fontSize = 10.sp,
+                        color = Color.White,
+                        platformStyle = PlatformTextStyle(includeFontPadding = true),
+                    ),
+                    includeFontPadding = true,
                     maxLines = 1,
-                    style = TEXT_NO_PADDING,
+                    // 原版 tv_text 是「TextView 本体 = 徽标」，gravity=center；实测墨迹再下移 2px
+                    adjust = 0.6.dp,
                 )
             }
         }
@@ -393,15 +408,24 @@ private fun TrendText(
     height: Dp,
     bold: Boolean = false,
 ) {
-    Box(Modifier.fillMaxWidth().height(height), contentAlignment = Alignment.Center) {
-        Text(
-            text = text,
+    // 注意：fontSize/fontWeight/color 必须并进同一个 style。若用 Text(fontSize=…) 参数再叠加
+    // style，Compose 会丢掉 style 里的 platformStyle(includeFontPadding=true)，文字在固定行盒里
+    // 会整体下移 4–6px（真机对照时 15sp 星期行低了 6px）。
+    val style = remember(size, color, bold) {
+        TextStyle(
             fontSize = size,
             fontWeight = if (bold) FontWeight.Bold else FontWeight.Normal,
             color = color,
+            platformStyle = PlatformTextStyle(includeFontPadding = true),
+        )
+    }
+    Box(Modifier.fillMaxWidth().height(height), contentAlignment = Alignment.Center) {
+        BaselineText(
+            text = text,
+            style = style,
+            includeFontPadding = true,
             maxLines = 1,
             softWrap = false,
-            style = TEXT_WITH_PADDING,
         )
     }
 }
