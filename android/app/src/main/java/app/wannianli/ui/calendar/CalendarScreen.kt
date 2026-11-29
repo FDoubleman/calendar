@@ -72,6 +72,7 @@ import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -912,11 +913,11 @@ private fun AlmanacSummaryCard(
                 modifier = Modifier.padding(start = 2.dp),
             )
 
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(7.4.dp))
 
             Row(
                 modifier = Modifier.padding(start = 2.dp),
-                verticalAlignment = Alignment.CenterVertically,
+                verticalAlignment = Alignment.Top,
             ) {
                 Text(
                     // 官方「第N周 周X [N天后]」：见 summaryWeekLine 注释（段间单空格、0 天不显示）。
@@ -925,12 +926,18 @@ private fun AlmanacSummaryCard(
                         detail.day.weekName,
                         LunarEngine.daysBetween(today, date),
                     ),
-                    // 官方 `tv_more_info`：13dp / #222222（旧实现 12sp / #8A8A8A）。
+                    // 官方 `tv_more_info`：13dp / #222222；TextView 行高 54px=15.4dp。
                     style = TextStyle(
                         fontSize = 13.sp,
+                        lineHeight = 15.4.sp,
+                        lineHeightStyle = LineHeightStyle(
+                            LineHeightStyle.Alignment.Center,
+                            LineHeightStyle.Trim.Both,
+                        ),
                         color = AppColor.TextPrimary,
                         platformStyle = NoFontPadding,
                     ),
+                    modifier = Modifier.offset(y = (-2.57).dp),
                 )
                 // 原版 `tv_more_info` → 宜图标：ink 间距约 33.7dp（周文字尾 324 → 宜文字 433）
                 Spacer(Modifier.width(12.8.dp))
@@ -950,6 +957,7 @@ private fun AlmanacSummaryCard(
                         platformStyle = NoFontPadding,
                     ),
                     maxLines = 1,
+                    modifier = Modifier.offset(y = (-2.57).dp),
                 )
                 Spacer(Modifier.width(12.3.dp))
                 Image(
@@ -966,6 +974,7 @@ private fun AlmanacSummaryCard(
                         platformStyle = NoFontPadding,
                     ),
                     maxLines = 1,
+                    modifier = Modifier.offset(y = (-2.57).dp),
                 )
                 Spacer(Modifier.width(1.dp))
                 Image(
