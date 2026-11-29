@@ -313,7 +313,7 @@ fun CalendarScreen(
                     }
                     // 官方 `layout_calendar_tools_card.xml` 自带 layout_marginTop=10dp；
                     // 白底在 y≈2160 结束，工具卡顶 y≈2195（35px=10dp）。
-                    Spacer(Modifier.height(10.dp))
+                    Spacer(Modifier.height(9.4.dp))
                     ToolsGrid(
                         onOpenFestivalList = onOpenFestivalList,
                         onOpenDateCalc = onOpenDateCalc,
