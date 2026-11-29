@@ -925,9 +925,11 @@ private fun SeniorItem(
  * - 卡片：白底、上下左右 margin 10dp、圆角 12dp；
  * - 标题行：marginTop 12dp、minHeight 25dp，标题 18sp bold `#222`、start 12dp；
  *   「更多指数」14sp `#AAAAAA` + 11dp 箭头，`w_life_index_more` 为空时整块 GONE；
- * - 热门咨询行（有数据时）：42dp 高、marginTop 10dp、左右 12dp、`#F7F7F7` 圆角 10dp；
  * - 宫格：左右 margin 4dp、上 4dp、下 3dp；单元格高 95dp（上下 padding 9dp），
  *   图标 36dp、取值 14sp `#444` 高 20dp、短名 12sp `#AAAAAA` 高 17dp。
+ *
+ * 注意：按用户要求，本卡不实现原版的「热门咨询」行（`hot_consult_layout`），
+ * 宫格直接接在标题行下 4dp 处。
  */
 @Composable
 internal fun IndexGridCard(
@@ -935,8 +937,6 @@ internal fun IndexGridCard(
     moreUrl: String,
     onPick: (LifeIndexItem) -> Unit,
     onMore: () -> Unit,
-    consultQuestion: String? = null,
-    onConsult: () -> Unit = {},
 ) {
     if (indices.isEmpty()) return
     Column(
@@ -976,14 +976,6 @@ internal fun IndexGridCard(
                     )
                 }
             }
-        }
-        if (!consultQuestion.isNullOrBlank()) {
-            Spacer(Modifier.height(10.dp))
-            HotConsultRow(
-                question = consultQuestion,
-                onLook = onConsult,
-                modifier = Modifier.padding(horizontal = 12.dp),
-            )
         }
         Column(
             Modifier

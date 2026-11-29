@@ -18,27 +18,7 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import androidx.annotation.DrawableRes
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color as ComposeColor
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.core.widget.TextViewCompat
 import app.wannianli.R
 import app.wannianli.weather.LifeIndexItem
@@ -291,74 +271,4 @@ internal class WeatherLifeDialog(
     }
 
     private fun dp(value: Float): Int = (value * density).roundToInt()
-}
-
-/**
- * 生活服务「热门咨询」行：`view_weather_zhishu_new.xml` 的 `hot_consult_layout`。
- *
- * 原版只在 `/fortune/question_spots/panel` 返回数据时 VISIBLE（`WeatherIndexView.i()`），
- * 文案是服务端随机问题。本项目暂无该问答接口/账号体系，用本地问题池保证行高、字号、
- * 配色与点击入口和原版一致；点击后按问题搜索内容（原版进入 `QuestionAskActivity`）。
- */
-@Composable
-internal fun HotConsultRow(
-    question: String,
-    onLook: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(42.dp)
-            .background(ComposeColor(0xFFF7F7F7), RoundedCornerShape(10.dp)),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Spacer(Modifier.width(10.dp))
-        Image(
-            painter = painterResource(R.drawable.weather_img_ask),
-            contentDescription = null,
-            modifier = Modifier.width(64.dp).height(20.dp),
-            contentScale = ContentScale.Fit,
-        )
-        Spacer(Modifier.width(6.dp))
-        Box(Modifier.width(1.dp).height(12.dp).background(ComposeColor(0x33222222)))
-        Text(
-            text = question,
-            fontSize = 14.sp,
-            color = ComposeColor(0xFF222222),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f).padding(start = 6.dp, end = 6.dp),
-        )
-        Box(
-            modifier = Modifier
-                .width(66.dp)
-                .height(32.dp)
-                .background(ComposeColor(0xFFE0433B), RoundedCornerShape(6.dp))
-                .clickable(onClick = onLook),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text("去看看", color = ComposeColor.White, fontSize = 14.sp)
-        }
-        Spacer(Modifier.width(5.dp))
-    }
-}
-
-/**
- * 热门咨询的本地问题池（原版由服务端 `/fortune/question_spots/panel` 随机下发）。
- *
- * 默认第一项与真机原版实测文案一致；按年内第几天轮换，避免每天都是同一句。
- */
-internal fun consultQuestionForToday(): String {
-    val pool = listOf(
-        "失恋后走不出来怎么办？",
-        "最近工作压力大，怎么调整心态？",
-        "总觉得自己不够好，如何建立自信？",
-        "和家人沟通总吵架，怎么办？",
-        "对未来很迷茫，该从哪里开始？",
-        "晚上总是睡不好，有什么办法？",
-        "想换工作又怕后悔，怎么选？",
-    )
-    val day = java.util.Calendar.getInstance().get(java.util.Calendar.DAY_OF_YEAR)
-    return pool[day % pool.size]
 }

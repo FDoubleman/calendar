@@ -114,7 +114,6 @@ fun WeatherScreen(
     var showRain by remember { mutableStateOf(false) }
     var showVip by remember { mutableStateOf(false) }
     var dayDetail by remember { mutableStateOf<DailyForecast?>(null) }
-    val consultQuestion = remember { consultQuestionForToday() }
 
     val context = LocalContext.current
     val keyboard = LocalSoftwareKeyboardController.current
@@ -225,14 +224,6 @@ fun WeatherScreen(
                                             }
                                         },
                                         onMore = { openUrl(context, snapshot.moreIndexUrl) },
-                                        consultQuestion = consultQuestion,
-                                        onConsult = {
-                                            openUrl(
-                                                context,
-                                                "https://www.baidu.com/s?wd=" +
-                                                    android.net.Uri.encode(consultQuestion),
-                                            )
-                                        },
                                     )
                                 }
                                 item("sunmoon") { SunMoonCard(snapshot) }
