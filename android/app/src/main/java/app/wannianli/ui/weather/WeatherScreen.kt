@@ -409,7 +409,10 @@ private fun WeatherTopBar(
                     modifier = Modifier
                         .clip(RoundedCornerShape(8.dp))
                         .clickable(onClick = onShare)
-                        .padding(horizontal = 4.dp, vertical = 2.dp),
+                        .padding(horizontal = 4.dp, vertical = 2.dp)
+                        // 原版 `llWeatherShare` 在 46dp 高的 actions 里垂直居中（中心 262px），
+                        // 比城市行低约 9dp；这里用 offset 校正视觉位置，不改布局高度。
+                        .offset(y = 5.7.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Image(
@@ -418,7 +421,14 @@ private fun WeatherTopBar(
                         modifier = Modifier.size(30.dp),
                     )
                     Spacer(Modifier.width(2.dp))
-                    Text("分享", color = Color.White, fontSize = 15.sp)
+                    AndroidTextView(
+                        text = "分享",
+                        sizeSp = 15f,
+                        color = Color.White,
+                        includeFontPadding = false,
+                        gravity = Gravity.CENTER_VERTICAL,
+                        heightDp = 18.dp,
+                    )
                 }
             }
             if (cities.size > 1) {
