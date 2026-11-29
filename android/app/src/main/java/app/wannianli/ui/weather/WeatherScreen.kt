@@ -834,11 +834,11 @@ private fun RainCard(
         Spacer(Modifier.width(8.dp))
         Text(
             text = text,
-            fontSize = 15.sp,
+            fontSize = 14.sp,
             color = WP.text,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f),
+            modifier = Modifier.weight(1f).offset(x = 0.57.dp, y = (-1.71).dp),
         )
         Image(
             painter = painterResource(R.drawable.icon_home_card_more_gray),
