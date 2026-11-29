@@ -740,7 +740,7 @@ private fun DayCell(
             fontSize = DayNumberFontSize,
             fontFamily = AvenirMedium,
             color = dayColor,
-            modifier = Modifier.offset(y = dateTop),
+            modifier = Modifier.offset(x = (-0.29).dp, y = dateTop),
         )
         Text(
             text = label.text,
