@@ -107,6 +107,7 @@ fun ReminderCenterScreen(
                         Box(
                             Modifier
                                 .align(Alignment.BottomCenter)
+                                .offset(y = (-4).dp)
                                 .width(40.dp)
                                 .height(2.dp)
                                 .background(AppColor.Primary),
