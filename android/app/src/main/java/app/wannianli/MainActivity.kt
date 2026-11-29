@@ -190,9 +190,9 @@ private fun AppRoot() {
             // 白底带上沿。因此 tab 栏顶部那 10dp 透明区透出的是**页面内容**（真机 2527–2561px），
             // 不是 Activity 背景。R29 修正：这里改成内容铺满 + tab 栏底部叠加，内容区高度
             // 由「白底带 50dp + 导航栏」预留，和官方内容区结束于 2562px 完全一致。
-            // 官方按旧版 18dp 导航栏高度布局（真机 63px）；3 键导航 84px 时白底被
-            // 系统导航栏盖住底部 21px，与原版一致。不能用当前 insets（84px）。
-            val navBottom = 18.dp
+            // 原版窗口高度跟随系统导航栏：18dp(63px)/24dp(84px) 都要动态取，
+            // 否则 3 键导航 84px 时整条 Tab 栏会低/高 21px。
+            val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
             Box(Modifier.fillMaxSize()) {
                 Column(Modifier.fillMaxSize()) {
                     Box(Modifier.weight(1f)) {
@@ -495,9 +495,8 @@ private fun AppTabBar(
     // 官方 tab_line_view 写死 1px（物理像素，不是 dp）：换算成 dp 才能保持 1 像素。
     val density = LocalDensity.current
     val hairline = with(density) { (1f / this.density).dp }
-    // 官方按旧版 18dp 导航栏高度布局（真机 63px）；3 键导航 84px 时白底被系统导航栏
-    // 盖住底部 21px，与原版一致。不能用当前 insets（84px），否则整条 Tab 栏上移 21px。
-    val navBottom = 18.dp
+    // 原版窗口高度跟随系统导航栏（63/84px 两种都实测过），必须动态取 insets。
+    val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val dark = AppColor.isDark
 
     Column(modifier.fillMaxWidth()) {
