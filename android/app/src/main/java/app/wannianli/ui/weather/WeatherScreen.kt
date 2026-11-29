@@ -153,6 +153,8 @@ fun WeatherScreen(
     // 滚动状态只在顶栏的 drawBehind 里读取；页面根组合、插画都不读 scrollState，
     // 滚动时只移动滚动节点，不触发任何重组/重排。
     val scrollState = rememberScrollState()
+    // 顶栏高 = 状态栏 + 34dp 城市行 + 8dp 指示点 + 4dp；hero 内容从这之后开始。
+    val contentTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 46.dp
     // 插画属于页面固定背景：官方 `weather_bg_view` 在 RecyclerView 外层，
     // 滚动时 bounds 始终是 [0,0][1260,1674]（只移动列表里的温度/天气/风湿度文字）。
     Box(Modifier.fillMaxSize().background(WP.page)) {
@@ -166,6 +168,37 @@ fun WeatherScreen(
                     .fillMaxWidth()
                     .height(HERO_IMAGE_HEIGHT),
             )
+        }
+
+        // 原版右侧人物与语音入口属于固定背景层（原版 `spine_anim_view` /
+        // `fl_speak_weather` 的 bounds 在所有滚动位置都是 [759,696][1139,1352]），
+        // 不随列表滚动。这里放在滚动 Column 之前，卡片向上滚时会盖住人物。
+        if (snapshot != null) {
+            Image(
+                painter = painterResource(R.drawable.weather_character_xl),
+                contentDescription = null,
+                contentScale = ContentScale.Fit,
+                modifier = Modifier
+                    .offset(x = 217.dp, y = contentTop + 121.dp)
+                    .size(109.dp, 187.dp),
+            )
+            Box(
+                modifier = Modifier
+                    .offset(x = 305.dp, y = contentTop + 175.dp)
+                    .size(40.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Image(
+                    painter = painterResource(R.drawable.weather_icon_qipao),
+                    contentDescription = null,
+                    modifier = Modifier.fillMaxSize(),
+                )
+                Image(
+                    painter = painterResource(R.drawable.weather_icon_sound),
+                    contentDescription = "语音播报",
+                    modifier = Modifier.size(24.dp),
+                )
+            }
         }
 
         Column(Modifier.fillMaxSize()) {
@@ -201,24 +234,29 @@ fun WeatherScreen(
                                     onOpenRain = { showRain = true },
                                     onLifeTip = { lifeTip = it },
                                 )
-                                HourlyCard(snapshot)
-                                Daily15Card(snapshot) { dayDetail = it }
-                                Trend40Card(snapshot, onRemind = { showVip = true })
-                                SeniorCard(onClick = { showVip = true })
-                                IndexGridCard(
-                                    indices = snapshot.lifeIndexes,
-                                    moreUrl = snapshot.moreIndexUrl,
-                                    onPick = { item ->
-                                        if (item.link.isNotBlank()) {
-                                            openUrl(context, item.link)
-                                        } else {
-                                            lifeTip = item
-                                        }
-                                    },
-                                    onMore = { openUrl(context, snapshot.moreIndexUrl) },
-                                )
-                                SunMoonCard(snapshot)
-                                SourceFooter()
+                                // hero 以下的模块统一铺页面灰底（原版 24h/15d/40d 等区块根
+                                // 布局都是 `#F1F1F1`），避免固定插画从卡片缝隙和左右 10dp
+                                // 页边距里透出来。
+                                Column(Modifier.fillMaxWidth().background(WP.page)) {
+                                    HourlyCard(snapshot)
+                                    Daily15Card(snapshot) { dayDetail = it }
+                                    Trend40Card(snapshot, onRemind = { showVip = true })
+                                    SeniorCard(onClick = { showVip = true })
+                                    IndexGridCard(
+                                        indices = snapshot.lifeIndexes,
+                                        moreUrl = snapshot.moreIndexUrl,
+                                        onPick = { item ->
+                                            if (item.link.isNotBlank()) {
+                                                openUrl(context, item.link)
+                                            } else {
+                                                lifeTip = item
+                                            }
+                                        },
+                                        onMore = { openUrl(context, snapshot.moreIndexUrl) },
+                                    )
+                                    SunMoonCard(snapshot)
+                                    SourceFooter()
+                                }
                             }
                         }
                         // 刷新失败的轻提示：官方刷新失败保留旧数据、不占布局高度
@@ -532,36 +570,6 @@ private fun HeroSection(
             }
         }
 
-        // ---- 原版右侧人物：官方为 Spine「小丽」（380×656px 区域）。此处用原版 res 里的
-        //      小丽静态立绘 `ic_ai_chat_xl_big`（390×625 ink bbox）按同位置/同尺寸摆放，
-        //      详见 docs/15 §5 差异说明。
-        Image(
-            painter = painterResource(R.drawable.weather_character_xl),
-            contentDescription = null,
-            contentScale = ContentScale.Fit,
-            modifier = Modifier
-                .offset(x = 217.dp, y = 121.dp)
-                .size(109.dp, 187.dp),
-        )
-        // 官方语音入口 `fl_speak_weather`（qipao 40dp + 24dp 麦克风，位于人物左上）
-        Box(
-            modifier = Modifier
-                .offset(x = 305.dp, y = 175.dp)
-                .size(40.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            Image(
-                painter = painterResource(R.drawable.weather_icon_qipao),
-                contentDescription = null,
-                modifier = Modifier.fillMaxSize(),
-            )
-            Image(
-                painter = painterResource(R.drawable.weather_icon_sound),
-                contentDescription = "语音播报",
-                modifier = Modifier.size(24.dp),
-            )
-        }
-
         // ---- 插画底部白色渐变（官方 `ivWeatherShadow` 108dp）
         Image(
             painter = painterResource(R.drawable.weather_img_zhezhao),
@@ -599,6 +607,16 @@ private fun HeroSection(
                 .offset(x = 10.dp, y = 454.3.dp)
                 .fillMaxWidth()
                 .padding(end = 20.dp),
+        )
+
+        // 生活提示下方 10dp 属于 hero 总高；原版 24h 区块根布局是灰底 `#F1F1F1`，
+        // 这里补一条灰带，避免固定插画从卡片缝隙/页边距露出来。
+        Box(
+            Modifier
+                .offset(y = 524.3.dp)
+                .fillMaxWidth()
+                .height(10.dp)
+                .background(WP.page),
         )
     }
 }
