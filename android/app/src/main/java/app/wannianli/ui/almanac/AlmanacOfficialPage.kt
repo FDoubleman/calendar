@@ -546,7 +546,7 @@ private fun AudioBar(onClick: () -> Unit) {
             Image(
                 painter = painterResource(R.drawable.home_almanac_audio_play),
                 contentDescription = null,
-                alpha = 0f,
+                alpha = 1f,
                 modifier = Modifier.size(24.dp),
             )
             Spacer(Modifier.width(6.dp))
