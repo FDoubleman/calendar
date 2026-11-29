@@ -110,6 +110,7 @@ fun WeatherScreen(
     var lifeTip by remember { mutableStateOf<LifeTipDialog?>(null) }
     var showRain by remember { mutableStateOf(false) }
     var showVip by remember { mutableStateOf(false) }
+    var dayDetail by remember { mutableStateOf<DailyForecast?>(null) }
 
     val context = LocalContext.current
     val keyboard = LocalSoftwareKeyboardController.current
@@ -205,7 +206,7 @@ fun WeatherScreen(
                                     )
                                 }
                                 item("hourly") { HourlyCard(snapshot) }
-                                item("daily15") { Daily15Card(snapshot) }
+                                item("daily15") { Daily15Card(snapshot) { dayDetail = it } }
                                 item("trend40") { Trend40Card(snapshot, onRemind = { showVip = true }) }
                                 item("senior") { SeniorCard(onClick = { showVip = true }) }
                                 item("index") { IndexGridCard(snapshot.indices, onPick = { lifeTip = it }) }
@@ -286,6 +287,10 @@ fun WeatherScreen(
             text = { Text("台风灾害预警、天气周报为官方会员功能。", fontSize = 14.sp, color = WP.sub) },
             confirmButton = { TextButton(onClick = { showVip = false }) { Text("知道了") } },
         )
+    }
+
+    dayDetail?.let { day ->
+        WeatherDayDetailDialog(day = day, onDismiss = { dayDetail = null })
     }
 }
 

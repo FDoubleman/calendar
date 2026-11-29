@@ -48,6 +48,7 @@ class WeatherStore(
         val air: StoredAir? = null,
         val warnings: List<StoredWarning> = emptyList(),
         val updateTimeMillis: Long,
+        val yesterday: StoredDaily? = null,
     ) {
         fun toModel(): WeatherSnapshot = WeatherSnapshot(
             city = city.toModel(),
@@ -59,6 +60,7 @@ class WeatherStore(
             air = air?.toModel(),
             warnings = warnings.map { it.toModel() },
             updateTimeMillis = updateTimeMillis,
+            yesterday = yesterday?.toModel(),
         )
 
         companion object {
@@ -72,6 +74,7 @@ class WeatherStore(
                 air = s.air?.let { StoredAir.from(it) },
                 warnings = s.warnings.map { StoredWarning.from(it) },
                 updateTimeMillis = s.updateTimeMillis,
+                yesterday = s.yesterday?.let { StoredDaily.from(it) },
             )
         }
     }
@@ -133,6 +136,7 @@ class WeatherStore(
         val windScaleDay: String, val sunrise: String, val sunset: String,
         val moonrise: String, val moonset: String, val moonPhase: String,
         val uvIndex: Int, val humidity: Int, val precip: Double,
+        val windDirNight: String = "", val windScaleNight: String = "", val aqi: Int = -1,
     ) {
         fun toModel() = DailyForecast(
             date = SolarDate(year, month, day),
@@ -143,6 +147,7 @@ class WeatherStore(
             sunrise = sunrise, sunset = sunset,
             moonrise = moonrise, moonset = moonset, moonPhase = moonPhase,
             uvIndex = uvIndex, humidity = humidity, precip = precip,
+            windDirNight = windDirNight, windScaleNight = windScaleNight, aqi = aqi,
         )
 
         companion object {
@@ -152,6 +157,7 @@ class WeatherStore(
                 d.textNight, d.iconNight, d.windDirDay, d.windScaleDay,
                 d.sunrise, d.sunset, d.moonrise, d.moonset, d.moonPhase,
                 d.uvIndex, d.humidity, d.precip,
+                d.windDirNight, d.windScaleNight, d.aqi,
             )
         }
     }

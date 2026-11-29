@@ -7,8 +7,10 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -27,6 +29,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -38,12 +41,16 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
@@ -53,6 +60,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
@@ -61,9 +69,12 @@ import app.wannianli.AppContainer
 import app.wannianli.R
 import app.wannianli.festival.HolidayStatus
 import app.wannianli.lunar.LunarEngine
+import app.wannianli.ui.theme.AppColor
 import app.wannianli.weather.DailyForecast
 import app.wannianli.weather.LifeIndex
+import app.wannianli.weather.TrendDays
 import app.wannianli.weather.WeatherSnapshot
+import app.wannianli.weather.todaySolarDate
 import java.util.Calendar
 import kotlin.math.cos
 import kotlin.math.sin
@@ -106,21 +117,37 @@ private fun distance(a: Offset, b: Offset): Float = sqrt((a.x - b.x) * (a.x - b.
 // =================================================================== 15 日
 
 /**
- * 15 日卡：官方 `weather_temperature.xml` + `temperatureView1` + `weather_trend_view_item_up.xml`。
+ * 15 日卡：官方 `weather_temperature.xml` + `weather_trend_view_item_up.xml` + `TemperatureView4Detail`。
  *
- * - 卡片左右 10dp；标题 18sp 粗体；
- * - 列宽 `(屏宽 - 5dp) / 6`（官方 `WeatherTrendView`），一屏 6 天；
- * - 每列自上而下：日期名 14sp / 农历 12sp / 公历 13sp / 白天图标 30dp / 白天现象 14sp 粗体 /
- *   曲线区 185dp / 夜间现象 / 夜间图标 30dp / 风向 12sp / 风力 12sp。
+ * 结构和数值全部来自反编译资源（本机 3.5x：1dp = 3.5px）：
+ * - 卡片白底 12dp 圆角，左右/上边距 10dp；标题「15日预报」18sp 粗体、高 25dp、左 12dp、上 12dp；
+ * - 列表高 = 每列内容高（有 AQI 时 430.57dp / 无 AQI 408.57dp），左右 padding 5dp；
+ * - 列宽 `(屏宽px - dip2px(5)) / 6`（`WeatherTrendView.a()`），一屏 6 天，横向滚动；
+ * - 列内自上而下：星期 15sp / 农历 12sp / 日期 13sp + 假·班 11sp / 白天图标 30dp / 白天现象 14sp 粗体 /
+ *   185dp 空白（温度曲线区）/ 夜间现象 / 夜间图标 / 风向 12sp / 风力 12sp / AQI 徽标 32x17dp；
+ * - 温度曲线：`TemperatureView4Detail` 的 165dp 画布（有 AQI 时上边距 155dp，否则 128dp），
+ *   7 条水平格线、三次贝塞尔控制点（`calculateControlPointCoordinate`，控制点取整）。
  */
 @Composable
-internal fun Daily15Card(snapshot: WeatherSnapshot) {
-    val daily = snapshot.daily.take(15)
-    if (daily.isEmpty()) return
-    val screenW = LocalConfiguration.current.screenWidthDp.dp
-    val colW = (screenW - 5.dp) / 6f
-    val totalW = colW * daily.size
-    val canvasH = 431.dp
+internal fun Daily15Card(snapshot: WeatherSnapshot, onOpenDay: (DailyForecast) -> Unit = {}) {
+    val today = remember { todaySolarDate() }
+    val days = remember(snapshot) {
+        TrendDays.build(listOfNotNull(snapshot.yesterday) + snapshot.daily, today)
+    }
+    if (days.isEmpty()) return
+    val todayIndex = remember(days) { TrendDays.todayIndex(days, today) }
+    val hasAqi = days.any { it.aqi >= 0 }
+    val itemH = if (hasAqi) TREND_ITEM_AQI_H else TREND_ITEM_H
+    val curveTop = if (hasAqi) 155.dp else 128.dp
+
+    val density = LocalDensity.current
+    val screenWpx = with(density) { LocalConfiguration.current.screenWidthDp.dp.roundToPx() }
+    val pad5px = with(density) { 5.dp.roundToPx() }
+    // 官方：this.f23095s = (i0.f5850v - dip2px(5)) / 6，整数 px
+    val colWpx = (screenWpx - pad5px) / 6
+    val colW = with(density) { colWpx.toDp() }
+    val totalW = colW * days.size
+    val scroll = rememberScrollState()
 
     Column(
         modifier = Modifier
@@ -130,177 +157,491 @@ internal fun Daily15Card(snapshot: WeatherSnapshot) {
             .clip(RoundedCornerShape(CARD_RADIUS))
             .background(WP.card),
     ) {
-        Text(
-            text = "15日预报",
-            fontSize = 18.sp,
-            fontWeight = FontWeight.Bold,
-            color = WP.text,
-            modifier = Modifier.padding(start = 12.dp, top = 12.dp).height(25.dp),
-        )
-        Box(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 12.dp)) {
-            Box(Modifier.fillMaxWidth().height(canvasH).horizontalScroll(rememberScrollState())) {
-                // 官方 `layout` 有 paddingStart/End=5dp，列宽仍按整屏 / 6 计算
-                Box(
-                    Modifier
-                        .width(totalW + 10.dp)
-                        .height(canvasH)
-                        .padding(horizontal = 5.dp),
-                ) {
-                    Box(Modifier.width(totalW).height(canvasH)) {
-                        DailyCurve(
-                            daily = daily,
-                            colW = colW,
+        Spacer(Modifier.height(12.dp))
+        Box(
+            Modifier.padding(start = 12.dp).height(25.dp),
+            contentAlignment = Alignment.CenterStart,
+        ) {
+            Text(
+                "15日预报",
+                fontSize = 18.sp,
+                fontWeight = FontWeight.Bold,
+                color = WP.text,
+                style = TEXT_NO_PADDING,
+            )
+        }
+        Spacer(Modifier.height(12.dp))
+        Box(Modifier.fillMaxWidth().height(itemH)) {
+            Box(Modifier.fillMaxWidth().height(itemH).horizontalScroll(scroll)) {
+                // 官方 `layout` 的 paddingStart/End = 5dp，列宽仍按整屏 / 6 计算
+                Box(Modifier.width(totalW + 10.dp).height(itemH).padding(horizontal = 5.dp)) {
+                    Box(Modifier.width(totalW).height(itemH)) {
+                        TrendCurve(
+                            days = days,
+                            todayIndex = todayIndex,
+                            colWpx = colWpx.toFloat(),
                             modifier = Modifier
+                                .offset(y = curveTop)
                                 .width(totalW)
-                                .height(185.dp)
-                                .offset(y = 131.dp),
+                                .height(165.dp),
                         )
                         Row(Modifier.fillMaxSize()) {
-                            daily.forEachIndexed { index, day ->
-                                DayColumn(day = day, index = index, colW = colW)
+                            days.forEachIndexed { index, day ->
+                                TrendColumn(
+                                    day = day,
+                                    index = index,
+                                    todayIndex = todayIndex,
+                                    hasAqi = hasAqi,
+                                    itemH = itemH,
+                                    colW = colW,
+                                    onClick = { onOpenDay(day) },
+                                )
                             }
                         }
                     }
                 }
             }
+            TrendEdgeFade(start = true)
+            TrendEdgeFade(start = false)
         }
+        Spacer(Modifier.height(12.dp))
     }
 }
 
+/** 一列的竖向尺寸（由原版 `weather_trend_view_item_up.xml` 的 3.5x 实测 px 换算）。 */
+private val T_LABEL_H = 20.29.dp // text_1 71px
+private val T_SUB_H = 16.29.dp // festival_txt 57px
+private val T_DATE_H = 17.71.dp // text_2 行 62px
+private val T_TEXT_H = 18.86.dp // text_3 / text_4 66px
+private val T_WIND_H = 16.29.dp // tv_fengxiang / tv_fengli 57px
+private val T_BADGE_H = 17.dp // tv_text 17dp
+
+/** 无 AQI 徽标时的列高（原版 `z10 == false`）。 */
+private val TREND_ITEM_H = 10.dp + T_LABEL_H + 4.dp + T_SUB_H + 6.dp + T_DATE_H + 8.dp +
+    30.dp + 3.dp + T_TEXT_H + 185.dp + T_TEXT_H + 4.dp + 30.dp + 4.dp + T_WIND_H + T_WIND_H
+
+/** 有 AQI 徽标时的列高（原版 `z10 == true`，多 5dp + 17dp）。 */
+private val TREND_ITEM_AQI_H = TREND_ITEM_H + 5.dp + T_BADGE_H
+
+/** 标题/徽标等 includeFontPadding=false 的文本样式。 */
+private val TEXT_NO_PADDING = TextStyle(
+    platformStyle = PlatformTextStyle(includeFontPadding = false),
+)
+
+/** TextView 默认 includeFontPadding=true 的文本样式。 */
+private val TEXT_WITH_PADDING = TextStyle(
+    platformStyle = PlatformTextStyle(includeFontPadding = true),
+)
+
+/** 原版 `bg_rd_14_gradent`：`#EAF9FF → #F4FCFF → white`，圆角 6dp（深色模式给同色系深色底）。 */
+private fun trendTodayGradient(): Brush = if (AppColor.isDark) {
+    Brush.verticalGradient(
+        0f to Color(0xFF16232B),
+        0.5f to Color(0xFF1B262D),
+        1f to Color(0xFF1E1E1E),
+    )
+} else {
+    Brush.verticalGradient(
+        0f to Color(0xFFEAF9FF),
+        0.5f to Color(0xFFF4FCFF),
+        1f to Color.White,
+    )
+}
+
+/** 曲线温度文案颜色（原版 #333 / #999；深色模式换成可读的浅灰）。 */
+private fun trendCurveTextColor(pre: Boolean): Color = when {
+    AppColor.isDark && pre -> Color(0xFF7A7A7A)
+    AppColor.isDark -> Color(0xFFBDBDBD)
+    pre -> Color(0xFF999999)
+    else -> Color(0xFF333333)
+}
+
 @Composable
-private fun DayColumn(
+private fun TrendColumn(
     day: DailyForecast,
     index: Int,
+    todayIndex: Int,
+    hasAqi: Boolean,
+    itemH: Dp,
     colW: Dp,
+    onClick: () -> Unit,
 ) {
     val info = remember(day.date) { LunarEngine.dayOf(day.date) }
     val festival = remember(day.date) { AppContainer.festivals.festivalsOf(info).firstOrNull()?.name }
     val holiday = remember(day.date) { AppContainer.festivals.holidayStatusOf(day.date) }
-    val lunar = remember(info) {
+    val lunar = remember(info, festival) {
         festival ?: if (info.lunar.day == 1) info.lunar.monthName else info.lunar.dayName
     }
+    // 原版 i10 = 今天下标 - 1；下标小于今天的列整体灰化、图标 alpha 0.6
+    val pre = todayIndex >= 0 && index < todayIndex
     val label = when (index) {
-        0 -> "今天"
-        1 -> "明天"
+        todayIndex -> "今天"
+        todayIndex - 1 -> "昨天"
         else -> info.weekName
     }
+    val mainColor = if (pre) Color(0xFF999999) else WP.text
+    val subColor = if (pre) Color(0xFF999999) else WP.sub
+    val windColor = if (pre) Color(0xFF999999) else WP.text3
+    val dateText = "%02d/%02d".format(day.date.month, day.date.day)
+
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    val dateStyle = remember(subColor) {
+        TextStyle(
+            fontSize = 13.sp,
+            color = subColor,
+            platformStyle = PlatformTextStyle(includeFontPadding = true),
+        )
+    }
+    val dateWidthPx = remember(day.date, subColor) { measurer.measure(AnnotatedString(dateText), dateStyle).size.width }
+    val badgeText = when (holiday) {
+        HolidayStatus.REST -> "假"
+        HolidayStatus.WORK -> "班"
+        else -> null
+    }
+    val badgeWidthPx = remember(badgeText) {
+        if (badgeText == null) 0 else measurer.measure(AnnotatedString(badgeText), TextStyle(fontSize = 11.sp)).size.width
+    }
+    // 日期文案居中，徽标紧贴其右侧（RelativeLayout: text_2 centerHorizontal + tv_banjia toRightOf）
+    val badgeOffsetX = with(density) { ((dateWidthPx + badgeWidthPx) / 2f).toDp() }
+    val todayGradient = trendTodayGradient()
+
     Column(
-        modifier = Modifier.width(colW).fillMaxHeight().padding(top = 10.dp),
+        modifier = Modifier
+            .width(colW)
+            .height(itemH)
+            .then(
+                if (index == todayIndex) {
+                    Modifier
+                        .clip(RoundedCornerShape(6.dp))
+                        .background(todayGradient)
+                } else {
+                    Modifier
+                },
+            )
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = onClick,
+            ),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text(label, fontSize = 14.sp, color = WP.text)
+        Spacer(Modifier.height(10.dp))
+        TrendText(label, 15.sp, mainColor, T_LABEL_H)
         Spacer(Modifier.height(4.dp))
-        Text(lunar, fontSize = 12.sp, color = WP.sub, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        TrendText(lunar, 12.sp, subColor, T_SUB_H)
         Spacer(Modifier.height(6.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                "%02d/%02d".format(day.date.month, day.date.day),
-                fontSize = 13.sp,
-                color = WP.sub,
-            )
-            if (holiday != null) {
-                Spacer(Modifier.width(2.dp))
+        Box(Modifier.fillMaxWidth().height(T_DATE_H)) {
+            Text(dateText, style = dateStyle, modifier = Modifier.align(Alignment.Center))
+            if (badgeText != null) {
                 Text(
-                    text = if (holiday == HolidayStatus.REST) "休" else "班",
+                    text = badgeText,
                     fontSize = 11.sp,
-                    color = if (holiday == HolidayStatus.REST) Color(0xFFD03D3D) else WP.faint,
+                    color = if (holiday == HolidayStatus.REST) Color(0xFFFF7E00) else Color(0xFFFCD300),
+                    style = TEXT_WITH_PADDING,
+                    modifier = Modifier.align(Alignment.Center).offset(x = badgeOffsetX, y = 1.dp),
                 )
             }
         }
-        Spacer(Modifier.height(5.dp))
+        Spacer(Modifier.height(8.dp))
         Image(
             painter = painterResource(WeatherArt.icon(day.iconDay, false)),
             contentDescription = null,
-            modifier = Modifier.size(30.dp),
+            modifier = Modifier.size(30.dp).alpha(if (pre) 0.6f else 1f),
         )
-        Spacer(Modifier.height(2.dp))
-        Text(day.textDay, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = WP.text)
-        Spacer(Modifier.height(185.dp))
-        Text(day.textNight, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = WP.text)
         Spacer(Modifier.height(3.dp))
+        TrendText(truncateWeather(day.textDay), 14.sp, mainColor, T_TEXT_H, bold = true)
+        Spacer(Modifier.height(185.dp))
+        TrendText(truncateWeather(day.textNight), 14.sp, mainColor, T_TEXT_H, bold = true)
+        Spacer(Modifier.height(4.dp))
         Image(
             painter = painterResource(WeatherArt.icon(day.iconNight, true)),
             contentDescription = null,
-            modifier = Modifier.size(30.dp),
+            modifier = Modifier.size(30.dp).alpha(if (pre) 0.6f else 1f),
         )
-        Spacer(Modifier.height(3.dp))
-        Text(day.windDirDay, fontSize = 12.sp, color = WP.text3)
-        Text(windLevelText(day.windScaleDay), fontSize = 12.sp, color = WP.text3)
-        // 和风 15 日接口无逐日 AQI，官方徽标无数据时 GONE；列高由外层固定吸收。
-        Spacer(Modifier.height(3.dp))
-    }
-}
-
-private fun windLevelText(scale: String): String {
-    val v = scale.split('-', '~').lastOrNull()?.trim().orEmpty()
-    return if (v.isBlank()) "" else "${v}级"
-}
-
-@Composable
-private fun DailyCurve(
-    daily: List<DailyForecast>,
-    colW: Dp,
-    modifier: Modifier = Modifier,
-) {
-    val measurer = rememberTextMeasurer()
-    val ctx = LocalContext.current
-    val bluePoint = remember { drawableBitmap(ctx, R.drawable.weather_icon_point_blue1) }
-    val redPoint = remember { drawableBitmap(ctx, R.drawable.weather_icon_point_red2) }
-    val numStyle = TextStyle(fontSize = 16.sp, fontWeight = FontWeight.Bold, color = WP.text3)
-    Canvas(modifier) {
-        val w = colW.toPx()
-        val h = size.height
-        val high = daily.maxOf { it.tempMax }
-        val low = daily.minOf { it.tempMin }
-        val unit = ((high - low).toFloat() / 4f).coerceAtLeast(1f)
-        val startY = 10.dp.toPx()
-        val stepY = (h - 20.dp.toPx() - 20.dp.toPx()) / 6f
-        fun y(t: Int) = (startY + stepY * 5) - ((t - low) / unit) * stepY
-        val highs = daily.mapIndexed { i, d -> Offset(i * w + w / 2f, y(d.tempMax)) }
-        val lows = daily.mapIndexed { i, d -> Offset(i * w + w / 2f, y(d.tempMin)) }
-
-        fun drawSeries(points: List<Offset>, color: Color) {
-            val ctrl = bezierControls(points, h / 2f)
-            points.forEachIndexed { i, _ ->
-                if (i < points.size - 1) {
-                    val p = Path().apply {
-                        moveTo(points[i].x, points[i].y)
-                        cubicTo(
-                            ctrl[i].first.x, ctrl[i].first.y,
-                            ctrl[i].second.x, ctrl[i].second.y,
-                            points[i + 1].x, points[i + 1].y,
-                        )
-                    }
-                    drawPath(p, color, style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round))
-                }
+        Spacer(Modifier.height(4.dp))
+        TrendText(windDirText(day.windDirDay), 12.sp, windColor, T_WIND_H)
+        TrendText(windLevelText(day.windScaleDay), 12.sp, windColor, T_WIND_H)
+        if (hasAqi && day.aqi >= 0) {
+            Spacer(Modifier.height(5.dp))
+            Box(
+                Modifier
+                    .width(32.dp)
+                    .height(T_BADGE_H)
+                    .clip(RoundedCornerShape(5.dp))
+                    .background(aqiColor(day.aqiLevel)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    day.aqiLabel,
+                    fontSize = 10.sp,
+                    color = Color.White,
+                    maxLines = 1,
+                    style = TEXT_NO_PADDING,
+                )
             }
         }
-        drawSeries(lows, Color(0xFFFF5454))
-        drawSeries(highs, Color(0xFF44CBFF))
+    }
+}
 
-        daily.forEachIndexed { i, d ->
+/** 原版单行 TextView（高 = 3.5x 实测值，水平居中、垂直居中）。 */
+@Composable
+private fun TrendText(
+    text: String,
+    size: TextUnit,
+    color: Color,
+    height: Dp,
+    bold: Boolean = false,
+) {
+    Box(Modifier.fillMaxWidth().height(height), contentAlignment = Alignment.Center) {
+        Text(
+            text = text,
+            fontSize = size,
+            fontWeight = if (bold) FontWeight.Bold else FontWeight.Normal,
+            color = color,
+            maxLines = 1,
+            softWrap = false,
+            style = TEXT_WITH_PADDING,
+        )
+    }
+}
+
+/** 原版 `if (str.length() > 5) str.substring(0, 4) + "…"`。 */
+private fun truncateWeather(text: String): String =
+    if (text.length > 5) text.take(4) + "…" else text
+
+/** 原版 `tv_fengxiang`：空→「--」，「无持续风向」→「风向不定」。 */
+internal fun windDirText(dir: String): String = when {
+    dir.isBlank() -> "--"
+    dir == "无持续风向" -> "风向不定"
+    else -> dir
+}
+
+/** 原版 `tv_fengli`：空→「--」；和风给「1-3」，补上单位「级」。 */
+internal fun windLevelText(scale: String): String {
+    val v = scale.trim()
+    if (v.isBlank()) return "--"
+    return if (v.endsWith("级")) v else "${v}级"
+}
+
+/** 单日弹窗里的「风」文案：原版 `v0.e + v0.f`（如「西南风1级」）。 */
+internal fun windText(dir: String, scale: String): String = windDirText(dir) + windLevelText(scale)
+
+/** 原版 `d1.f(int)` + `colors.xml`（environment_*_new）。 */
+internal fun aqiColor(level: Int): Color = when (level) {
+    0 -> Color(0xFF5FC67B)
+    1 -> Color(0xFFF0D238)
+    2 -> Color(0xFFEC8E5D)
+    3 -> Color(0xFFEE8585)
+    4 -> Color(0xFFEE5858)
+    5 -> Color(0xFFA352DC)
+    else -> Color(0xFF5FC67B)
+}
+
+/** 滚动区左右渐隐：4dp 纯色 + 12dp 渐变（官方 `weather_temperature.xml` 的两个 ShapeView）。 */
+@Composable
+private fun BoxScope.TrendEdgeFade(start: Boolean) {
+    val solid = WP.card
+    // 渐隐到「同色的 0 透明度」而不是 Color.Transparent，避免插值发灰
+    val clear = solid.copy(alpha = 0f)
+    Box(
+        Modifier
+            .align(if (start) Alignment.CenterStart else Alignment.CenterEnd)
+            .fillMaxHeight()
+            .width(16.dp),
+    ) {
+        Box(
+            Modifier
+                .align(if (start) Alignment.CenterStart else Alignment.CenterEnd)
+                .fillMaxHeight()
+                .width(4.dp)
+                .background(solid),
+        )
+        Box(
+            Modifier
+                .align(if (start) Alignment.CenterEnd else Alignment.CenterStart)
+                .fillMaxHeight()
+                .width(12.dp)
+                .background(
+                    if (start) {
+                        Brush.horizontalGradient(listOf(solid, clear))
+                    } else {
+                        Brush.horizontalGradient(listOf(clear, solid))
+                    },
+                ),
+        )
+    }
+}
+
+/** 曲线控制点（原版 `TemperatureView4Detail$c`）。 */
+private class Bezier(
+    val x1: Float, val y1: Float,
+    val x2: Float, val y2: Float,
+)
+
+/**
+ * 逐段三次贝塞尔控制点，逐行复刻 `TemperatureView4Detail.calculateCircleCoordinate()` +
+ * `calculateControlPointCoordinate()`：
+ * - 首段左端补 `(x0 - step_x, height/2)`，末段右端补 `(xLast, height/2)`；
+ * - `k1 = d1/(d1+d2)`、`k2 = d2/(d2+d3)`，t1/t2 在 m1→m2 / m2→m3 上插值；
+ * - 控制点 `c1 = p1 + 0.6*(m2 - t1)`、`c2 = p2 + 0.6*(m2 - t2)`，并 `(int)` 截断。
+ */
+private fun curveControls(points: List<Offset>, stepX: Float, viewH: Float): List<Bezier> {
+    val n = points.size
+    if (n < 2) return emptyList()
+    val out = ArrayList<Bezier>(n - 1)
+    for (i in 0 until n - 1) {
+        val p1: Offset
+        val p2 = points[i]
+        val p3 = points[i + 1]
+        val p4: Offset
+        if (i == 0) {
+            p1 = Offset(points[0].x - stepX, viewH / 2f)
+            p4 = points.getOrElse(2) { points[1] }
+        } else if (i == n - 2) {
+            p1 = points[i - 1]
+            p4 = Offset(points[i + 1].x, viewH / 2f)
+        } else {
+            p1 = points[i - 1]
+            p4 = points[i + 2]
+        }
+        val m1 = Offset((p1.x + p2.x) / 2f, (p1.y + p2.y) / 2f)
+        val m2 = Offset((p2.x + p3.x) / 2f, (p2.y + p3.y) / 2f)
+        val m3 = Offset((p3.x + p4.x) / 2f, (p3.y + p4.y) / 2f)
+        val d1 = distance(p1, p2)
+        val d2 = distance(p2, p3)
+        val d3 = distance(p3, p4)
+        val k1 = if (d1 + d2 == 0f) 0.5f else d1 / (d1 + d2)
+        val k2 = if (d3 + d2 == 0f) 0.5f else d2 / (d3 + d2)
+        val t1 = Offset(m1.x + (m2.x - m1.x) * k1, m1.y + (m2.y - m1.y) * k1)
+        val t2 = Offset(m2.x + (m3.x - m2.x) * k2, m2.y + (m3.y - m2.y) * k2)
+        out += Bezier(
+            x1 = (0.6f * (m2.x - t1.x) + p2.x),
+            y1 = (0.6f * (m2.y - t1.y) + p2.y),
+            x2 = (0.6f * (m2.x - t2.x) + p3.x),
+            y2 = (0.6f * (m2.y - t2.y) + p3.y),
+        )
+    }
+    return out
+}
+
+/** 温度曲线画布：`TemperatureView4Detail.onDraw()` 的逐行复刻。 */
+@Composable
+private fun TrendCurve(
+    days: List<DailyForecast>,
+    todayIndex: Int,
+    colWpx: Float,
+    modifier: Modifier = Modifier,
+) {
+    val ctx = LocalContext.current
+    val measurer = rememberTextMeasurer()
+    val blueNormal = remember { marker(ctx, R.drawable.weather_icon_point_blue1) }
+    val bluePre = remember { marker(ctx, R.drawable.weather_icon_point_blue2) }
+    val redNormal = remember { marker(ctx, R.drawable.weather_icon_point_red2) }
+    val redPre = remember { marker(ctx, R.drawable.weather_icon_point_red1) }
+    val normalStyle = remember { TextStyle(fontSize = 16.sp, fontWeight = FontWeight.Bold) }
+    val preStyle = remember { TextStyle(fontSize = 16.sp, fontWeight = FontWeight.Bold) }
+
+    Canvas(modifier) {
+        if (days.size < 2) return@Canvas
+        // screenHeight = dip2px(165) → 578px @3.5；start_y = 10*density；textPianyi = 20*density
+        val viewH = 165.dp.roundToPx().toFloat()
+        val startY = 10.dp.toPx()
+        val textPianyi = 20.dp.toPx()
+        val textSize = 16.dp.toPx().toInt()
+        val stepY = ((viewH - startY * 2f) - textPianyi) / 6f
+        val stepX = colWpx
+        val startX = stepX / 2f
+
+        val maxHigh = days.maxOf { it.tempMax }
+        val minLow = days.minOf { it.tempMin }
+        val unit = (maxHigh - minLow).toFloat() / 4f
+        if (unit <= 0f) return@Canvas
+        val baseY = startY + stepY * 5f
+        fun yFor(t: Int): Float = baseY - ((t - minLow) / unit) * stepY
+
+        val highs = days.mapIndexed { i, d -> Offset(startX + stepX * i, yFor(d.tempMax)) }
+        val lows = days.mapIndexed { i, d -> Offset(startX + stepX * i, yFor(d.tempMin)) }
+        val highCtrls = curveControls(highs, stepX, viewH)
+        val lowCtrls = curveControls(lows, stepX, viewH)
+
+        val n = days.size
+        for (i in 0 until n) {
+            val pre = todayIndex >= 0 && i < todayIndex
+            if (i < n - 1) {
+                val lowPath = Path().apply {
+                    moveTo(lows[i].x, lows[i].y)
+                    cubicTo(
+                        lowCtrls[i].x1.toInt().toFloat(), lowCtrls[i].y1.toInt().toFloat(),
+                        lowCtrls[i].x2.toInt().toFloat(), lowCtrls[i].y2.toInt().toFloat(),
+                        lows[i + 1].x, lows[i + 1].y,
+                    )
+                }
+                drawPath(
+                    lowPath,
+                    color = if (pre) Color(0x7FFF5454) else Color(0xFFFF5454),
+                    style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round),
+                )
+                val highPath = Path().apply {
+                    moveTo(highs[i].x, highs[i].y)
+                    cubicTo(
+                        highCtrls[i].x1.toInt().toFloat(), highCtrls[i].y1.toInt().toFloat(),
+                        highCtrls[i].x2.toInt().toFloat(), highCtrls[i].y2.toInt().toFloat(),
+                        highs[i + 1].x, highs[i + 1].y,
+                    )
+                }
+                drawPath(
+                    highPath,
+                    color = if (pre) Color(0x7F44CBFF) else Color(0xFF44CBFF),
+                    style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round),
+                )
+            }
+            val style = if (pre) preStyle else normalStyle
+            val textColor = trendCurveTextColor(pre)
+            // 低温：红点 + 点下方 20dp 处的温度文案
+            val red = if (pre) redPre else redNormal
             drawImage(
-                image = redPoint,
-                dstOffset = IntOffset((lows[i].x - 10.dp.toPx()).toInt(), (lows[i].y - 10.dp.toPx()).toInt()),
-                dstSize = IntSize(20.dp.toPx().toInt(), 20.dp.toPx().toInt()),
+                image = red.bitmap,
+                dstOffset = IntOffset(lows[i].x.toInt() - red.w / 2, lows[i].y.toInt() - red.h / 2),
+                dstSize = IntSize(red.w, red.h),
             )
-            drawImage(
-                image = bluePoint,
-                dstOffset = IntOffset((highs[i].x - 10.dp.toPx()).toInt(), (highs[i].y - 10.dp.toPx()).toInt()),
-                dstSize = IntSize(20.dp.toPx().toInt(), 20.dp.toPx().toInt()),
-            )
-            val highText = measurer.measure("${d.tempMax}°", numStyle)
-            drawText(
-                textLayoutResult = highText,
-                topLeft = Offset(highs[i].x - highText.size.width / 2f, highs[i].y - 26.dp.toPx()),
-            )
-            val lowText = measurer.measure("${d.tempMin}°", numStyle)
+            val lowText = measurer.measure(AnnotatedString("${days[i].tempMin}°"), style)
             drawText(
                 textLayoutResult = lowText,
-                topLeft = Offset(lows[i].x - lowText.size.width / 2f, lows[i].y + 10.dp.toPx()),
+                color = textColor,
+                topLeft = Offset(
+                    lows[i].x - (textSize / 3) * 2,
+                    lows[i].y + textPianyi - lowText.firstBaseline,
+                ),
+            )
+            // 高温：蓝点 + 点上方 10dp（textPianyi/2）处的温度文案
+            val blue = if (pre) bluePre else blueNormal
+            drawImage(
+                image = blue.bitmap,
+                dstOffset = IntOffset(highs[i].x.toInt() - blue.w / 2, highs[i].y.toInt() - blue.h / 2),
+                dstSize = IntSize(blue.w, blue.h),
+            )
+            val highText = measurer.measure(AnnotatedString("${days[i].tempMax}°"), style)
+            drawText(
+                textLayoutResult = highText,
+                color = textColor,
+                topLeft = Offset(
+                    highs[i].x - (textSize / 3) * 2,
+                    highs[i].y - textPianyi / 2f - highText.firstBaseline,
+                ),
             )
         }
     }
+}
+
+/** 曲线端点图标：按 Android `Drawable` 的 intrinsic 尺寸绘制（xxhdpi 63px → 73px @3.5）。 */
+private class CurveMarker(val bitmap: ImageBitmap, val w: Int, val h: Int)
+
+private fun marker(ctx: Context, @DrawableRes id: Int): CurveMarker {
+    val drawable = ContextCompat.getDrawable(ctx, id)!!
+    val w = drawable.intrinsicWidth.takeIf { it > 0 } ?: 63
+    val h = drawable.intrinsicHeight.takeIf { it > 0 } ?: 63
+    return CurveMarker(drawable.toBitmap(w, h).asImageBitmap(), w, h)
 }
 
 // =================================================================== 40 日

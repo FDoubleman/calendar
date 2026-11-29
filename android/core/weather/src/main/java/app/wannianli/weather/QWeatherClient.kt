@@ -109,6 +109,87 @@ class QWeatherClient(
         return lat to lon
     }
 
+    /**
+     * 逐日空气质量（`/v7/air/5d`）。
+     *
+     * 原版 15 日卡的 AQI 徽标来自 `forecast15[i].aqi`（16 天都有）；和风 15d 不含 AQI，
+     * 这里用 5 日空气预报补前 5 天，其余日期保持 `-1`（徽标 GONE，与原版空值分支一致）。
+     */
+    suspend fun airDaily(cityId: String): Map<SolarDate, Int> {
+        val dto = runCatching { json.decodeFromString<AirDailyResponse>(request("/v7/air/5d", cityId)) }
+            .getOrNull() ?: return emptyMap()
+        if (dto.code != "200") return emptyMap()
+        return dto.daily.orEmpty().mapNotNull { d ->
+            val date = parseSolarDate(d.fxDate) ?: return@mapNotNull null
+            val aqi = d.aqi?.toIntOrNull() ?: return@mapNotNull null
+            date to aqi
+        }.toMap()
+    }
+
+    /**
+     * 昨天的实况日汇总（`/v7/historical/weather`）。
+     *
+     * 原版接口的 `forecast15` 首条是昨天，15 日卡因此会多画一列「昨天」；
+     * 和风 15d 从今天开始，这里取昨天的实况（最高/最低温、昼/夜天气、风向风力、日出日落）
+     * 拼一条 [DailyForecast]，用于补齐原版的「昨天」列。任何失败都返回 null。
+     */
+    suspend fun historicalDaily(cityId: String, date: SolarDate): DailyForecast? {
+        val day = "%04d%02d%02d".format(date.year, date.month, date.day)
+        val dto = runCatching {
+            json.decodeFromString<HistoricalResponse>(
+                request("/v7/historical/weather", cityId, mapOf("date" to day)),
+            )
+        }.getOrNull() ?: return null
+        if (dto.code != "200") return null
+        val d = dto.weatherDaily ?: return null
+        val hours = dto.weatherHourly.orEmpty()
+
+        fun HistoricalHourDto.hourOfDay(): Int? =
+            time?.takeIf { it.length >= 13 }?.substring(11, 13)?.toIntOrNull()
+
+        val dayHours = hours.filter { h -> h.hourOfDay()?.let { it in 8..17 } == true }
+        val nightHours = hours.filter { h -> h.hourOfDay()?.let { it >= 20 || it < 6 } == true }
+
+        fun pickWeather(list: List<HistoricalHourDto>): Pair<String, String> {
+            val pairs = list.map { it.text.orEmpty() to it.icon.orEmpty() }
+                .filter { it.first.isNotBlank() }
+            return pairs.groupingBy { it }.eachCount().maxByOrNull { it.value }?.key ?: ("" to "")
+        }
+
+        fun modeDir(list: List<HistoricalHourDto>): String = list
+            .mapNotNull { it.windDir?.takeIf { v -> v.isNotBlank() } }
+            .groupingBy { it }.eachCount().maxByOrNull { it.value }?.key.orEmpty()
+
+        fun modeScale(list: List<HistoricalHourDto>): String = list
+            .mapNotNull { it.windScale?.takeIf { v -> v.isNotBlank() } }
+            .groupingBy { it }.eachCount().maxByOrNull { it.value }?.key.orEmpty()
+
+        val (dayText, dayIcon) = pickWeather(dayHours.ifEmpty { hours })
+        val (nightText, nightIcon) = pickWeather(nightHours.ifEmpty { hours })
+
+        return DailyForecast(
+            date = date,
+            tempMax = d.tempMax?.toIntOrNull() ?: 0,
+            tempMin = d.tempMin?.toIntOrNull() ?: 0,
+            textDay = dayText,
+            iconDay = dayIcon,
+            textNight = nightText,
+            iconNight = nightIcon,
+            windDirDay = modeDir(dayHours.ifEmpty { hours }),
+            windScaleDay = modeScale(dayHours.ifEmpty { hours }),
+            sunrise = d.sunrise.orEmpty(),
+            sunset = d.sunset.orEmpty(),
+            moonrise = d.moonrise.orEmpty(),
+            moonset = d.moonset.orEmpty(),
+            moonPhase = d.moonPhase.orEmpty(),
+            uvIndex = 0,
+            humidity = d.humidity?.toIntOrNull() ?: 0,
+            precip = d.precip?.toDoubleOrNull() ?: 0.0,
+            windDirNight = modeDir(nightHours.ifEmpty { hours }),
+            windScaleNight = modeScale(nightHours.ifEmpty { hours }),
+        )
+    }
+
     suspend fun daily(cityId: String, days: Int = 15): List<DailyForecast> {
         val path = when {
             days >= 30 -> "/v7/weather/30d"
@@ -279,6 +360,17 @@ class QWeatherClient(
         }
     }
 
+    /** `2026-11-29` → [SolarDate]。 */
+    private fun parseSolarDate(text: String?): SolarDate? {
+        val parts = text?.split('-') ?: return null
+        if (parts.size != 3) return null
+        val y = parts[0].toIntOrNull() ?: return null
+        val m = parts[1].toIntOrNull() ?: return null
+        val d = parts[2].toIntOrNull() ?: return null
+        if (m !in 1..12 || d !in 1..31) return null
+        return SolarDate(y, m, d)
+    }
+
     // ------------------------------------------------------------------- DTO
 
     @Serializable
@@ -365,6 +457,8 @@ class QWeatherClient(
         val textNight: String? = null,
         val windDirDay: String? = null,
         val windScaleDay: String? = null,
+        val windDirNight: String? = null,
+        val windScaleNight: String? = null,
         val sunrise: String? = null,
         val sunset: String? = null,
         val moonrise: String? = null,
@@ -395,6 +489,8 @@ class QWeatherClient(
                 uvIndex = uvIndex?.toIntOrNull() ?: 0,
                 humidity = humidity?.toIntOrNull() ?: 0,
                 precip = precip?.toDoubleOrNull() ?: 0.0,
+                windDirNight = windDirNight.orEmpty(),
+                windScaleNight = windScaleNight.orEmpty(),
             )
         }
     }
@@ -447,6 +543,55 @@ class QWeatherClient(
         val aqi: Int? = null,
         val level: Int? = null,
         val category: String? = null,
+    )
+
+    @Serializable
+    private data class AirDailyResponse(
+        val code: String? = null,
+        val daily: List<AirDayDto>? = null,
+    )
+
+    @Serializable
+    private data class AirDayDto(
+        val fxDate: String? = null,
+        val aqi: String? = null,
+        val level: String? = null,
+        val category: String? = null,
+        val primary: String? = null,
+    )
+
+    @Serializable
+    private data class HistoricalResponse(
+        val code: String? = null,
+        val weatherDaily: HistoricalDailyDto? = null,
+        val weatherHourly: List<HistoricalHourDto>? = null,
+    )
+
+    @Serializable
+    private data class HistoricalDailyDto(
+        val date: String? = null,
+        val sunrise: String? = null,
+        val sunset: String? = null,
+        val moonrise: String? = null,
+        val moonset: String? = null,
+        val moonPhase: String? = null,
+        val tempMax: String? = null,
+        val tempMin: String? = null,
+        val humidity: String? = null,
+        val precip: String? = null,
+        val pressure: String? = null,
+    )
+
+    @Serializable
+    private data class HistoricalHourDto(
+        val time: String? = null,
+        val temp: String? = null,
+        val icon: String? = null,
+        val text: String? = null,
+        val windDir: String? = null,
+        val windScale: String? = null,
+        val humidity: String? = null,
+        val precip: String? = null,
     )
 
     @Serializable

@@ -24,7 +24,9 @@ object WeatherArt {
         val c = code.toIntOrNull() ?: 999
         return when {
             c == 100 -> if (night) R.drawable.new_weather_sunny_n else R.drawable.new_weather_sunny
-            c in 150..153 -> R.drawable.new_weather_sunny_n
+            c == 150 -> R.drawable.new_weather_sunny_n
+            // 151 多云 / 152 少云 / 153 晴间多云（夜间）
+            c in 151..153 -> R.drawable.new_weather_mostlycloudy_n
             c in 101..103 -> if (night) R.drawable.new_weather_mostlycloudy_n
             else R.drawable.new_weather_mostlycloudy
             c == 104 -> R.drawable.new_weather_cloudy

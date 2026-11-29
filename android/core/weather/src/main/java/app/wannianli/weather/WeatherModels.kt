@@ -91,7 +91,43 @@ data class DailyForecast(
     val uvIndex: Int,
     val humidity: Int,
     val precip: Double,
-)
+    /** 夜间风向（原版 `v0.m`；和风 `windDirNight`）。 */
+    val windDirNight: String = "",
+    /** 夜间风力（原版 `v0.n`；和风 `windScaleNight`）。 */
+    val windScaleNight: String = "",
+    /**
+     * 当天 AQI（原版 `v0.w`，来自接口 `forecast15[i].aqi`）。
+     *
+     * 和风 15d 不含 AQI，由 `/v7/air/5d` 补前 5 天；-1 表示该天没有数据，
+     * 15 日卡与单日弹窗会隐藏 AQI 徽标（与原版 `TextUtils.isEmpty(aqi)` 分支一致）。
+     */
+    val aqi: Int = -1,
+) {
+    /** AQI 等级 0…5（优/良/轻度/中度/重度/严重），-1 表示无数据。 */
+    val aqiLevel: Int
+        get() = when {
+            aqi < 0 -> -1
+            aqi <= 50 -> 0
+            aqi <= 100 -> 1
+            aqi <= 150 -> 2
+            aqi <= 200 -> 3
+            aqi <= 300 -> 4
+            else -> 5
+        }
+
+    /**
+     * AQI 等级文案（原版 `string-array/weather_enviroment_level`：优/良/轻度/中度/重度/严重）。
+     *
+     * 注意原版徽标用的是**短名称**（"轻度"），不是和风 `category` 的「轻度污染」。
+     */
+    val aqiLabel: String
+        get() = AQI_LABELS.getOrElse(aqiLevel) { "" }
+
+    companion object {
+        val AQI_LABELS = listOf("优", "良", "轻度", "中度", "重度", "严重")
+    }
+}
+
 
 /** 生活指数。 */
 data class LifeIndex(
@@ -158,6 +194,13 @@ data class WeatherSnapshot(
     val air: AirQuality?,
     val warnings: List<WeatherWarning>,
     val updateTimeMillis: Long,
+    /**
+     * 昨天（原版 `forecast15` 首条就是昨天，`WeatherTrendView` 会多画一列「昨天」）。
+     *
+     * 和风 15d 从今天开始；本工程用 `/v7/historical/weather` 或前一天落盘的预报补齐。
+     * 失败时为 null，15 日卡退化为「今天 → 今天+14」（与原版 `iH == 0` 分支一致）。
+     */
+    val yesterday: DailyForecast? = null,
 ) {
     val today: DailyForecast? get() = daily.firstOrNull()
     val tomorrow: DailyForecast? get() = daily.getOrNull(1)

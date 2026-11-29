@@ -3,6 +3,7 @@ package app.wannianli.weather
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withTimeoutOrNull
+import app.wannianli.lunar.SolarDate
 import java.io.IOException
 
 /**
@@ -14,6 +15,9 @@ import java.io.IOException
  * - 逐小时/逐日/指数/空气/预警都是可选区块，单个接口失败不拖垮整页
  *   （官方在 `f100856b == 1` 时只结束刷新，保留上一次的缓存内容）；
  * - 15d 不可用时自动回退 7d / 3d，避免套餐差异导致页面空白；
+ * - **昨天**：原版 `forecast15` 首条是昨天；和风 15d 从今天开始，这里优先用前一天落盘的
+ *   预报（同一城市、日期正好是昨天），其次拉 `/v7/historical/weather` 实况补齐；
+ * - **逐日 AQI**：原版每天一个 `aqi`；和风用 `/v7/air/5d` 补前 5 天；
  * - 成功快照写内存 + 磁盘（[WeatherStore]），冷启动/断网先渲染缓存。
  */
 class WeatherRepository(
@@ -31,11 +35,18 @@ class WeatherRepository(
 
     private val cache = HashMap<String, Entry>()
 
+    /** 昨天实况的进程内缓存（key = cityId|yyyyMMdd），避免每次刷新都打历史接口。 */
+    private val yesterdayCache = HashMap<String, DailyForecast?>()
+
     suspend fun load(city: City, force: Boolean = false): WeatherSnapshot {
         val cached = cache[city.id]
         if (!force && cached != null && clock() - cached.at < cacheTtlMillis) {
             return cached.snapshot.copy(city = city)
         }
+
+        val today = todaySolarDate(clock)
+        val yesterdayDate = today.plusDays(-1)
+        val stored = store?.load()?.takeIf { it.city.id == city.id }
 
         val snapshot = coroutineScope {
             // 彩云：实时 + 24h + 实时 AQI（原版数据源）。失败/限流时整块回退和风。
@@ -63,6 +74,22 @@ class WeatherRepository(
             }
             val warnDeferred = async {
                 runCatching { client.warnings(city.id) }.getOrDefault(emptyList())
+            }
+            val airDailyDeferred = async {
+                withTimeoutOrNull(6_000) {
+                    runCatching { client.airDaily(city.id) }.getOrDefault(emptyMap())
+                } ?: emptyMap()
+            }
+            val yesterdayDeferred = async {
+                val storeHit = yesterdayFromStore(stored, yesterdayDate)
+                if (storeHit != null) return@async storeHit
+                val cacheKey = "${city.id}|$yesterdayDate"
+                if (yesterdayCache.containsKey(cacheKey)) return@async yesterdayCache[cacheKey]
+                val fetched = withTimeoutOrNull(6_000) {
+                    runCatching { client.historicalDaily(city.id, yesterdayDate) }.getOrNull()
+                }
+                if (fetched != null) yesterdayCache[cacheKey] = fetched
+                fetched
             }
 
             val caiyunWeather = caiyunDeferred.await()
@@ -96,22 +123,41 @@ class WeatherRepository(
                 }
             }
 
+            val airDaily = airDailyDeferred.await()
+
+            /** 原版每天一个 AQI；和风只有前 5 天，缺的保持 -1（徽标 GONE）。 */
+            fun withAqi(list: List<DailyForecast>): List<DailyForecast> =
+                if (airDaily.isEmpty()) list
+                else list.map { d -> airDaily[d.date]?.let { a -> d.copy(aqi = a) } ?: d }
+
             WeatherSnapshot(
                 city = city,
                 now = now,
                 hourly = hourly,
-                daily = mergeToday(qDaily),
-                daily30 = mergeToday(qDaily30),
+                daily = withAqi(mergeToday(qDaily)),
+                daily30 = withAqi(mergeToday(qDaily30)),
                 indices = indicesDeferred.await(),
                 air = caiyunWeather?.air ?: airDeferred.await(),
                 warnings = warnDeferred.await(),
                 updateTimeMillis = clock(),
+                yesterday = yesterdayDeferred.await(),
             )
         }
         cache[city.id] = Entry(snapshot, clock())
         WeatherCache.put(snapshot)
         store?.save(snapshot)
         return snapshot
+    }
+
+    /**
+     * 昨天：优先复用磁盘里的上一份快照（如果它保存的逐日预报里正好有昨天）。
+     *
+     * 这样连续使用 App 时不额外请求历史接口；首次安装/当天没打开过则回退历史接口。
+     */
+    private fun yesterdayFromStore(stored: WeatherSnapshot?, yesterday: SolarDate): DailyForecast? {
+        if (stored == null) return null
+        return (listOfNotNull(stored.yesterday) + stored.daily)
+            .firstOrNull { it.date == yesterday }
     }
 
     /** 15d 不可用（套餐/临时错误）时回退 7d、3d，保证页面至少有今明两天。 */
