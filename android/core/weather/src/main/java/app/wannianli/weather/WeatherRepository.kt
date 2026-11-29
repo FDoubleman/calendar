@@ -2,7 +2,6 @@ package app.wannianli.weather
 
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeoutOrNull
 import java.io.IOException
 
@@ -20,7 +19,6 @@ import java.io.IOException
 class WeatherRepository(
     private val client: QWeatherClient,
     private val caiyun: CaiyunClient? = null,
-    private val historyStore: HourlyHistoryStore? = null,
     private val cacheTtlMillis: Long = DEFAULT_TTL,
     private val clock: () -> Long = { System.currentTimeMillis() },
     private val store: WeatherStore? = null,
@@ -83,39 +81,8 @@ class WeatherRepository(
                 }
             }
 
-            // 24h 时间轴补「过去 2 小时」：本地历史优先；缺最近两小时时用彩云
-            // dailystart=-1 历史接口补一次，之后随正常预报沉淀。
-            val withHistory = if (caiyunWeather != null && historyStore != null) {
-                // 用彩云自己的时区/当前小时做基准，避免手机时区与城市不一致时选错历史。
-                val nowKey = caiyunWeather.nowKey ?: HourlyHistoryStore.hourKey(clock())
-                historyStore.merge(hourly)
-                if (!historyStore.hasRecentPast(nowKey, 2)) {
-                    // 彩云免费档是 QPS=1：主请求刚结束立刻再打历史接口会 429。
-                    // 首次补历史时错开 1.2s；失败再等 1.5s 重试一次。
-                    var extra: List<HourlyForecast> = emptyList()
-                    for (attempt in 0..1) {
-                        delay(if (attempt == 0) 1_200 else 1_500)
-                        extra = withTimeoutOrNull(8_000) {
-                            runCatching { caiyun?.loadHistory(city.id) }.getOrNull()
-                        }.orEmpty()
-                        if (extra.isNotEmpty()) break
-                    }
-                    if (extra.isNotEmpty()) historyStore.merge(extra)
-                }
-                val past = historyStore.past(nowKey, 2)
-                if (past.isEmpty()) {
-                    hourly
-                } else {
-                    (past + hourly)
-                        .filter { it.timeKey.isNotBlank() }
-                        .distinctBy { it.timeKey }
-                        .sortedBy { it.timeKey }
-                        .take(24)
-                }
-            } else {
-                hourly
-            }
-
+            // 原版 24h 图表的 `a1.H` 只来自接口的 `hourfc`（当前小时起），不拼历史；
+            // 时间轴第一列就是当前小时。
             val qDaily = dailyDeferred.await()
             val qDaily30 = daily30Deferred.await()
             // 彩云当日高低温与 24h 同源；只覆盖今天，15d 其余日期仍用和风（彩云免费档
@@ -132,7 +99,7 @@ class WeatherRepository(
             WeatherSnapshot(
                 city = city,
                 now = now,
-                hourly = withHistory,
+                hourly = hourly,
                 daily = mergeToday(qDaily),
                 daily30 = mergeToday(qDaily30),
                 indices = indicesDeferred.await(),

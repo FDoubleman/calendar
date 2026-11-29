@@ -344,7 +344,6 @@ class QWeatherClient(
                 icon = icon.orEmpty(),
                 pop = pop?.toIntOrNull() ?: 0,
                 windScale = windScale.orEmpty(),
-                timeKey = time.take(13),
             )
         }
     }

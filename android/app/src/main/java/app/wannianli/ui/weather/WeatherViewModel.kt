@@ -14,7 +14,6 @@ import androidx.lifecycle.viewModelScope
 import app.wannianli.BuildConfig
 import app.wannianli.weather.CaiyunClient
 import app.wannianli.weather.City
-import app.wannianli.weather.HourlyHistoryStore
 import app.wannianli.weather.QWeatherClient
 import app.wannianli.weather.WeatherRepository
 import app.wannianli.weather.WeatherSnapshot
@@ -62,12 +61,6 @@ class WeatherViewModel(app: Application) : AndroidViewModel(app) {
         writeRaw = { raw -> prefs.edit().putString(KEY_SNAPSHOT, raw).apply() },
     )
 
-    /** 24h 时间轴的历史小时缓存（补过去 2 小时；最多 48 条）。 */
-    private val hourlyHistory = HourlyHistoryStore(
-        readRaw = { prefs.getString(KEY_HOURLY_HISTORY, null) },
-        writeRaw = { raw -> prefs.edit().putString(KEY_HOURLY_HISTORY, raw).apply() },
-    )
-
     private val qweather = QWeatherClient(
         key = BuildConfig.QWEATHER_KEY,
         baseUrl = BuildConfig.QWEATHER_HOST,
@@ -85,7 +78,6 @@ class WeatherViewModel(app: Application) : AndroidViewModel(app) {
     private val repository = WeatherRepository(
         client = qweather,
         caiyun = caiyun,
-        historyStore = hourlyHistory,
         store = store,
     )
 
@@ -374,7 +366,6 @@ class WeatherViewModel(app: Application) : AndroidViewModel(app) {
     private companion object {
         const val KEY_CITIES = "cities"
         const val KEY_SNAPSHOT = "snapshot"
-        const val KEY_HOURLY_HISTORY = "hourly_history"
         const val KEY_ID = "city_id"
         const val KEY_NAME = "city_name"
         const val KEY_ADM1 = "city_adm1"
