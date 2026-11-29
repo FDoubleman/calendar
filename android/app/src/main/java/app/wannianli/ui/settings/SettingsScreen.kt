@@ -202,6 +202,7 @@ private fun SettingRow(
     title: String,
     startPad: androidx.compose.ui.unit.Dp? = null,
     yOffset: androidx.compose.ui.unit.Dp = 0.dp,
+    trailingText: String? = null,
     onClick: () -> Unit,
 ) {
     Row(
@@ -225,10 +226,22 @@ private fun SettingRow(
             modifier = Modifier.offset(y = (-0.86).dp),
         )
         Spacer(Modifier.weight(1f))
+        if (trailingText != null) {
+            Text(
+                trailingText,
+                fontSize = 13.sp,
+                letterSpacing = 1.2.sp,
+                color = Color(0xFF999999),
+                modifier = Modifier.offset(y = (-1.14).dp),
+            )
+            Spacer(Modifier.width(4.dp))
+        }
         Image(
             painter = painterResource(R.drawable.arrow_gray),
             contentDescription = null,
-            modifier = Modifier.size(11.dp),
+            modifier = Modifier
+                .size(13.dp)
+                .offset(y = (-0.3).dp),
         )
     }
 }
@@ -471,7 +484,11 @@ private fun SystemSettingsContentV2() {
             SettingRow("天气设置") { info = "天气数据来自和风天气，默认跟随定位城市。" }
         }
         Spacer(Modifier.height(4.dp))
-        SettingRow("检查更新", yOffset = (-4).dp) { info = "当前已是最新版本 v${BuildConfig.VERSION_NAME}。" }
+        SettingRow(
+            "检查更新",
+            yOffset = (-4).dp,
+            trailingText = "当前版本${BuildConfig.VERSION_NAME}",
+        ) { info = "当前已是最新版本 v${BuildConfig.VERSION_NAME}。" }
         SettingRow("清除缓存", yOffset = 3.14.dp) {
             val ok = runCatching { context.cacheDir.deleteRecursively() }.getOrDefault(false)
             Toast.makeText(context, if (ok) "缓存已清除" else "清除失败", Toast.LENGTH_SHORT).show()
