@@ -668,11 +668,12 @@ private fun AqiTag(aqi: Int, category: String) {
     val label = DailyForecast.AQI_LABELS.getOrElse(level) { category }
     Box(
         modifier = Modifier
+            .offset(y = (-1.14).dp)
             .height(17.dp)
             .widthIn(min = 30.dp)
             .clip(RoundedCornerShape(5.dp))
             .background(WeatherArt.aqiColor(level))
-            .padding(horizontal = 4.dp),
+            .padding(horizontal = 4.86.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(
