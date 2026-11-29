@@ -1,6 +1,7 @@
 package app.wannianli.ui.weather
 
 import android.content.Context
+import android.view.Gravity
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
@@ -162,39 +163,22 @@ internal fun Daily15Card(snapshot: WeatherSnapshot, onOpenDay: (DailyForecast) -
             .background(WP.card),
     ) {
         Spacer(Modifier.height(12.dp))
-        Box(
-            Modifier.padding(start = 12.dp).height(25.dp),
-            contentAlignment = Alignment.CenterStart,
-        ) {
-            BaselineText(
-                text = "15日预报",
-                style = TextStyle(
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = WP.text,
-                    platformStyle = PlatformTextStyle(includeFontPadding = false),
-                ),
-                includeFontPadding = false,
-                // 原版标题 TextView 是 height=25dp + gravity=center_vertical + padding=false；
-                // 实测 Compose 会先高 8px，补 2dp（真机同字号对照墨迹 +11 → +11）。
-                adjust = 2.dp,
-            )
-        }
+        AndroidTextView(
+            text = "15日预报",
+            sizeSp = 18f,
+            color = WP.text,
+            bold = true,
+            includeFontPadding = false,
+            gravity = Gravity.CENTER_VERTICAL,
+            heightDp = 25.dp,
+            modifier = Modifier.padding(start = 12.dp),
+        )
         Spacer(Modifier.height(12.dp))
         Box(Modifier.fillMaxWidth().height(itemH)) {
             Box(Modifier.fillMaxWidth().height(itemH).horizontalScroll(scroll)) {
                 // 官方 `layout` 的 paddingStart/End = 5dp，列宽仍按整屏 / 6 计算
                 Box(Modifier.width(totalW + 10.dp).height(itemH).padding(horizontal = 5.dp)) {
                     Box(Modifier.width(totalW).height(itemH)) {
-                        TrendCurve(
-                            days = days,
-                            todayIndex = todayIndex,
-                            colWpx = colWpx.toFloat(),
-                            modifier = Modifier
-                                .offset(y = curveTop)
-                                .width(totalW)
-                                .height(165.dp),
-                        )
                         Row(Modifier.fillMaxSize()) {
                             days.forEachIndexed { index, day ->
                                 TrendColumn(
@@ -208,6 +192,17 @@ internal fun Daily15Card(snapshot: WeatherSnapshot, onOpenDay: (DailyForecast) -
                                 )
                             }
                         }
+                        // 原版 RelativeLayout 里 linearLayout1（列）先加、temperatureView1（曲线）后加，
+                        // 曲线画在列之上；这里必须放在 Row 之后，否则「今天」列的渐变背景会盖住折线。
+                        TrendCurve(
+                            days = days,
+                            todayIndex = todayIndex,
+                            colWpx = colWpx.toFloat(),
+                            modifier = Modifier
+                                .offset(y = curveTop)
+                                .width(totalW)
+                                .height(165.dp),
+                        )
                     }
                 }
             }
@@ -360,9 +355,22 @@ private fun TrendColumn(
             modifier = Modifier.size(30.dp).alpha(if (pre) 0.6f else 1f),
         )
         Spacer(Modifier.height(3.dp))
-        TrendText(truncateWeather(day.textDay), 14.sp, mainColor, T_TEXT_H, bold = true)
+        // 原版 text_3/text_4 是 TextView + bold；Compose 粗体在 vivo 上偏重 28%，改用原生 TextView
+        AndroidTextView(
+            text = truncateWeather(day.textDay),
+            sizeSp = 14f,
+            color = mainColor,
+            bold = true,
+            heightDp = T_TEXT_H,
+        )
         Spacer(Modifier.height(185.dp))
-        TrendText(truncateWeather(day.textNight), 14.sp, mainColor, T_TEXT_H, bold = true)
+        AndroidTextView(
+            text = truncateWeather(day.textNight),
+            sizeSp = 14f,
+            color = mainColor,
+            bold = true,
+            heightDp = T_TEXT_H,
+        )
         Spacer(Modifier.height(4.dp))
         Image(
             painter = painterResource(WeatherArt.icon(day.iconNight, true)),
@@ -374,27 +382,12 @@ private fun TrendColumn(
         TrendText(windLevelText(day.windScaleDay), 12.sp, windColor, T_WIND_H)
         if (hasAqi && day.aqi >= 0) {
             Spacer(Modifier.height(5.dp))
-            Box(
-                Modifier
-                    .width(32.dp)
-                    .height(T_BADGE_H)
-                    .clip(RoundedCornerShape(5.dp))
-                    .background(aqiColor(day.aqiLevel)),
-                contentAlignment = Alignment.Center,
-            ) {
-                BaselineText(
-                    text = day.aqiLabel,
-                    style = TextStyle(
-                        fontSize = 10.sp,
-                        color = Color.White,
-                        platformStyle = PlatformTextStyle(includeFontPadding = true),
-                    ),
-                    includeFontPadding = true,
-                    maxLines = 1,
-                    // 原版 tv_text 是「TextView 本体 = 徽标」，gravity=center；实测墨迹再下移 2px
-                    adjust = 0.6.dp,
-                )
-            }
+            AqiBadgeView(
+                level = day.aqiLevel,
+                label = day.aqiLabel,
+                height = T_BADGE_H,
+                width = 32.dp,
+            )
         }
     }
 }

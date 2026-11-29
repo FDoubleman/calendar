@@ -26,6 +26,8 @@ class WeatherRepository(
     private val cacheTtlMillis: Long = DEFAULT_TTL,
     private val clock: () -> Long = { System.currentTimeMillis() },
     private val store: WeatherStore? = null,
+    /** 原版接口：只用来补齐 `forecast15[i].aqi`（16 天）；失败时回退和风 5 日。 */
+    private val etouch: EtouchWeatherClient? = null,
 ) {
     companion object {
         const val DEFAULT_TTL = 10 * 60 * 1000L
@@ -80,6 +82,14 @@ class WeatherRepository(
                     runCatching { client.airDaily(city.id) }.getOrDefault(emptyMap())
                 } ?: emptyMap()
             }
+            // 原版 forecast15 的逐日 AQI（16 天，含昨天）；失败回退和风 5 日。
+            val etouchAqiDeferred = async {
+                etouch?.let {
+                    withTimeoutOrNull(5_000) {
+                        runCatching { it.aqiByDate(city.id, today) }.getOrDefault(emptyMap())
+                    }
+                } ?: emptyMap()
+            }
             val yesterdayDeferred = async {
                 val storeHit = yesterdayFromStore(stored, yesterdayDate)
                 if (storeHit != null) return@async storeHit
@@ -124,11 +134,21 @@ class WeatherRepository(
             }
 
             val airDaily = airDailyDeferred.await()
+            val etouchAqi = etouchAqiDeferred.await()
 
-            /** 原版每天一个 AQI；和风只有前 5 天，缺的保持 -1（徽标 GONE）。 */
+            /**
+             * 逐日 AQI：原版 forecast15（etouch）覆盖 16 天；拿不到时回退和风 5 日，
+             * 再拿不到就保持 -1（徽标 GONE，与原版空值分支一致）。
+             */
             fun withAqi(list: List<DailyForecast>): List<DailyForecast> =
-                if (airDaily.isEmpty()) list
-                else list.map { d -> airDaily[d.date]?.let { a -> d.copy(aqi = a) } ?: d }
+                if (airDaily.isEmpty() && etouchAqi.isEmpty()) {
+                    list
+                } else {
+                    list.map { d ->
+                        val a = etouchAqi[d.date] ?: airDaily[d.date]
+                        if (a != null) d.copy(aqi = a) else d
+                    }
+                }
 
             WeatherSnapshot(
                 city = city,
@@ -140,7 +160,9 @@ class WeatherRepository(
                 air = caiyunWeather?.air ?: airDeferred.await(),
                 warnings = warnDeferred.await(),
                 updateTimeMillis = clock(),
-                yesterday = yesterdayDeferred.await(),
+                yesterday = yesterdayDeferred.await()?.let { y ->
+                    etouchAqi[y.date]?.let { y.copy(aqi = it) } ?: y
+                },
             )
         }
         cache[city.id] = Entry(snapshot, clock())

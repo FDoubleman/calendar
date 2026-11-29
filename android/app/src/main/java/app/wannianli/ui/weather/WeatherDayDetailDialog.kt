@@ -158,23 +158,13 @@ internal fun WeatherDayDetailDialog(day: DailyForecast, onDismiss: () -> Unit) {
                 }
                 if (day.aqi >= 0) {
                     Spacer(Modifier.width(6.dp))
-                    Box(
-                        modifier = Modifier
-                            .height(17.dp)
-                            .widthIn(min = 27.dp)
-                            .clip(RoundedCornerShape(5.dp))
-                            .background(aqiColor(day.aqiLevel))
-                            .padding(horizontal = 4.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        BaselineText(
-                            text = day.aqiLabel,
-                            style = DlgAqiStyle,
-                            includeFontPadding = true,
-                            maxLines = 1,
-                            factor = 0.5f,
-                        )
-                    }
+                    AqiBadgeView(
+                        level = day.aqiLevel,
+                        label = day.aqiLabel,
+                        height = 17.dp,
+                        minWidth = 27.dp,
+                        paddingHorizontal = 4.dp,
+                    )
                 }
             }
 

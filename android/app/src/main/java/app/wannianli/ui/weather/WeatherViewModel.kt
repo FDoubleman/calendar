@@ -14,6 +14,7 @@ import androidx.lifecycle.viewModelScope
 import app.wannianli.BuildConfig
 import app.wannianli.weather.CaiyunClient
 import app.wannianli.weather.City
+import app.wannianli.weather.EtouchWeatherClient
 import app.wannianli.weather.QWeatherClient
 import app.wannianli.weather.WeatherRepository
 import app.wannianli.weather.WeatherSnapshot
@@ -79,6 +80,8 @@ class WeatherViewModel(app: Application) : AndroidViewModel(app) {
         client = qweather,
         caiyun = caiyun,
         store = store,
+        // 仅用于补齐原版 forecast15 的逐日 AQI（16 天）；失败回退和风 5 日。
+        etouch = EtouchWeatherClient(),
     )
 
     private val initialCity = loadCity()
