@@ -213,7 +213,7 @@ internal class WeatherLifeDialog(
         // 同设备实测：同字号/同字重的原生 TextView，本项目的标题基线比原版低 9px、
         // 正文低 3px（字形宽度/像素量完全一致，仅基线差）。用 translationY 校正墨迹，
         // 不动布局高度（行高保持 TextView 自然行距，与原版 4 行高度一致）。
-        titleView.translationY = -dp(2.57f).toFloat()
+        titleView.translationY = -dp(0.28f).toFloat()
         contentView.translationY = -dp(0.86f).toFloat()
         // 原版主题的正文 TextAppearance 带 0.01em 字距（同文案逐行墨迹宽度实测
         // 比本项目宽 ~1.8%）；标题显式 sans-serif-medium 无此字距，逐像素一致。
