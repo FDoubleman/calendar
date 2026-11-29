@@ -1,5 +1,6 @@
 package app.wannianli.ui.search
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -34,13 +35,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.wannianli.R
 import app.wannianli.AppContainer
 import app.wannianli.data.Schedule
 import app.wannianli.data.ScheduleRepository
@@ -141,13 +145,22 @@ fun SearchScreen(
                 .background(Color.White)
                 .statusBarsPadding()
                 .height(56.dp)
-                .padding(start = 6.dp, end = 0.dp),
+                .padding(start = 3.dp, end = 0.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(
                 modifier = Modifier.size(40.dp).clip(CircleShape).clickable(onClick = onBack),
                 contentAlignment = Alignment.Center,
-            ) { Text("‹", color = Color(0xFF222222), fontSize = 20.sp) }
+            ) {
+                Image(
+                    painter = painterResource(R.drawable.icon_back),
+                    contentDescription = "返回",
+                    colorFilter = ColorFilter.tint(Color(0xFF222222)),
+                    modifier = Modifier
+                        .size(30.5.dp)
+                        .offset(y = (-4.86).dp),
+                )
+            }
             Spacer(Modifier.width(4.dp))
             Box(
                 modifier = Modifier
