@@ -464,6 +464,7 @@ private fun SystemSettingsContentV2() {
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .background(Color(0xFFF5F5F5))
             .verticalScroll(rememberScrollState()),
     ) {
         SettingsCard {
@@ -483,18 +484,18 @@ private fun SystemSettingsContentV2() {
         SettingsCard {
             SettingRow("天气设置") { info = "天气数据来自和风天气，默认跟随定位城市。" }
         }
-        Spacer(Modifier.height(4.dp))
-        SettingRow(
-            "检查更新",
-            yOffset = (-4).dp,
-            trailingText = "当前版本${BuildConfig.VERSION_NAME}",
-        ) { info = "当前已是最新版本 v${BuildConfig.VERSION_NAME}。" }
-        SettingRow("清除缓存", yOffset = 3.14.dp) {
-            val ok = runCatching { context.cacheDir.deleteRecursively() }.getOrDefault(false)
-            Toast.makeText(context, if (ok) "缓存已清除" else "清除失败", Toast.LENGTH_SHORT).show()
-        }
-        Spacer(Modifier.height(4.dp))
-        SettingsCard {
+        Column(Modifier.fillMaxWidth().background(Color.White)) {
+            Spacer(Modifier.height(4.dp))
+            SettingRow(
+                "检查更新",
+                yOffset = (-4).dp,
+                trailingText = "当前版本${BuildConfig.VERSION_NAME}",
+            ) { info = "当前已是最新版本 v${BuildConfig.VERSION_NAME}。" }
+            SettingRow("清除缓存", yOffset = 3.14.dp) {
+                val ok = runCatching { context.cacheDir.deleteRecursively() }.getOrDefault(false)
+                Toast.makeText(context, if (ok) "缓存已清除" else "清除失败", Toast.LENGTH_SHORT).show()
+            }
+            Spacer(Modifier.height(4.dp))
             SettingRow("隐私设置", yOffset = (-0.57).dp) { info = PRIVACY_TEXT }
         }
         Spacer(Modifier.height(20.dp))
