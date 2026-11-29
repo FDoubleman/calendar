@@ -213,7 +213,7 @@ private fun SettingRow(
         Text(
             title,
             fontSize = 17.sp,
-            letterSpacing = 0.15.sp,
+            letterSpacing = 0.28.sp,
             color = Color(0xFF222222),
             textAlign = TextAlign.Start,
             style = TextStyle(
