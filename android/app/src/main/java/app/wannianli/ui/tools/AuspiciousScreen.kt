@@ -18,14 +18,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -92,22 +88,23 @@ private val YIJI_GROUPS = listOf(
 
 @Composable
 fun AuspiciousScreen(
+    isYi: Boolean,
+    onSelectYi: (Boolean) -> Unit,
+    scrollState: androidx.compose.foundation.ScrollState,
     onBack: () -> Unit,
     onOpenChooseDay: (item: String, isYi: Boolean) -> Unit,
 ) {
-    var isYi by remember { mutableStateOf(true) }
-
     Column(Modifier.fillMaxSize().background(CPageBg)) {
         QueryYiJiTopBar(
             isYi = isYi,
             onBack = onBack,
-            onSelect = { isYi = it },
+            onSelect = onSelectYi,
         )
 
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .verticalScroll(rememberScrollState()),
+                .verticalScroll(scrollState),
         ) {
             YIJI_GROUPS.forEach { group ->
                 Row(

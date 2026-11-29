@@ -47,6 +47,7 @@ import androidx.compose.ui.unit.dp
 import app.wannianli.lunar.SolarDate
 import app.wannianli.ui.Route
 import app.wannianli.ui.Tab
+import app.wannianli.ui.FestivalOrigin
 import app.wannianli.ui.almanac.AlmanacScreen
 import app.wannianli.ui.almanac.BaihuaScreen
 import app.wannianli.ui.auth.LoginScreen
@@ -144,6 +145,9 @@ private fun AppRoot() {
     val festivalPublicState = rememberLazyListState()
     val festivalTermState = rememberLazyListState()
     val festivalHolidayState = rememberLazyListState()
+    // 查吉日页的宜/忌 Tab 与滚动位置：进三级吉日结果页再返回时保持原状（R40.6）。
+    var auspiciousIsYi by remember { mutableStateOf(true) }
+    val auspiciousScroll = rememberScrollState()
     val weatherVm: WeatherViewModel = viewModel()
     val weatherState by weatherVm.state.collectAsStateWithLifecycle()
 
@@ -196,7 +200,10 @@ private fun AppRoot() {
                                 onOpenWeather = { tab = Tab.WEATHER },
                                 onOpenAuspicious = { route = Route.Auspicious },
                                 onOpenFestivalList = { route = Route.FestivalList },
-                                onOpenFestival = { name, d -> date = d; route = Route.Festival(name, d) },
+                                onOpenFestival = { name, d ->
+                                    date = d
+                                    route = Route.Festival(name, d, FestivalOrigin.CALENDAR)
+                                },
                                 onOpenDateCalc = { route = Route.DateCalc },
                                 onOpenCompass = { route = Route.Compass },
                                 onWellness = { route = Route.Wellness },
@@ -279,7 +286,12 @@ private fun AppRoot() {
 
         is Route.Festival -> {
             val back: () -> Unit = {
-                route = if (current.fromList) Route.FestivalList else Route.Day(current.date)
+                route = when (current.origin) {
+                    FestivalOrigin.LIST -> Route.FestivalList
+                    FestivalOrigin.CALENDAR -> Route.Tabs
+                    FestivalOrigin.SEARCH -> Route.Search
+                    FestivalOrigin.DAY -> Route.Day(current.date)
+                }
             }
             BackHandler { back() }
             FestivalDetailScreen(
@@ -310,6 +322,9 @@ private fun AppRoot() {
         Route.Auspicious -> {
             BackHandler { route = Route.Tabs }
             AuspiciousScreen(
+                isYi = auspiciousIsYi,
+                onSelectYi = { auspiciousIsYi = it },
+                scrollState = auspiciousScroll,
                 onBack = { route = Route.Tabs },
                 onOpenChooseDay = { term, isYi -> route = Route.ChooseDay(term, isYi) },
             )
@@ -372,7 +387,10 @@ private fun AppRoot() {
             BackHandler { route = Route.Tabs }
             SearchScreen(
                 onBack = { route = Route.Tabs },
-                onOpenFestival = { name, d -> date = d; route = Route.Festival(name, d) },
+                onOpenFestival = { name, d ->
+                    date = d
+                    route = Route.Festival(name, d, FestivalOrigin.SEARCH)
+                },
                 onOpenDate = { d -> date = d; route = Route.Day(d) },
                 onOpenSchedule = { route = Route.Schedule() },
             )
@@ -400,7 +418,7 @@ private fun AppRoot() {
                 onBack = { route = Route.Tabs },
                 onOpenFestival = { name, d ->
                     date = d
-                    route = Route.Festival(name, d, fromList = true)
+                    route = Route.Festival(name, d, FestivalOrigin.LIST)
                 },
                 selectedTab = festivalTab,
                 onSelectTab = { festivalTab = it },

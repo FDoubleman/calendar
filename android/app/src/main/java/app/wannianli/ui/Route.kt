@@ -14,8 +14,8 @@ sealed interface Route {
     data class Festival(
         val name: String,
         val date: SolarDate,
-        /** true = 从「节日与节气」列表进入，返回时回到列表（并保留 Tab/滚动位置）。 */
-        val fromList: Boolean = false,
+        /** 详情页返回目标：日页 / 节日节气列表 / 日历首页 / 搜索。 */
+        val origin: FestivalOrigin = FestivalOrigin.DAY,
     ) : Route
     data class Shichen(val date: SolarDate) : Route
     data object Compass : Route
@@ -43,6 +43,9 @@ sealed interface Route {
     /** 底部四个 Tab 之上的二级页面入口。 */
     data object AddEntry : Route
 }
+
+/** 节日详情页的来源，决定返回键回到哪一页。 */
+enum class FestivalOrigin { DAY, LIST, CALENDAR, SEARCH }
 
 /** 底部四个 Tab（与官方一致：日历 / 黄历 / 天气 / 我的）。 */
 enum class Tab(val label: String) {
