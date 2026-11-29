@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -26,6 +27,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
@@ -47,6 +49,7 @@ import androidx.compose.ui.unit.dp
 import app.wannianli.lunar.SolarDate
 import app.wannianli.ui.Route
 import app.wannianli.ui.Tab
+import app.wannianli.ui.TabAudio
 import app.wannianli.ui.FestivalOrigin
 import app.wannianli.ui.almanac.AlmanacScreen
 import app.wannianli.ui.almanac.BaihuaScreen
@@ -187,7 +190,9 @@ private fun AppRoot() {
             // 白底带上沿。因此 tab 栏顶部那 10dp 透明区透出的是**页面内容**（真机 2527–2561px），
             // 不是 Activity 背景。R29 修正：这里改成内容铺满 + tab 栏底部叠加，内容区高度
             // 由「白底带 50dp + 导航栏」预留，和官方内容区结束于 2562px 完全一致。
-            val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+            // 官方按旧版 18dp 导航栏高度布局（真机 63px）；3 键导航 84px 时白底被
+            // 系统导航栏盖住底部 21px，与原版一致。不能用当前 insets（84px）。
+            val navBottom = 18.dp
             Box(Modifier.fillMaxSize()) {
                 Column(Modifier.fillMaxSize()) {
                     Box(Modifier.weight(1f)) {
@@ -255,6 +260,11 @@ private fun AppRoot() {
                 AppTabBar(
                     current = tab,
                     onSelect = { tab = it },
+                    onToggleAudio = {
+                        val detail = AppContainer.almanac.detailOf(date)
+                        val text = "农历${detail.day.lunarDisplay}。宜${detail.yi.joinToString("，")}。忌${detail.ji.joinToString("，")}。"
+                        TabAudio.toggle(context, text)
+                    },
                     modifier = Modifier.align(Alignment.BottomCenter),
                 )
             }
@@ -479,14 +489,15 @@ private val Tab.labelSelected: Int
 private fun AppTabBar(
     current: Tab,
     onSelect: (Tab) -> Unit,
+    onToggleAudio: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     // 官方 tab_line_view 写死 1px（物理像素，不是 dp）：换算成 dp 才能保持 1 像素。
     val density = LocalDensity.current
     val hairline = with(density) { (1f / this.density).dp }
-    // 官方窗口不含导航栏（非 edge-to-edge），导航栏区域由系统铺白；本 App 是 edge-to-edge，
-    // 所以在 Tab 下方补同样颜色的导航栏高度，保证白底带仍在导航栏之上、总高与官方一致。
-    val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    // 官方按旧版 18dp 导航栏高度布局（真机 63px）；3 键导航 84px 时白底被系统导航栏
+    // 盖住底部 21px，与原版一致。不能用当前 insets（84px），否则整条 Tab 栏上移 21px。
+    val navBottom = 18.dp
     val dark = AppColor.isDark
 
     Column(modifier.fillMaxWidth()) {
@@ -510,46 +521,85 @@ private fun AppTabBar(
                     .background(AppColor.CardBg),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Tab.entries.forEach { item ->
-                    val selected = item == current
-                    val interaction = remember { MutableInteractionSource() }
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxHeight()
-                            .selectable(
-                                selected = selected,
-                                interactionSource = interaction,
-                                indication = null,
-                                role = Role.Tab,
-                                onClick = { onSelect(item) },
-                            ),
-                        contentAlignment = Alignment.Center,
-                    ) {
+                val slots = listOf(Tab.CALENDAR, Tab.ALMANAC, null, Tab.WEATHER, Tab.MINE)
+                slots.forEach { item ->
+                    if (item == null) {
+                        // 官方 `layout_main_tab_audio_player.xml`：36dp 圆形封面 + 20dp 播放
+                        // 图标，播放中换成 41dp 暂停按钮（`ivCurrentTabAudioPlay`）。
+                        val interaction = remember { MutableInteractionSource() }
                         Box(
                             modifier = Modifier
-                                .size(AppDimen.TabPillWidth, AppDimen.TabPillHeight)
-                                .clip(RoundedCornerShape(AppDimen.TabPillRadius))
-                                .background(if (selected) AppColor.Primary else Color.Transparent),
+                                .weight(1f)
+                                .fillMaxHeight()
+                                .selectable(
+                                    selected = false,
+                                    interactionSource = interaction,
+                                    indication = null,
+                                    role = Role.Tab,
+                                    onClick = onToggleAudio,
+                                ),
+                            contentAlignment = Alignment.BottomCenter,
+                        ) {
+                            if (TabAudio.playing) {
+                                Image(
+                                    painter = painterResource(R.drawable.ic_tabbar_btn_pause),
+                                    contentDescription = "暂停",
+                                    modifier = Modifier
+                                        .padding(bottom = 5.dp)
+                                        .size(41.dp),
+                                )
+                            } else {
+                                Image(
+                                    painter = painterResource(R.drawable.tab_audio_cover),
+                                    contentDescription = "听日历",
+                                    modifier = Modifier
+                                        .padding(bottom = 7.dp)
+                                        .size(36.dp)
+                                        .clip(CircleShape),
+                                )
+                            }
+                        }
+                    } else {
+                        val selected = item == current
+                        val interaction = remember { MutableInteractionSource() }
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
+                                .selectable(
+                                    selected = selected,
+                                    interactionSource = interaction,
+                                    indication = null,
+                                    role = Role.Tab,
+                                    onClick = { onSelect(item) },
+                                ),
                             contentAlignment = Alignment.Center,
                         ) {
-                            Image(
-                                painter = painterResource(
-                                    if (selected) item.labelSelected else item.labelNormal
-                                ),
-                                contentDescription = item.label,
-                                modifier = Modifier.size(
-                                    AppDimen.TabLabelWidth,
-                                    AppDimen.TabLabelHeight,
-                                ),
-                                contentScale = ContentScale.Fit,
-                                // 位图普通态是 #333333；深色模式下整体提亮，保持可读性。
-                                colorFilter = if (!selected && dark) {
-                                    ColorFilter.tint(AppColor.TextPrimary)
-                                } else {
-                                    null
-                                },
-                            )
+                            Box(
+                                modifier = Modifier
+                                    .size(AppDimen.TabPillWidth, AppDimen.TabPillHeight)
+                                    .clip(RoundedCornerShape(AppDimen.TabPillRadius))
+                                    .background(if (selected) AppColor.Primary else Color.Transparent),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Image(
+                                    painter = painterResource(
+                                        if (selected) item.labelSelected else item.labelNormal
+                                    ),
+                                    contentDescription = item.label,
+                                    modifier = Modifier.size(
+                                        AppDimen.TabLabelWidth,
+                                        AppDimen.TabLabelHeight,
+                                    ),
+                                    contentScale = ContentScale.Fit,
+                                    // 位图普通态是 #333333；深色模式下整体提亮，保持可读性。
+                                    colorFilter = if (!selected && dark) {
+                                        ColorFilter.tint(AppColor.TextPrimary)
+                                    } else {
+                                        null
+                                    },
+                                )
+                            }
                         }
                     }
                 }

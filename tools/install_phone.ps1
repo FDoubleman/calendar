@@ -144,7 +144,21 @@ function Tap-InstallDialog([string]$adb, [string]$serial) {
     return $false
 }
 
+function Wake-Device([string]$adb, [string]$serial) {
+    & $adb -s $serial shell input keyevent KEYCODE_WAKEUP 2>&1 | Out-Null
+    & $adb -s $serial shell wm dismiss-keyguard 2>&1 | Out-Null
+    & $adb -s $serial shell input keyevent 82 2>&1 | Out-Null
+    Start-Sleep -Seconds 1
+    $focus = (& $adb -s $serial shell dumpsys window 2>&1 | Select-String -Pattern "mCurrentFocus" | Select-Object -First 1)
+    if ($focus -match "NotificationShade|Keyguard") {
+        Write-Log "检测到锁屏/通知栏，尝试关闭"
+        & $adb -s $serial shell input swipe 630 2300 630 600 200 2>&1 | Out-Null
+        Start-Sleep -Seconds 1
+    }
+}
+
 function Install-WithPm([string]$adb, [string]$serial, [string]$apkPath) {
+    Wake-Device $adb $serial
     Write-Log "方式1：push + pm install（自动处理 vivo 确认弹窗）"
     $remote = "/data/local/tmp/wnl_install_$(Get-Random).apk"
     & $adb -s $serial push $apkPath $remote 2>&1 | Out-Null
@@ -211,7 +225,7 @@ function Open-Weather([string]$adb, [string]$serial) {
     $w = [int]$sizeLine.Matches[0].Groups[1].Value
     $h = [int]$sizeLine.Matches[0].Groups[2].Value
     # 底部四 Tab：天气在 62.5% 宽；Tab 中心在 93.8% 高（1260x2800 -> 787,2628）
-    $x = [int]($w * 0.625)
+    $x = [int]($w * 0.70)
     $y = [int]($h * 0.938)
     & $adb -s $serial shell input tap $x $y 2>&1 | Out-Null
     Start-Sleep -Seconds 6
