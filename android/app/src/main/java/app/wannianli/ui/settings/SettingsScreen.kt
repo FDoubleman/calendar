@@ -480,10 +480,11 @@ private fun SystemSettingsContentV2() {
             RowDivider()
             SettingRow("提醒设置") { info = "日程提醒默认提前 10 分钟；可在日程详情中修改。" }
         }
-        Spacer(Modifier.height(7.4.dp))
+        Spacer(Modifier.height(7.1.dp))
         SettingsCard {
             SettingRow("天气设置") { info = "天气数据来自和风天气，默认跟随定位城市。" }
         }
+        RowDivider()
         Column(Modifier.fillMaxWidth().background(Color.White)) {
             Spacer(Modifier.height(4.dp))
             SettingRow(
