@@ -552,7 +552,7 @@ private fun HeroSection(
                 modifier = Modifier.offset(x = 22.dp, y = 0.dp),
             )
             Row(
-                modifier = Modifier.offset(x = 22.dp, y = 82.dp),
+                modifier = Modifier.offset(x = 22.dp, y = 80.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
@@ -668,7 +668,7 @@ private fun AqiTag(aqi: Int, category: String) {
     val label = DailyForecast.AQI_LABELS.getOrElse(level) { category }
     Box(
         modifier = Modifier
-            .offset(y = (-1.14).dp)
+            .offset(y = 0.86.dp)
             .height(17.dp)
             .widthIn(min = 30.dp)
             .clip(RoundedCornerShape(5.dp))
