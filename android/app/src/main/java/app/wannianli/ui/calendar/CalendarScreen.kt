@@ -198,7 +198,10 @@ fun CalendarScreen(
         }
     }
 
-    Column(Modifier.fillMaxSize().background(Color(0xFFF7F7F7))) {
+    // R46：官方日历页列表容器 `layout_main_data_list.xml` 的 `OuterListView`
+    // `android:background="@color/color_f1f1f1"`（= #F1F1F1，由 `p0.java` 在日历模块 inflate）。
+    // 之前用 #F7F7F7，真机原版灰缝实测 (241,241,241)，中性灰不经显示滤镜，故按 #F1F1F1 修正。
+    Column(Modifier.fillMaxSize().background(if (AppColor.isDark) AppColor.PageBg else Color(0xFFF1F1F1))) {
         CalendarTopBar(
             year = shownYear,
             month = shownMonth,
@@ -224,9 +227,12 @@ fun CalendarScreen(
 
                 HorizontalPager(
                     state = pagerState,
+                    // R46：官方月历区是白底（`MyMonthView` 自绘在白底上）。之前只给星期行加了
+                    // `AppColor.CardBg`，320dp 的月格区仍露出页面灰底 `#F7F7F7`，与官方白底不符。
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(AppDimen.MonthAreaHeight),
+                        .height(AppDimen.MonthAreaHeight)
+                        .background(if (AppColor.isDark) AppColor.CardBg else Color.White),
                 ) { page ->
                     // 官方 `MyFlowViewHorizontal.scrollToCustom()`（jadx `common/MyFlowViewHorizontal.java:143-155`）：
                     // 拖动/回弹/滚动动画全程，旧页 alpha = 1 - 拖动比例、新页 alpha = 拖动比例；
@@ -266,31 +272,47 @@ fun CalendarScreen(
                 }
 
                 Column(Modifier.fillMaxWidth().heightIn(min = viewportHeight)) {
-                    // 摘要卡上边距 15dp = 官方月历页底部留白 10dp + 卡片自身 marginTop 5dp。
-                    // 证据：`VerticalPagerView.calculateTheValue()` 月历页高 = 320dp + 28dp
-                    // （星期行 18dp + 底部 10dp）；`life_timeline_almanac_weather_new.xml`
-                    // `life_content_layout` marginTop=5dp。本地月历区 = 18dp + 320dp，故留 15dp。
-                    // 真机 1260px@3.5x 实测：官方卡顶 1542px，本地原为 1498px（差 44px≈12.6dp）。
-                    Spacer(Modifier.height(15.dp))
-                    // 日期变化时按官方 ViewFlipper 方式左右平移切换（不是原地改文字）。
-                    AlmanacSummaryCardSwitcher(
-                        date = selectedDate,
-                        today = today,
-                        onOpen = onOpenDay,
-                        onOpenSchedule = onOpenSchedule,
-                    )
-                    // 摘要卡 ↔ 三小卡：官方 7dp = 三小卡行 marginTop 5dp + 列表项间隔 2dp。
-                    // （真机实测卡底 1884px → 小卡顶 1909px，25px≈7.1dp。）
-                    Spacer(Modifier.height(2.dp))
-                    MiniCardsRow(
-                        date = selectedDate,
-                        weather = weather,
-                        onOpenWeather = onOpenWeather,
-                        onOpenAuspicious = onOpenAuspicious,
-                        onWellness = onWellness,
-                    )
-                    // 三小卡行自带 10dp paddingBottom，官方下一张卡（实用工具）紧随其后。
-                    // （真机实测小卡底 2126px → 工具卡顶 2161px，35px≈10dp。）
+                    // R46：官方「摘要卡 + 三小卡」同处一块**通栏白底**上——不是各自独立的白卡浮在
+                    // 页面灰底上。证据：`view_home_weather_function_card.xml` 根节点
+                    // `ShapeFrameLayout` 的 `shape_solidColor=@color/white` + 底部圆角 12dp，
+                    // 其内才是 `llHomeBar`（marginLeft/Right 10dp、marginTop 5dp、高 62dp、
+                    // paddingBottom 10dp）；`life_timeline_almanac_weather_new.xml` 根也以白色为底。
+                    // 真机截图 `work/r46/orig_home.png`：卡外侧 x=5 在整个月历→三小卡区间恒为
+                    // (255,255,255)，白底在 y≈2160 以 12dp 圆角结束，随后才是 10dp 灰缝 + 工具卡。
+                    // 旧实现把三小卡直接铺在 #F7F7F7 上，卡外露灰，和原版差异明显。
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(bottomStart = 12.dp, bottomEnd = 12.dp))
+                            .background(if (AppColor.isDark) AppColor.CardBg else Color.White),
+                    ) {
+                        // 摘要卡上边距 15dp = 官方月历页底部留白 10dp + 卡片自身 marginTop 5dp。
+                        // 证据：`VerticalPagerView.calculateTheValue()` 月历页高 = 320dp + 28dp
+                        // （星期行 18dp + 底部 10dp）；`life_timeline_almanac_weather_new.xml`
+                        // `life_content_layout` marginTop=5dp。本地月历区 = 18dp + 320dp，故留 15dp。
+                        // 真机 1260px@3.5x 实测：官方卡顶 1542px，本地原为 1498px（差 44px≈12.6dp）。
+                        Spacer(Modifier.height(15.dp))
+                        // 日期变化时按官方 ViewFlipper 方式左右平移切换（不是原地改文字）。
+                        AlmanacSummaryCardSwitcher(
+                            date = selectedDate,
+                            today = today,
+                            onOpen = onOpenDay,
+                            onOpenSchedule = onOpenSchedule,
+                        )
+                        // 摘要卡 ↔ 三小卡：官方 7dp = 三小卡行 marginTop 5dp + 列表项间隔 2dp。
+                        // （真机实测卡底 1884px → 小卡顶 1909px，25px≈7.1dp。）
+                        Spacer(Modifier.height(2.dp))
+                        MiniCardsRow(
+                            date = selectedDate,
+                            weather = weather,
+                            onOpenWeather = onOpenWeather,
+                            onOpenAuspicious = onOpenAuspicious,
+                            onWellness = onWellness,
+                        )
+                    }
+                    // 官方 `layout_calendar_tools_card.xml` 自带 layout_marginTop=10dp；
+                    // 白底在 y≈2160 结束，工具卡顶 y≈2195（35px=10dp）。
+                    Spacer(Modifier.height(10.dp))
                     ToolsGrid(
                         onOpenFestivalList = onOpenFestivalList,
                         onOpenDateCalc = onOpenDateCalc,
@@ -1019,6 +1041,8 @@ private fun MiniCardsRow(
 ) {
     val shichen = remember { currentShichen() }
     // 官方 `view_home_weather_function_card.xml`：白底容器 + 顶部 5dp + 三卡 62dp + 底部 10dp。
+    // 白底由上层通栏容器绘制（R46），本行只负责内部间距；底部恢复官方的 10dp，
+    // 使白底在卡底之下再延伸 10dp 后才出现工具卡前的灰缝。
     // 卡宽：`HomeWeatherFunctionCardView.setDefaultWeights()`（jadx `:1776-1793`）在 2 个功能卡时
     // 天气槽 weight=2、功能区 weight=2（`Math.max(1f, count)`），即天气占整行一半、每个功能卡再平分
     // 另一半；功能槽自带 5dp 左边距（`item_home_function_slot.xml` layout_marginStart）。
@@ -1026,7 +1050,7 @@ private fun MiniCardsRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = 10.dp, end = 10.dp, top = 5.dp, bottom = 7.dp),
+            .padding(start = 10.dp, end = 10.dp, top = 5.dp, bottom = 10.dp),
     ) {
         WeatherMiniCard(Modifier.weight(1f), weather, onOpenWeather)
         Row(Modifier.weight(1f)) {
@@ -1283,15 +1307,19 @@ private fun ToolsGrid(
             .clip(RoundedCornerShape(AppDimen.CardRadius))
             .background(Color.White),
     ) {
-        Row(
+        // R46：官方标题是 25dp 高的 TextView（marginTop 12dp，文字垂直居中）；
+        // 「更多」是 44dp 高的 TextView 上下约束到标题顶/底（即比标题上下各溢出 9.5dp，
+        // 文字中心与标题中心对齐）。旧实现两者同处一条 44dp 行，标题行盒比原版低 9.5dp，
+        // 导致工具卡内部整体压低、与白底/灰缝对不上。这里拆成固定 25dp 的 Box。
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(start = 12.dp, end = 10.dp, top = 12.dp)
-                .height(44.dp),
-            verticalAlignment = Alignment.CenterVertically,
+                .height(25.dp),
         ) {
             Text(
                 "实用工具",
+                modifier = Modifier.align(Alignment.CenterStart),
                 style = TextStyle(
                     fontSize = 18.sp,
                     color = Color(0xFF222222),
@@ -1299,8 +1327,10 @@ private fun ToolsGrid(
                     platformStyle = NoFontPadding,
                 ),
             )
-            Spacer(Modifier.weight(1f))
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                modifier = Modifier.align(Alignment.CenterEnd).height(44.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 Text(
                     "更多",
                     style = TextStyle(

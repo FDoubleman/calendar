@@ -41,3 +41,6 @@ __pycache__/
 
 # 官方 APK 原始包（90MB，本地对照用，不入库）
 /中华万年历.apk
+
+# isolated git worktrees for concurrent rounds
+/.worktrees/
