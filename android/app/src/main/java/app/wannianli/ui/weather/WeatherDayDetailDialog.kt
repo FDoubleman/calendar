@@ -97,14 +97,8 @@ private val DlgButtonStyle = TextStyle(
     platformStyle = PlatformTextStyle(includeFontPadding = false),
 )
 
-/**
- * 弹窗文字额外下移 1.8dp。
- *
- * 弹窗里的 Text 都放在 `height`/`heightIn(min)` 的自动高度行盒里，Compose 的基线修正
- * 会把文字多抬 6–7px（对照：标题/日出/按钮 -7px、白天 -6px）；统一补回 1.8dp（3.5x = 6.3px），
- * 真机实测墨迹与 TextView 基线一致。
- */
-private val DLG_ADJUST = 1.8.dp
+// 弹窗文字基线系数：自动高度行盒里，Compose 与 TextView 的基线差按 0.5 倍修正
+// （Roboto 模拟器与 vivo Sans 真机实测都成立；见 BaselineText.factor）。
 
 @Composable
 internal fun WeatherDayDetailDialog(day: DailyForecast, onDismiss: () -> Unit) {
@@ -159,7 +153,7 @@ internal fun WeatherDayDetailDialog(day: DailyForecast, onDismiss: () -> Unit) {
                         text = "${day.date.month}月${day.date.day}日",
                         style = DlgTitleStyle,
                         includeFontPadding = false,
-                        adjust = DLG_ADJUST,
+                        factor = 0.5f,
                     )
                 }
                 if (day.aqi >= 0) {
@@ -178,7 +172,7 @@ internal fun WeatherDayDetailDialog(day: DailyForecast, onDismiss: () -> Unit) {
                             style = DlgAqiStyle,
                             includeFontPadding = true,
                             maxLines = 1,
-                            adjust = DLG_ADJUST,
+                            factor = 0.5f,
                         )
                     }
                 }
@@ -228,7 +222,7 @@ internal fun WeatherDayDetailDialog(day: DailyForecast, onDismiss: () -> Unit) {
                     text = "好的",
                     style = DlgButtonStyle,
                     includeFontPadding = false,
-                    adjust = DLG_ADJUST,
+                    factor = 0.5f,
                 )
             }
         }
@@ -261,7 +255,7 @@ private fun DayNightColumn(
                 text = label,
                 style = DlgLabelStyle,
                 includeFontPadding = false,
-                adjust = DLG_ADJUST,
+                factor = 0.5f,
             )
         }
         Spacer(Modifier.height(3.dp))
@@ -273,7 +267,7 @@ private fun DayNightColumn(
                 textAlign = TextAlign.Center,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
-                adjust = DLG_ADJUST,
+                factor = 0.5f,
             )
         }
         Spacer(Modifier.height(3.dp))
@@ -285,7 +279,7 @@ private fun DayNightColumn(
                 textAlign = TextAlign.Center,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
-                adjust = DLG_ADJUST,
+                factor = 0.5f,
             )
         }
         Spacer(Modifier.height(10.dp))
@@ -306,14 +300,14 @@ private fun DayNightColumn(
                     text = astroLabel,
                     style = DlgAstroStyle,
                     includeFontPadding = false,
-                    adjust = DLG_ADJUST,
+                    factor = 0.5f,
                 )
                 Spacer(Modifier.width(4.dp))
                 BaselineText(
                     text = astroValue,
                     style = DlgAstroStyle,
                     includeFontPadding = false,
-                    adjust = DLG_ADJUST,
+                    factor = 0.5f,
                 )
             }
         }

@@ -43,6 +43,8 @@ internal fun BaselineText(
     textAlign: TextAlign? = null,
     overflow: TextOverflow = TextOverflow.Clip,
     adjust: Dp = Dp.Unspecified,
+    fixedShift: Dp? = null,
+    factor: Float = 1f,
 ) {
     val density = LocalDensity.current
     val weight = style.fontWeight
@@ -75,9 +77,15 @@ internal fun BaselineText(
         overflow = overflow,
         textAlign = textAlign ?: TextAlign.Unspecified,
         onTextLayout = { result ->
-            // 修正量 = TextView 基线 − Compose 实际基线（+ 固定微调）
-            val extra = if (adjust != Dp.Unspecified) with(density) { adjust.toPx() } else 0f
-            val target = -(result.firstBaseline - wantBaseline) + extra
+            // factor：自动高度行盒（弹窗）里 Compose 与 TextView 的高度差会让基线差
+            // 表现为「计算差的一半」（Roboto/vivo Sans 实测都是 0.5 倍），
+            // 卡片固定行盒则用 1 倍。
+            val target = if (fixedShift != null) {
+                with(density) { fixedShift.toPx() }
+            } else {
+                val extra = if (adjust != Dp.Unspecified) with(density) { adjust.toPx() } else 0f
+                -(result.firstBaseline - wantBaseline) * factor + extra
+            }
             if (abs(shiftPx - target) > 0.01f) shiftPx = target
         },
     )
