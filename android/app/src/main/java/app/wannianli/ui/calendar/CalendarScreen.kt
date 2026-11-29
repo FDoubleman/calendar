@@ -888,12 +888,22 @@ private fun AlmanacSummaryCard(
                     Image(
                         painter = painterResource(R.drawable.home_summary_schedule),
                         contentDescription = null,
-                        modifier = Modifier.size(20.dp),
+                        modifier = Modifier.size(20.dp).offset(x = (-5.14).dp),
                     )
                     Spacer(Modifier.width(6.dp))
-                    Text("日程查询", fontSize = 14.sp, color = Color(0xFF5C423A))
+                    Text(
+                        "日程查询",
+                        fontSize = 14.sp,
+                        color = Color(0xFF5C423A),
+                        modifier = Modifier.offset(x = (-5.14).dp),
+                    )
                     Spacer(Modifier.width(4.dp))
-                    Text("›", fontSize = 14.sp, color = Color(0xFF5C423A))
+                    Text(
+                        "›",
+                        fontSize = 14.sp,
+                        color = Color(0xFF5C423A),
+                        modifier = Modifier.offset(x = (-4.dp)),
+                    )
                 }
             }
 
