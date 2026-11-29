@@ -64,6 +64,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
@@ -200,6 +201,8 @@ internal fun Daily15Card(snapshot: WeatherSnapshot, onOpenDay: (DailyForecast) -
                             days = days,
                             todayIndex = todayIndex,
                             colWpx = colWpx.toFloat(),
+                            scroll = scroll,
+                            viewportWidthPx = screenWpx.toFloat(),
                             modifier = Modifier
                                 .offset(y = curveTop)
                                 .width(totalW)
@@ -793,6 +796,8 @@ private fun TrendCurve(
     days: List<DailyForecast>,
     todayIndex: Int,
     colWpx: Float,
+    scroll: androidx.compose.foundation.ScrollState,
+    viewportWidthPx: Float,
     modifier: Modifier = Modifier,
 ) {
     val ctx = LocalContext.current
@@ -835,7 +840,12 @@ private fun TrendCurve(
         val lowCtrls = curveControls(lows, stepX, viewH)
 
         val n = days.size
+        val firstVisible = (scroll.value / stepX).toInt().coerceIn(0, n - 1)
+        val lastVisible = ((scroll.value + viewportWidthPx) / stepX).toInt().coerceIn(0, n - 1)
         for (i in 0 until n) {
+            if (i < firstVisible - 1) continue
+            if (i > lastVisible + 1) break
+            val inView = i in firstVisible..lastVisible
             val pre = todayIndex >= 0 && i < todayIndex
             if (i < n - 1) {
                 val lowPath = Path().apply {
@@ -865,6 +875,7 @@ private fun TrendCurve(
                     style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round),
                 )
             }
+            if (inView) {
             val textColor = trendCurveTextColor(pre)
             // 低温：红点 + 点下方 20dp 处的温度文案
             val red = if (pre) redPre else redNormal
@@ -898,6 +909,7 @@ private fun TrendCurve(
                     highs[i].y - textPianyi / 2f - highText.firstBaseline,
                 ),
             )
+            }
         }
     }
 }
@@ -1180,6 +1192,109 @@ private fun SeniorItem(
  * 注意：按用户要求，本卡不实现原版的「热门咨询」行（`hot_consult_layout`），
  * 宫格直接接在标题行下 4dp 处。
  */
+/**
+ * 生活服务 4×4 宫格：单 Canvas 绘制图标/数值/名称。
+ *
+ * 原实现 16 项 × 2 个 AndroidTextView = 32 个原生 View，外部 Column 每帧都会录制。
+ * 这里一次 Canvas 画完，只保留标题与「更多指数」两个轻量节点。
+ */
+@Composable
+private fun IndexGridCanvas(
+    items: List<LifeIndexItem>,
+    onPick: (LifeIndexItem) -> Unit,
+) {
+    if (items.isEmpty()) return
+    val ctx = LocalContext.current
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    val cellH = 95.dp
+    val iconSize = 36.dp
+    val iconPx = with(density) { iconSize.roundToPx() }
+    val gridWpx = with(density) {
+        (LocalConfiguration.current.screenWidthDp.dp - 28.dp).roundToPx()
+    }
+    val cellWpx = gridWpx / 4f
+    val maxTextW = (cellWpx - with(density) { 2.dp.toPx() }).toInt().coerceAtLeast(1)
+    val icons = remember(items) { items.map { drawableBitmap(ctx, LifeStyle.icon(it)) } }
+
+    val labels = remember(items, gridWpx, AppColor.isDark) {
+        val valueStyle = TextStyle(
+            fontSize = 14.sp,
+            color = WP.text4,
+            platformStyle = PlatformTextStyle(includeFontPadding = false),
+        )
+        val labelStyle = TextStyle(
+            fontSize = 12.sp,
+            color = WP.faint,
+            platformStyle = PlatformTextStyle(includeFontPadding = false),
+        )
+        items.map { item ->
+            measurer.measure(
+                AnnotatedString(item.displayValue),
+                valueStyle,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                constraints = Constraints(maxWidth = maxTextW),
+            ) to measurer.measure(
+                AnnotatedString(item.gridLabel),
+                labelStyle,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                constraints = Constraints(maxWidth = maxTextW),
+            )
+        }
+    }
+
+    Canvas(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(cellH * 4)
+            .pointerInput(items, cellWpx) {
+                detectTapGestures { offset ->
+                    val col = (offset.x / cellWpx).toInt().coerceIn(0, 3)
+                    val row = (offset.y / (cellH.toPx())).toInt().coerceIn(0, 3)
+                    val index = row * 4 + col
+                    if (index < items.size) onPick(items[index])
+                }
+            },
+    ) {
+        val cellW = size.width / 4f
+        val rowH = cellH.toPx()
+        val iconTop = 9.dp.toPx()
+        val valueTop = iconTop + iconPx + 3.dp.toPx()
+        val labelTop = valueTop + 20.dp.toPx() + 1.dp.toPx()
+        for (i in items.indices) {
+            val row = i / 4
+            val col = i % 4
+            val x = col * cellW
+            val y = row * rowH
+            drawImage(
+                image = icons[i],
+                dstOffset = IntOffset(
+                    (x + (cellW - iconPx) / 2f).toInt(),
+                    (y + iconTop).toInt(),
+                ),
+                dstSize = IntSize(iconPx, iconPx),
+            )
+            val (value, label) = labels[i]
+            drawText(
+                value,
+                topLeft = Offset(
+                    x + (cellW - value.size.width) / 2f,
+                    y + valueTop + (20.dp.toPx() - value.size.height) / 2f,
+                ),
+            )
+            drawText(
+                label,
+                topLeft = Offset(
+                    x + (cellW - label.size.width) / 2f,
+                    y + labelTop + (17.dp.toPx() - label.size.height) / 2f,
+                ),
+            )
+        }
+    }
+}
+
 @Composable
 internal fun IndexGridCard(
     indices: List<LifeIndexItem>,
@@ -1226,56 +1341,12 @@ internal fun IndexGridCard(
                 }
             }
         }
-        Column(
+        Box(
             Modifier
                 .fillMaxWidth()
                 .padding(start = 4.dp, end = 4.dp, top = 4.dp, bottom = 3.dp),
         ) {
-            indices.take(16).chunked(4).forEach { row ->
-                Row(Modifier.fillMaxWidth()) {
-                    row.forEach { item ->
-                        Column(
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(95.dp)
-                                .clickable { onPick(item) },
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                        ) {
-                            Spacer(Modifier.height(9.dp))
-                            Image(
-                                painter = painterResource(LifeStyle.icon(item)),
-                                contentDescription = null,
-                                modifier = Modifier.size(36.dp),
-                            )
-                            Spacer(Modifier.height(3.dp))
-                            AndroidTextView(
-                                text = item.displayValue,
-                                sizeSp = 14f,
-                                color = WP.text4,
-                                includeFontPadding = false,
-                                gravity = Gravity.CENTER,
-                                heightDp = 20.dp,
-                                maxLines = 1,
-                                ellipsize = TextUtils.TruncateAt.END,
-                                modifier = Modifier.fillMaxWidth(),
-                            )
-                            Spacer(Modifier.height(1.dp))
-                            AndroidTextView(
-                                text = item.gridLabel,
-                                sizeSp = 12f,
-                                color = WP.faint,
-                                includeFontPadding = false,
-                                gravity = Gravity.CENTER,
-                                heightDp = 17.dp,
-                                maxLines = 1,
-                                ellipsize = TextUtils.TruncateAt.END,
-                                modifier = Modifier.fillMaxWidth(),
-                            )
-                        }
-                    }
-                    repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
-                }
-            }
+            IndexGridCanvas(items = indices.take(16), onPick = onPick)
         }
     }
 }

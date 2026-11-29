@@ -31,9 +31,9 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.statusBars
-import androidx.compose.foundation.ScrollState
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
@@ -152,7 +152,7 @@ fun WeatherScreen(
     //
     // 滚动状态只在顶栏的 drawBehind 里读取；页面根组合、插画都不读 scrollState，
     // 滚动时只移动滚动节点，不触发任何重组/重排。
-    val scrollState = rememberScrollState()
+    val listState = rememberLazyListState()
     // 顶栏高 = 状态栏 + 34dp 城市行 + 8dp 指示点 + 4dp；hero 内容从这之后开始。
     val contentTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 46.dp
     // 插画属于页面固定背景：官方 `weather_bg_view` 在 RecyclerView 外层，
@@ -203,7 +203,7 @@ fun WeatherScreen(
 
         Column(Modifier.fillMaxSize()) {
             WeatherTopBar(
-                scrollState = scrollState,
+                listState = listState,
                 city = state.city,
                 cities = state.cities,
                 locating = state.locating,
@@ -220,42 +220,69 @@ fun WeatherScreen(
                             onRefresh = { vm.refresh() },
                             modifier = Modifier.fillMaxSize(),
                         ) {
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .verticalScroll(scrollState)
-                                    .padding(bottom = 8.dp),
+                            LazyColumn(
+                                state = listState,
+                                modifier = Modifier.fillMaxSize(),
+                                contentPadding = androidx.compose.foundation.layout.PaddingValues(
+                                    bottom = 8.dp,
+                                ),
                             ) {
-                                HeroSection(
-                                    snapshot = snapshot,
-                                    night = night,
-                                    anomalies = anomalies,
-                                    onOpenAnomaly = onOpenAnomaly,
-                                    onOpenRain = { showRain = true },
-                                    onLifeTip = { lifeTip = it },
-                                )
-                                // hero 以下的模块统一铺页面灰底（原版 24h/15d/40d 等区块根
-                                // 布局都是 `#F1F1F1`），避免固定插画从卡片缝隙和左右 10dp
-                                // 页边距里透出来。
-                                Column(Modifier.fillMaxWidth().background(WP.page)) {
-                                    HourlyCard(snapshot)
-                                    Daily15Card(snapshot) { dayDetail = it }
-                                    Trend40Card(snapshot, onRemind = { showVip = true })
-                                    SeniorCard(onClick = { showVip = true })
-                                    IndexGridCard(
-                                        indices = snapshot.lifeIndexes,
-                                        moreUrl = snapshot.moreIndexUrl,
-                                        onPick = { item ->
-                                            if (item.link.isNotBlank()) {
-                                                openUrl(context, item.link)
-                                            } else {
-                                                lifeTip = item
-                                            }
-                                        },
-                                        onMore = { openUrl(context, snapshot.moreIndexUrl) },
+                                item("hero") {
+                                    HeroSection(
+                                        snapshot = snapshot,
+                                        night = night,
+                                        anomalies = anomalies,
+                                        onOpenAnomaly = onOpenAnomaly,
+                                        onOpenRain = { showRain = true },
+                                        onLifeTip = { lifeTip = it },
                                     )
-                                    SunMoonCard(snapshot)
-                                    SourceFooter()
+                                }
+                                // 每个区块自己铺页面灰底，固定插画不会从缝隙/页边距透出。
+                                item("hourly") {
+                                    Box(Modifier.fillMaxWidth().background(WP.page)) {
+                                        HourlyCard(snapshot)
+                                    }
+                                }
+                                item("daily15") {
+                                    Box(Modifier.fillMaxWidth().background(WP.page)) {
+                                        Daily15Card(snapshot) { dayDetail = it }
+                                    }
+                                }
+                                item("trend40") {
+                                    Box(Modifier.fillMaxWidth().background(WP.page)) {
+                                        Trend40Card(snapshot, onRemind = { showVip = true })
+                                    }
+                                }
+                                item("senior") {
+                                    Box(Modifier.fillMaxWidth().background(WP.page)) {
+                                        SeniorCard(onClick = { showVip = true })
+                                    }
+                                }
+                                item("index") {
+                                    Box(Modifier.fillMaxWidth().background(WP.page)) {
+                                        IndexGridCard(
+                                            indices = snapshot.lifeIndexes,
+                                            moreUrl = snapshot.moreIndexUrl,
+                                            onPick = { item ->
+                                                if (item.link.isNotBlank()) {
+                                                    openUrl(context, item.link)
+                                                } else {
+                                                    lifeTip = item
+                                                }
+                                            },
+                                            onMore = { openUrl(context, snapshot.moreIndexUrl) },
+                                        )
+                                    }
+                                }
+                                item("sunmoon") {
+                                    Box(Modifier.fillMaxWidth().background(WP.page)) {
+                                        SunMoonCard(snapshot)
+                                    }
+                                }
+                                item("source") {
+                                    Box(Modifier.fillMaxWidth().background(WP.page)) {
+                                        SourceFooter()
+                                    }
                                 }
                             }
                         }
@@ -373,7 +400,7 @@ private val AvenirFamily = FontFamily(Font(R.font.avenir_weather))
 
 @Composable
 private fun WeatherTopBar(
-    scrollState: ScrollState,
+    listState: LazyListState,
     city: City,
     cities: List<City>,
     locating: Boolean,
@@ -391,8 +418,12 @@ private fun WeatherTopBar(
                 .fillMaxWidth()
                 .height(46.dp + statusTop)
                 .drawBehind {
-                    val alpha = ((scrollState.value - fadeEnd * 0.5f) / (fadeEnd * 0.5f))
-                        .coerceIn(0f, 1f)
+                    val px = if (listState.firstVisibleItemIndex == 0) {
+                        listState.firstVisibleItemScrollOffset.toFloat()
+                    } else {
+                        fadeEnd
+                    }
+                    val alpha = ((px - fadeEnd * 0.5f) / (fadeEnd * 0.5f)).coerceIn(0f, 1f)
                     drawRect(Color(0xFFD03D3D), alpha = alpha)
                 },
         )
