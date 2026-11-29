@@ -11,11 +11,18 @@ import app.wannianli.lunar.SolarDate
 sealed interface Route {
     data object Tabs : Route
     data class Day(val date: SolarDate) : Route
-    data class Festival(val name: String, val date: SolarDate) : Route
+    data class Festival(
+        val name: String,
+        val date: SolarDate,
+        /** true = 从「节日与节气」列表进入，返回时回到列表（并保留 Tab/滚动位置）。 */
+        val fromList: Boolean = false,
+    ) : Route
     data class Shichen(val date: SolarDate) : Route
     data object Compass : Route
     data object DateCalc : Route
     data object Auspicious : Route
+    /** 查吉日三级页：某事项的宜/忌日期列表（官方 `ChooseDayActivity`）。 */
+    data class ChooseDay(val term: String, val isYi: Boolean) : Route
     data object FestivalList : Route
     data class Baihua(val date: SolarDate) : Route
     /** 日程列表；[date] 非空表示按某一天筛选（yyyy-MM-dd）。 */

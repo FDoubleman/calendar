@@ -10,7 +10,9 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -76,6 +78,7 @@ import app.wannianli.ui.theme.AppColor
 import app.wannianli.ui.theme.AppDimen
 import app.wannianli.ui.theme.WanNianLiTheme
 import app.wannianli.ui.tools.AuspiciousScreen
+import app.wannianli.ui.tools.ChooseDayScreen
 import app.wannianli.ui.tools.CompassScreen
 import app.wannianli.ui.tools.DateCalcScreen
 import app.wannianli.ui.weather.WeatherScreen
@@ -136,6 +139,11 @@ private fun AppRoot() {
     val calendarScroll = rememberScrollState()
     val almanacScroll = rememberScrollState()
     val fortuneScroll = rememberScrollState()
+    // 「节日与节气」三 Tab 的选中页与各自滚动位置同样提升到根，二级详情返回后保持原样。
+    var festivalTab by remember { mutableIntStateOf(0) }
+    val festivalPublicState = rememberLazyListState()
+    val festivalTermState = rememberLazyListState()
+    val festivalHolidayState = rememberLazyListState()
     val weatherVm: WeatherViewModel = viewModel()
     val weatherState by weatherVm.state.collectAsStateWithLifecycle()
 
@@ -270,11 +278,14 @@ private fun AppRoot() {
         }
 
         is Route.Festival -> {
-            BackHandler { route = Route.Day(current.date) }
+            val back: () -> Unit = {
+                route = if (current.fromList) Route.FestivalList else Route.Day(current.date)
+            }
+            BackHandler { back() }
             FestivalDetailScreen(
                 name = current.name,
                 date = current.date,
-                onBack = { route = Route.Day(current.date) },
+                onBack = back,
             )
         }
 
@@ -290,14 +301,32 @@ private fun AppRoot() {
 
         Route.DateCalc -> {
             BackHandler { route = Route.Tabs }
-            DateCalcScreen(onBack = { route = Route.Tabs })
+            DateCalcScreen(
+                onBack = { route = Route.Tabs },
+                onOpenAdd = { d -> date = d; route = Route.AddEntry },
+            )
         }
 
         Route.Auspicious -> {
             BackHandler { route = Route.Tabs }
             AuspiciousScreen(
                 onBack = { route = Route.Tabs },
-                onOpenDay = { date = it; route = Route.Day(it) },
+                onOpenChooseDay = { term, isYi -> route = Route.ChooseDay(term, isYi) },
+            )
+        }
+
+        is Route.ChooseDay -> {
+            BackHandler { route = Route.Auspicious }
+            ChooseDayScreen(
+                term = current.term,
+                isYi = current.isYi,
+                onBack = { route = Route.Auspicious },
+                onOpenAlmanac = { d ->
+                    date = d
+                    tab = Tab.ALMANAC
+                    route = Route.Tabs
+                },
+                onOpenAdd = { d -> date = d; route = Route.AddEntry },
             )
         }
 
@@ -369,7 +398,15 @@ private fun AppRoot() {
             BackHandler { route = Route.Tabs }
             FestivalListScreen(
                 onBack = { route = Route.Tabs },
-                onOpenFestival = { name -> route = Route.Festival(name, date) },
+                onOpenFestival = { name, d ->
+                    date = d
+                    route = Route.Festival(name, d, fromList = true)
+                },
+                selectedTab = festivalTab,
+                onSelectTab = { festivalTab = it },
+                publicState = festivalPublicState,
+                termState = festivalTermState,
+                holidayState = festivalHolidayState,
             )
         }
 
