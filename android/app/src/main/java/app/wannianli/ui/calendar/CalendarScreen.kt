@@ -1354,6 +1354,7 @@ private fun ToolsGrid(
                         color = Color(0xFFAAAAAA),
                         platformStyle = NoFontPadding,
                     ),
+                    modifier = Modifier.offset(x = 0.86.dp, y = (-2.57).dp),
                 )
                 Spacer(Modifier.width(2.dp))
                 Image(
