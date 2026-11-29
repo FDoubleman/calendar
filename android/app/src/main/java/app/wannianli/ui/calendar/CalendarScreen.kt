@@ -92,7 +92,9 @@ import app.wannianli.ui.CalligraphyFont
 import app.wannianli.ui.calligraphy
 import app.wannianli.ui.theme.AppColor
 import app.wannianli.ui.theme.AppDimen
-import app.wannianli.ui.wellness.WellnessData
+import app.wannianli.ui.wellness.WellnessDial
+import app.wannianli.ui.wellness.WellnessSchedule
+import app.wannianli.ui.wellness.rememberNow
 import app.wannianli.weather.WeatherSnapshot
 import kotlinx.coroutines.launch
 import java.time.LocalTime
@@ -1362,66 +1364,152 @@ private fun WellnessCard(
     modifier: Modifier = Modifier,
     onOpen: () -> Unit,
 ) {
-    val context = LocalContext.current
-    val shichen = remember { currentShichen() }
-    val period = remember(shichen.name) { WellnessData.periodOf(context, shichen.name) }
-    Column(
+    val now = rememberNow()
+    val period = WellnessSchedule.at(now.hour)
+    val cardShape = RoundedCornerShape(12.dp)
+    Box(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 10.dp)
-            .clip(RoundedCornerShape(AppDimen.CardRadius))
-            .background(Color(0xFFFFF8EF))
-            .border(1.dp, Color(0xFFF0DFC9), RoundedCornerShape(AppDimen.CardRadius))
-            .clickable(onClick = onOpen)
-            .padding(14.dp),
+            .height(211.4.dp)
+            .clip(cardShape)
+            .background(Brush.verticalGradient(listOf(Color(0xFFFFEFD5), Color(0xFFFFE4C0))))
+            .clickable(onClick = onOpen),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("时历养生", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = AppColor.TextPrimary)
-            Spacer(Modifier.weight(1f))
-            Text("查看详情 ›", fontSize = 12.sp, color = AppColor.TextTertiary)
+        // 官方 `ivBottomDecoration`：345:74，底部对齐，裁到卡片圆角内。
+        Image(
+            painter = painterResource(R.drawable.shili_wellness_card_bottom),
+            contentDescription = null,
+            modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(72.9.dp),
+            contentScale = androidx.compose.ui.layout.ContentScale.FillBounds,
+        )
+        // `tvCardTitle`：18dp bold #222，marginTop/Start 12dp，高 25dp；固定行盒居中，避免设备字体度量差。
+        Box(
+            modifier = Modifier
+                .align(Alignment.TopStart)
+                .padding(start = 12.dp, top = 12.dp)
+                .height(25.dp),
+            contentAlignment = Alignment.CenterStart,
+        ) {
+            Text(
+                text = "时历养生",
+                fontSize = 18.sp,
+                lineHeight = 24.2.sp,
+                fontWeight = FontWeight.Bold,
+                color = Color(0xFF222222),
+                style = androidx.compose.ui.text.TextStyle(
+                    platformStyle = androidx.compose.ui.text.PlatformTextStyle(includeFontPadding = false),
+                ),
+            )
         }
-        Spacer(Modifier.height(10.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(modifier = Modifier.size(104.dp), contentAlignment = Alignment.Center) {
-                Image(
-                    painter = painterResource(R.drawable.wellness_dial_outer),
-                    contentDescription = null,
-                    modifier = Modifier.fillMaxSize(),
-                )
-                Image(
-                    painter = painterResource(R.drawable.wellness_dial_body),
-                    contentDescription = null,
-                    modifier = Modifier.fillMaxSize().padding(3.dp),
-                )
-                Image(
-                    painter = painterResource(R.drawable.wellness_dial_wuxing),
-                    contentDescription = null,
-                    modifier = Modifier.fillMaxSize(0.48f),
-                )
-            }
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
-                Text(
-                    text = "${shichen.name} ${shichen.range.take(2).trimStart('0')}点-" +
-                        "${shichen.range.substring(6, 8).trimStart('0')}点",
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = Color(0xFFA1301F),
-                )
-                Spacer(Modifier.height(6.dp))
-                period.yi.forEach { item ->
+        // `tvViewDetail`：14dp #222，alpha 0.5，高 44dp，右 10dp，垂直居中对齐标题。
+        Row(
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .padding(end = 10.dp, top = 2.6.dp)
+                .height(44.dp)
+                .alpha(0.5f),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = "查看详情",
+                fontSize = 14.sp,
+                color = Color(0xFF222222),
+                style = androidx.compose.ui.text.TextStyle(
+                    platformStyle = androidx.compose.ui.text.PlatformTextStyle(includeFontPadding = false),
+                ),
+            )
+            Spacer(Modifier.width(1.dp))
+            Image(
+                painter = painterResource(R.drawable.ic_home_card_more_gray),
+                contentDescription = null,
+                modifier = Modifier.size(11.dp),
+                colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(Color(0xFF222222)),
+            )
+        }
+        // `shiliWellnessDial`：144dp，left 15dp，top = 标题下 15dp。
+        WellnessDial(
+            size = 144.dp,
+            now = now,
+            periodOrdinal = WellnessSchedule.ordinalOf(now.hour),
+            modifier = Modifier.align(Alignment.TopStart).offset(x = 15.dp, y = 52.dp),
+        )
+        // `tvCurrentPeriod`：28dp 高胶囊，left = 表盘右 + 20dp，right 12dp。
+        Box(
+            modifier = Modifier
+                .align(Alignment.TopStart)
+                .padding(start = 179.dp, end = 12.dp)
+                .offset(y = 52.dp)
+                .height(28.dp)
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(15.dp))
+                .background(Color(0x14A1301F)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = "${period.name} ${period.homeRange}",
+                fontSize = 16.sp,
+                lineHeight = 21.5.sp,
+                fontWeight = FontWeight.Bold,
+                color = Color(0xFFA1301F),
+                maxLines = 1,
+                style = androidx.compose.ui.text.TextStyle(
+                    platformStyle = androidx.compose.ui.text.PlatformTextStyle(includeFontPadding = false),
+                ),
+            )
+        }
+        // 宜 / 忌：left = 表盘右 + 18dp，top = 胶囊底 + 15dp，右 12dp。
+        Column(
+            modifier = Modifier
+                .align(Alignment.TopStart)
+                .padding(start = 177.dp, end = 12.dp)
+                .offset(y = 95.4.dp),
+        ) {
+            WellnessItems(
+                badge = R.drawable.img_slys_yi,
+                dot = Color(0xFF09924D),
+                items = period.yi,
+            )
+            Spacer(Modifier.height(16.6.dp))
+            WellnessItems(
+                badge = R.drawable.img_slys_ji,
+                dot = Color(0xFFC81F16),
+                items = period.ji,
+            )
+        }
+    }
+}
+
+@Composable
+private fun WellnessItems(
+    badge: Int,
+    dot: Color,
+    items: List<String>,
+) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Image(
+            painter = painterResource(badge),
+            contentDescription = null,
+            modifier = Modifier.size(27.dp),
+        )
+        Spacer(Modifier.width(9.dp))
+        Column(Modifier.weight(1f)) {
+            items.take(2).forEachIndexed { index, item ->
+                if (index > 0) Spacer(Modifier.height(2.dp))
+                Box(Modifier.height(17.7.dp), contentAlignment = Alignment.CenterStart) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.size(4.dp).clip(CircleShape).background(Color(0xFF09924D)))
-                        Spacer(Modifier.width(6.dp))
-                        Text(item, fontSize = 12.sp, color = AppColor.TextPrimary)
-                    }
-                }
-                Spacer(Modifier.height(4.dp))
-                period.ji.forEach { item ->
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.size(4.dp).clip(CircleShape).background(Color(0xFFC81F16)))
-                        Spacer(Modifier.width(6.dp))
-                        Text(item, fontSize = 12.sp, color = AppColor.TextPrimary)
+                        Box(Modifier.size(5.dp).clip(CircleShape).background(dot))
+                        Spacer(Modifier.width(7.dp))
+                        Text(
+                            text = item,
+                            fontSize = 15.sp,
+                            color = Color(0xFF53140A),
+                            maxLines = 1,
+                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                            style = androidx.compose.ui.text.TextStyle(
+                                platformStyle = androidx.compose.ui.text.PlatformTextStyle(includeFontPadding = false),
+                            ),
+                        )
                     }
                 }
             }
