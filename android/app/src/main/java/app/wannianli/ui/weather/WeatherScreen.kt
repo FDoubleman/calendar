@@ -31,8 +31,9 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.statusBars
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
@@ -145,18 +146,17 @@ fun WeatherScreen(
 
     LaunchedEffect(Unit) { vm.refresh(force = false) }
 
-    val listState = rememberLazyListState()
-    val scrollPx by remember {
-        derivedStateOf {
-            if (listState.firstVisibleItemIndex == 0) listState.firstVisibleItemScrollOffset else 10_000
-        }
-    }
-    val fadeEnd = with(androidx.compose.ui.platform.LocalDensity.current) { (HERO_HEIGHT - 78.dp).toPx() }
-    val topAlpha = ((scrollPx - fadeEnd * 0.5f) / (fadeEnd * 0.5f)).coerceIn(0f, 1f)
+    // 原版天气页的 14 个区块是一次性 addView 到 RecyclerView 的（非懒加载），
+    // 这里同样用 Column + verticalScroll：所有卡片在数据到达时一次组合完成，
+    // 避免滚到 15 日卡时第一次组合（6 列温度曲线 + 农历/节日计算）造成一次顿挫。
+    //
+    // 注意：scrollState.value 只在顶栏子组合和 offset 布局 lambda 里读取，
+    // 不在页面根组合读取；否则每一帧滚动都会重组整页（Column 里所有卡片）。
+    val scrollState = rememberScrollState()
+    val heroHeightPx = with(androidx.compose.ui.platform.LocalDensity.current) { HERO_HEIGHT.roundToPx() }
     // 插画属于滚动内容：官方 `WeatherBackgroundView` 随列表上移（真机验证：滚动 261px 后
     // 插画底边也上移 261px）。这里按 1:1 平移，滚过 hero 后不再露出插画。
-    val heroHeightPx = with(androidx.compose.ui.platform.LocalDensity.current) { HERO_HEIGHT.roundToPx() }
-    val imageOffsetPx = scrollPx.coerceAtMost(heroHeightPx)
+    // 读取放在 offset 的 layout lambda 里，滚动时只重排插画，不重组页面。
 
     Box(Modifier.fillMaxSize().background(WP.page)) {
         // 插画：官方 `weather_bg_view`，与 hero 内容一起滚动
@@ -167,14 +167,14 @@ fun WeatherScreen(
                 contentScale = ContentScale.Crop,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(HERO_HEIGHT)
-                    .offset { androidx.compose.ui.unit.IntOffset(0, -imageOffsetPx) },
+                    .height(HERO_IMAGE_HEIGHT)
+                    .offset { androidx.compose.ui.unit.IntOffset(0, -scrollState.value.coerceAtMost(heroHeightPx)) },
             )
         }
 
         Column(Modifier.fillMaxSize()) {
             WeatherTopBar(
-                alpha = topAlpha,
+                scrollState = scrollState,
                 city = state.city,
                 cities = state.cities,
                 locating = state.locating,
@@ -191,43 +191,38 @@ fun WeatherScreen(
                             onRefresh = { vm.refresh() },
                             modifier = Modifier.fillMaxSize(),
                         ) {
-                            LazyColumn(
-                                state = listState,
-                                modifier = Modifier.fillMaxSize(),
-                                contentPadding = androidx.compose.foundation.layout.PaddingValues(
-                                    bottom = 8.dp,
-                                ),
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .verticalScroll(scrollState)
+                                    .padding(bottom = 8.dp),
                             ) {
-                                item("hero") {
-                                    HeroSection(
-                                        snapshot = snapshot,
-                                        night = night,
-                                        anomalies = anomalies,
-                                        onOpenAnomaly = onOpenAnomaly,
-                                        onOpenRain = { showRain = true },
-                                        onLifeTip = { lifeTip = it },
-                                    )
-                                }
-                                item("hourly") { HourlyCard(snapshot) }
-                                item("daily15") { Daily15Card(snapshot) { dayDetail = it } }
-                                item("trend40") { Trend40Card(snapshot, onRemind = { showVip = true }) }
-                                item("senior") { SeniorCard(onClick = { showVip = true }) }
-                                item("index") {
-                                    IndexGridCard(
-                                        indices = snapshot.lifeIndexes,
-                                        moreUrl = snapshot.moreIndexUrl,
-                                        onPick = { item ->
-                                            if (item.link.isNotBlank()) {
-                                                openUrl(context, item.link)
-                                            } else {
-                                                lifeTip = item
-                                            }
-                                        },
-                                        onMore = { openUrl(context, snapshot.moreIndexUrl) },
-                                    )
-                                }
-                                item("sunmoon") { SunMoonCard(snapshot) }
-                                item("source") { SourceFooter() }
+                                HeroSection(
+                                    snapshot = snapshot,
+                                    night = night,
+                                    anomalies = anomalies,
+                                    onOpenAnomaly = onOpenAnomaly,
+                                    onOpenRain = { showRain = true },
+                                    onLifeTip = { lifeTip = it },
+                                )
+                                HourlyCard(snapshot)
+                                Daily15Card(snapshot) { dayDetail = it }
+                                Trend40Card(snapshot, onRemind = { showVip = true })
+                                SeniorCard(onClick = { showVip = true })
+                                IndexGridCard(
+                                    indices = snapshot.lifeIndexes,
+                                    moreUrl = snapshot.moreIndexUrl,
+                                    onPick = { item ->
+                                        if (item.link.isNotBlank()) {
+                                            openUrl(context, item.link)
+                                        } else {
+                                            lifeTip = item
+                                        }
+                                    },
+                                    onMore = { openUrl(context, snapshot.moreIndexUrl) },
+                                )
+                                SunMoonCard(snapshot)
+                                SourceFooter()
                             }
                         }
                         // 刷新失败的轻提示：官方刷新失败保留旧数据、不占布局高度
@@ -318,7 +313,10 @@ internal object WP {
     val shadow get() = Color(0x33000000)
 }
 
-/** 插画高度：官方 1758px / 3.5 = 502.3dp（`z.b()` 在本机的结果）。 */
+/** 插画高度：官方 `weather_bg_view` 实测 [0,0][1260,1674] = 478.3dp（不是 z.b() 的 502dp）。 */
+private val HERO_IMAGE_HEIGHT = 478.3.dp
+
+/** 顶栏渐变计算用的插画高（官方 `z.b()` 1758px / 3.5 = 502.3dp）。 */
 private val HERO_HEIGHT = 502.dp
 
 /**
@@ -341,7 +339,7 @@ private val AvenirFamily = FontFamily(Font(R.font.avenir_weather))
 
 @Composable
 private fun WeatherTopBar(
-    alpha: Float,
+    scrollState: ScrollState,
     city: City,
     cities: List<City>,
     locating: Boolean,
@@ -349,17 +347,24 @@ private fun WeatherTopBar(
     onShare: () -> Unit,
     onPickCity: (City) -> Unit,
 ) {
-    Box(Modifier.fillMaxWidth()) {
-        // 官方 `weather_top_view`：初始透明，滚动后渐变到主题红
-        val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
-        if (alpha > 0f) {
-            Box(
-                Modifier
-                    .fillMaxWidth()
-                    .height(46.dp + statusTop)
-                    .background(Color(0xFFD03D3D).copy(alpha = alpha)),
-            )
+    // 只让顶栏自己重组：读 scrollState.value 计算红底 alpha，页面其余卡片不参与。
+    val fadeEnd = with(androidx.compose.ui.platform.LocalDensity.current) { (HERO_HEIGHT - 78.dp).toPx() }
+    val alpha by remember(scrollState) {
+        derivedStateOf {
+            ((scrollState.value - fadeEnd * 0.5f) / (fadeEnd * 0.5f)).coerceIn(0f, 1f)
         }
+    }
+    Box(Modifier.fillMaxWidth()) {
+        // 官方 `weather_top_view`：初始透明，滚动后渐变到主题红。
+        // 这里必须始终保留这个节点：若用 `if (alpha > 0f)` 动态插入，alpha 从 0 变正的那一帧
+        // 会新增一个绘制节点，滚动时表现为一次顿挫（风力/湿度刚消失、红底开始出现的位置）。
+        val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .height(46.dp + statusTop)
+                .background(Color(0xFFD03D3D).copy(alpha = alpha)),
+        )
         Column(Modifier.fillMaxWidth().statusBarsPadding()) {
             Row(
                 modifier = Modifier

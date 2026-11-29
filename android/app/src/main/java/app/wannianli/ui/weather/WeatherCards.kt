@@ -559,7 +559,14 @@ private fun TrendCurve(
     val redNormal = remember { marker(ctx, R.drawable.weather_icon_point_red2) }
     val redPre = remember { marker(ctx, R.drawable.weather_icon_point_red1) }
     val normalStyle = remember { TextStyle(fontSize = 16.sp, fontWeight = FontWeight.Bold) }
-    val preStyle = remember { TextStyle(fontSize = 16.sp, fontWeight = FontWeight.Bold) }
+    // 温度文字在组合阶段一次性测量：原实现放在 Canvas.onDraw 里，15 日卡第一次进入可视区
+    // 时要现做 12 次文本布局，滚动到这里会出现一次明显顿挫。
+    val lowTexts = remember(days, normalStyle) {
+        days.map { measurer.measure(AnnotatedString("${it.tempMin}°"), normalStyle) }
+    }
+    val highTexts = remember(days, normalStyle) {
+        days.map { measurer.measure(AnnotatedString("${it.tempMax}°"), normalStyle) }
+    }
 
     Canvas(modifier) {
         if (days.size < 2) return@Canvas
@@ -615,7 +622,6 @@ private fun TrendCurve(
                     style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round),
                 )
             }
-            val style = if (pre) preStyle else normalStyle
             val textColor = trendCurveTextColor(pre)
             // 低温：红点 + 点下方 20dp 处的温度文案
             val red = if (pre) redPre else redNormal
@@ -624,7 +630,7 @@ private fun TrendCurve(
                 dstOffset = IntOffset(lows[i].x.toInt() - red.w / 2, lows[i].y.toInt() - red.h / 2),
                 dstSize = IntSize(red.w, red.h),
             )
-            val lowText = measurer.measure(AnnotatedString("${days[i].tempMin}°"), style)
+            val lowText = lowTexts[i]
             drawText(
                 textLayoutResult = lowText,
                 color = textColor,
@@ -640,7 +646,7 @@ private fun TrendCurve(
                 dstOffset = IntOffset(highs[i].x.toInt() - blue.w / 2, highs[i].y.toInt() - blue.h / 2),
                 dstSize = IntSize(blue.w, blue.h),
             )
-            val highText = measurer.measure(AnnotatedString("${days[i].tempMax}°"), style)
+            val highText = highTexts[i]
             drawText(
                 textLayoutResult = highText,
                 color = textColor,
