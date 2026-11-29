@@ -48,3 +48,6 @@ __pycache__/
 
 # isolated git worktrees for concurrent rounds
 /.worktrees/
+
+# install helper log
+tools/install_phone.log
