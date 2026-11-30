@@ -56,10 +56,24 @@ def base_settings(hash)
   )
 end
 
+# 真机签名（可选）：`DEVELOPMENT_TEAM=XXXXXXXXXX ruby project.rb`
+# 不传时保持原行为（仅模拟器 / 无需签名）。
+TEAM_ID = ENV['DEVELOPMENT_TEAM'].to_s
+def device_signing(team_id)
+  return {} if team_id.empty?
+  {
+    'CODE_SIGNING_ALLOWED' => 'YES',
+    'CODE_SIGNING_REQUIRED' => 'YES',
+    'CODE_SIGN_STYLE' => 'Automatic',
+    'CODE_SIGN_IDENTITY' => 'Apple Development',
+    'DEVELOPMENT_TEAM' => team_id
+  }
+end
+
 app.build_configurations.each do |config|
   config.build_settings = base_settings({
     'PRODUCT_NAME' => 'WanNianLi',
-    'PRODUCT_BUNDLE_IDENTIFIER' => 'app.wannianli.ios',
+    'PRODUCT_BUNDLE_IDENTIFIER' => ENV['BUNDLE_ID'] || 'app.wannianli.ios',
     'GENERATE_INFOPLIST_FILE' => 'YES',
     'INFOPLIST_KEY_UILaunchScreen_Generation' => 'YES',
     'INFOPLIST_KEY_CFBundleDisplayName' => '万年历',
@@ -69,7 +83,7 @@ app.build_configurations.each do |config|
     'TARGETED_DEVICE_FAMILY' => '1,2',
     'MARKETING_VERSION' => '1.1.0',
     'CURRENT_PROJECT_VERSION' => '2',
-  })
+  }).merge(device_signing(TEAM_ID))
 end
 
 tests.build_configurations.each do |config|

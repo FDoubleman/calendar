@@ -103,6 +103,16 @@ xcrun simctl launch booted app.wannianli.ios -tab 2
 xcrun simctl io booted screenshot shot.png
 ```
 
+### 安装到真机
+
+见 [INSTALL.md](INSTALL.md)。已验证 iPhone 17 / iOS 27.2.1（Xcode 26.5，USB）：
+
+```bash
+TEAM_ID=<你的 Team ID> ./scripts/install_device.sh
+```
+
+首次启动需在手机「设置 → 通用 → VPN 与设备管理」信任开发者 App；免费 Personal Team 签名 7 天有效。
+
 测试结果（2026-11-30）：
 
 | 套件 | 结果 |
