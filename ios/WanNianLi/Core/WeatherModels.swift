@@ -135,6 +135,8 @@ enum AnomalyIcon {
         let name = item.name.isEmpty ? item.shortName : item.name
         let short = item.shortName
         func has(_ s: String) -> Bool { name.hasPrefix(s) || short == s }
+        // 原版 `WeatherIndexView` 的限行项用专属图标（`ic_weather_xh_tip`）。
+        if name.contains("限行") || short.contains("限行") { return "ic_weather_xh_tip" }
         if has("穿衣") { return "zs_dress" }
         if has("雨具") || has("雨伞") { return "zs_raingear" }
         if has("路况") { return "zs_road" }

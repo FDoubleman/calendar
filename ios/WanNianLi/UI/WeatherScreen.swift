@@ -14,9 +14,11 @@ final class WeatherViewModel: ObservableObject {
     }
 
     private let store = WeatherCityStore.shared
+    private let repository = WeatherRepository.shared
 
     init() {
-        state = State(city: store.current, data: nil, cities: store.cities)
+        let city = store.current
+        state = State(city: city, data: repository.cachedSnapshot(city: city), cities: store.cities)
     }
 
     /// 拉取天气。`force=false` 且当前城市已有数据时直接复用（与 Android 10 分钟缓存等价）。
@@ -30,11 +32,15 @@ final class WeatherViewModel: ObservableObject {
         loading = true
         error = nil
         do {
-            let data = try await WeatherClient.shared.load(city: state.city)
+            let data = try await repository.load(city: state.city, force: force)
             state.data = data
             state.cities = store.cities
             WeatherCache.shared.put(WeatherSnapshot(now: data.now, city: data.city))
         } catch {
+            // 刷新失败保留旧数据（官方行为），无旧数据时才显示错误页
+            if let cached = repository.cachedSnapshot(city: state.city) {
+                state.data = cached
+            }
             self.error = friendly(error)
         }
         loading = false
@@ -414,38 +420,53 @@ struct WeatherScreen: View {
                 }
             }
 
-            if let air {
-                HStack(alignment: .bottom, spacing: 0) {
+            // 空气状态轴：逐小时 AQI（彩云下发；无数据时回退当前 AQI 单色带）
+            HStack(alignment: .center, spacing: 6) {
+                VStack(alignment: .leading, spacing: 0) {
                     Text("空气").font(.system(size: 10)).foregroundStyle(AppColor.textSecondary)
-                        .frame(width: 30, alignment: .leading)
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(air.category).font(.system(size: 10)).foregroundStyle(aqiColor(level: air.level))
-                        HStack(spacing: 0) {
-                            ForEach(0..<10, id: \.self) { i in
-                                Rectangle().fill(aqiColor(level: air.level).opacity(0.28 + 0.06 * Double(i)))
-                            }
-                        }
-                        .frame(height: 10)
-                        .clipShape(RoundedRectangle(cornerRadius: 5, style: .continuous))
-                    }
+                    Text(hourly.first?.aqiCategory ?? air?.shortLabel ?? "")
+                        .font(.system(size: 10))
+                        .foregroundStyle(aqiColor(level: aqiLevelOf(hourly.first?.aqi ?? air?.aqi ?? -1)))
+                        .lineLimit(1)
                 }
-                .padding(.horizontal, 12)
-                .padding(.top, 10)
-            }
+                .frame(width: 40, alignment: .leading)
 
-            let currentWind = hourly.first?.windLevel ?? 0
-            HStack(spacing: 0) {
-                Text("风力").font(.system(size: 10)).foregroundStyle(AppColor.textSecondary)
-                    .frame(width: 30, alignment: .leading)
-                Text("\(currentWind)级").font(.system(size: 10)).foregroundStyle(AppColor.textSecondary)
-                    .frame(width: 26, alignment: .leading)
-                HStack(spacing: 2) {
-                    ForEach(Array(hourly.enumerated()), id: \.offset) { _, item in
-                        Capsule()
-                            .fill(Color(hex: 0x4FB6F7).opacity(0.25 + 0.15 * Double(min(item.windLevel, 5))))
-                            .frame(width: 8, height: 10)
+                GeometryReader { geo in
+                    let colW = geo.size.width / CGFloat(max(hourly.count, 1))
+                    HStack(spacing: 2) {
+                        ForEach(Array(hourly.enumerated()), id: \.offset) { index, item in
+                            RoundedRectangle(cornerRadius: 3, style: .continuous)
+                                .fill(aqiColor(level: aqiLevelOf(item.aqi >= 0 ? item.aqi : (air?.aqi ?? -1)))
+                                    .opacity(index == 0 ? 1 : 0.4))
+                                .frame(width: max(colW - 2, 1), height: 10)
+                        }
                     }
                 }
+                .frame(height: 10)
+            }
+            .padding(.horizontal, 12)
+            .padding(.top, 10)
+
+            // 风力状态轴：按逐小时风力等级分段（相邻同值合并为一段）
+            HStack(alignment: .center, spacing: 6) {
+                Text("风力").font(.system(size: 10)).foregroundStyle(AppColor.textSecondary)
+                    .frame(width: 26, alignment: .leading)
+                Text("\(hourly.first?.windLevel ?? 0)级")
+                    .font(.system(size: 10))
+                    .foregroundStyle(AppColor.textSecondary)
+                    .frame(width: 24, alignment: .leading)
+                GeometryReader { geo in
+                    let colW = geo.size.width / CGFloat(max(hourly.count, 1))
+                    HStack(spacing: 2) {
+                        ForEach(Array(hourly.enumerated()), id: \.offset) { index, item in
+                            RoundedRectangle(cornerRadius: 3, style: .continuous)
+                                .fill(Color(hex: 0x4FB6F7))
+                                .opacity(index == 0 ? 1 : 0.35)
+                                .frame(width: max(colW - 2, 1), height: 10)
+                        }
+                    }
+                }
+                .frame(height: 10)
             }
             .padding(.horizontal, 12)
             .padding(.top, 8)
@@ -651,6 +672,17 @@ struct WeatherScreen: View {
 }
 
 // MARK: - 工具
+
+/// AQI 数值 → 等级（0 优 … 5 严重）；-1 表示无数据。
+func aqiLevelOf(_ aqi: Int) -> Int {
+    guard aqi >= 0 else { return 0 }
+    if aqi <= 50 { return 0 }
+    if aqi <= 100 { return 1 }
+    if aqi <= 150 { return 2 }
+    if aqi <= 200 { return 3 }
+    if aqi <= 300 { return 4 }
+    return 5
+}
 
 func weatherRangeText(_ day: WeatherDaily) -> String {
     if day.textDay == day.textNight { return day.textDay }

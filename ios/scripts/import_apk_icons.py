@@ -136,6 +136,7 @@ EXTRA_ICONS: list[tuple[str, str]] = [
     ("weather_icon_tianjia", "天气顶栏「添加城市」14dp"),
     ("weather_icon_arrow1", "天气预警胶囊箭头 10dp"),
     ("weather_img_zhezhao", "天气插画底部白色渐变 108dp"),
+    ("ic_weather_xh_tip", "生活服务·限行尾号图标"),
     ("weather_icon_sound", "天气语音图标"),
     # 天气卡片
     ("weather_img_tem", "40日卡温度图标"),

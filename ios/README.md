@@ -37,7 +37,11 @@
 | `Core/AlmanacRepository.swift` | `AlmanacRepository.kt`（解析 `almanac.tsv`） |
 | `Core/FestivalRepository.swift` | 节日 / 调休 / 月格标签 / 节日详情 |
 | `Core/FortuneEngine.swift` | 「好运」页心情指数（FNV-1a 锚点与 Android 同分） |
-| `Core/WeatherClient.swift` | `QWeatherClient` + `WeatherRepository`（async/await 版；补逐日 AQI、昨天实况） |
+| `Core/WeatherClient.swift` | `QWeatherClient`（和风兜底 + 逐小时空气 + 经纬度缓存） |
+| `Core/CaiyunClient.swift` | `CaiyunClient`（彩云 v2.6：实时 + 24h + 逐小时 AQI，主数据源） |
+| `Core/EtouchWeatherClient.swift` | `EtouchWeatherClient`（逐日 AQI / 生活提示 / 生活服务 / 限行 / 40 日汇总） |
+| `Core/WeatherRepository.swift` | `WeatherRepository`（彩云优先 + 和风兜底 + 10 分钟 TTL + 昨天/生活指数/趋势合并） |
+| `Core/WeatherStore.swift` | `WeatherStore`（快照落盘，冷启动/断网先渲染） |
 | `Core/WeatherModels.swift` | 生活指数、异常天气 Builder、40 日趋势、天气工厂 |
 | `Core/WeatherCityStore.swift` | 多城市（≤6）持久化 |
 | `Core/SettingsStore.swift` | `data/SettingsStore.kt`（主题 / 提醒总开关） |

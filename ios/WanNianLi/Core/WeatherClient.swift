@@ -11,6 +11,9 @@ struct WeatherHourly: Identifiable, Hashable {
     let pop: Int
     /// 风力文本，如「1-3」，用于 24h 风力条。
     let windScale: String
+    /// 逐小时 AQI（原版 `x0.aqi`）；-1 表示该小时无数据。
+    var aqi: Int = -1
+    var aqiCategory: String = ""
 
     /// 「1-3」→ 3
     var windLevel: Int {
@@ -23,8 +26,8 @@ struct WeatherHourly: Identifiable, Hashable {
 struct WeatherDaily: Identifiable, Hashable {
     let id = UUID()
     let date: SolarDate
-    let tempMax: Int
-    let tempMin: Int
+    var tempMax: Int
+    var tempMin: Int
     let textDay: String
     let iconDay: String
     let textNight: String
@@ -161,6 +164,8 @@ final class WeatherClient {
     private let geoURL = "https://geoapi.qweather.com"
     private let key = "5988e16bce934153b7692af4070391cc"
 
+    private var coordCache: [String: (lat: Double, lon: Double)] = [:]
+
     private let session: URLSession = {
         let config = URLSessionConfiguration.default
         config.timeoutIntervalForRequest = 15
@@ -193,6 +198,8 @@ final class WeatherClient {
         return json
     }
 
+    /// 和风原始数据（实时 + 24h + 15d + 30d + 指数 + 空气 + 预警 + 昨天 + 5 日 AQI）。
+    /// 只作为彩云失败时的兜底与"没有彩云对应能力"的区块来源。
     func load(city: WeatherCity) async throws -> WeatherFull {
         let historyDate: String = {
             let d = SolarDate.today.plusDays(-1)
@@ -369,6 +376,15 @@ final class WeatherClient {
         return "100"
     }
 
+    /// 昨天的实况日汇总（`/v7/historical/weather`），供 15 日卡「昨天」列使用。
+    func historicalDaily(cityId: String, date: SolarDate) async -> WeatherDaily? {
+        let text = String(format: "%04d%02d%02d", date.year, date.month, date.day)
+        guard let json = try? await get("/v7/historical/weather", ["location": cityId, "date": text]) else {
+            return nil
+        }
+        return parseHistorical(json)
+    }
+
     private func parseAir(_ json: [String: Any]) -> WeatherAir? {
         guard let now = json["now"] as? [String: Any] else { return nil }
         return WeatherAir(
@@ -390,6 +406,54 @@ final class WeatherClient {
                 severity: $0["severity"] as? String ?? ""
             )
         }
+    }
+
+    /// 城市 ID → 经纬度（彩云等按 lon,lat 取数的接口用），复用 GeoAPI 并做进程内缓存。
+    /// 与 Android `QWeatherClient.coordinates(cityId)` 同实现。
+    func coordinates(cityId: String) async -> (lat: Double, lon: Double)? {
+        if let cached = coordCache[cityId] { return cached }
+        var components = URLComponents(string: geoURL + "/v2/city/lookup")!
+        components.queryItems = [
+            URLQueryItem(name: "location", value: cityId),
+            URLQueryItem(name: "number", value: "1"),
+            URLQueryItem(name: "key", value: key),
+        ]
+        guard let url = components.url,
+              let (data, _) = try? await session.data(from: url),
+              let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              json["code"] as? String == "200",
+              let loc = (json["location"] as? [[String: Any]])?.first,
+              let latText = loc["lat"] as? String, let lonText = loc["lon"] as? String,
+              let lat = Double(latText), let lon = Double(lonText) else { return nil }
+        let value = (lat: lat, lon: lon)
+        coordCache[cityId] = value
+        return value
+    }
+
+    /// 逐小时空气质量（和风 `airquality/v1/hourly/{lat}/{lon}`）。
+    /// 彩云不可用时，用它给 24h 空气轴补数据（Android `QWeatherClient.hourlyAir`）。
+    func hourlyAir(cityId: String) async -> [Int: WeatherAir] {
+        guard let coords = await coordinates(cityId: cityId) else { return [:] }
+        var components = URLComponents(string: baseURL + "/airquality/v1/hourly/\(coords.lat)/\(coords.lon)")!
+        components.queryItems = [URLQueryItem(name: "key", value: key)]
+        guard let url = components.url,
+              let (data, _) = try? await session.data(from: url),
+              let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let hours = json["hours"] as? [[String: Any]] else { return [:] }
+        var result: [Int: WeatherAir] = [:]
+        for hour in hours {
+            guard let time = hour["forecastTime"] as? String, time.count >= 13,
+                  let hourValue = Int(time.dropFirst(11).prefix(2)) else { continue }
+            let indexes = hour["indexes"] as? [[String: Any]] ?? []
+            let index = indexes.first { $0["code"] as? String == "cn-mee" } ?? indexes.first
+            guard let aqiValue = (index?["aqi"] as? Int), aqiValue >= 0 else { continue }
+            result[hourValue] = WeatherAir(
+                aqi: aqiValue,
+                category: index?["category"] as? String ?? "",
+                pm25: -1, pm10: -1, primary: ""
+            )
+        }
+        return result
     }
 
     /// 经纬度反查城市（GeoAPI 支持 `lon,lat`）。

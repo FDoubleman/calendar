@@ -165,12 +165,19 @@ final class FeatureParityUITests: XCTestCase {
             scrollUp()
             tries += 1
         }
-        let dress = app.buttons["weather.life.穿衣"]
-        XCTAssertTrue(dress.waitForExistence(timeout: 5))
-        dress.tap()
-        XCTAssertTrue(app.staticTexts["穿衣指数"].waitForExistence(timeout: 8))
+        // 生活服务 16 项来自原版 `all_life_indexes`（首项被当天限行替换），取第一项打开弹窗。
+        let lifeItem = app.buttons.matching(
+            NSPredicate(format: "identifier BEGINSWITH %@", "weather.life.")
+        ).firstMatch
+        XCTAssertTrue(lifeItem.waitForExistence(timeout: 5))
+        lifeItem.tap()
+        // 弹窗底部按钮：有 link 时是「查看更多」，否则「知道了」。
+        let closeButton = app.buttons.matching(
+            NSPredicate(format: "label == %@ OR label == %@", "知道了", "查看更多")
+        ).firstMatch
+        XCTAssertTrue(closeButton.waitForExistence(timeout: 8))
         saveShot("feature_weather_life_detail")
-        app.buttons["知道了"].tap()
+        closeButton.tap()
 
         // 语音播报：点击后底栏音频入口切到暂停态
         tries = 0

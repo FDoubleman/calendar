@@ -7,306 +7,321 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
-		02488A05AC2F2D877C01DAAC /* FortuneEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8E918DC64DEA8EAAB7C2AA60 /* FortuneEngine.swift */; };
-		0785B864F4786DD8BE4EA0BE /* WeatherCache.swift in Sources */ = {isa = PBXBuildFile; fileRef = 041799B5E46678F0B57238EA /* WeatherCache.swift */; };
-		0A811D3E9FD1BACA4EEEFC8B /* PublicFestivalRepository.swift in Sources */ = {isa = PBXBuildFile; fileRef = D2B52DB230C6D3191D307D19 /* PublicFestivalRepository.swift */; };
-		0CAF65EFADB9A34774500C01 /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 626E9D8633FA727115325835 /* Foundation.framework */; };
-		11807D572D9543E80B593233 /* DateCalcView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 30BFCF560770F41957099DCE /* DateCalcView.swift */; };
-		1A635DFFABC2DEE9DF10B288 /* DayDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 13EC5322AE55EEC05750548B /* DayDetailView.swift */; };
-		24E4119791FE7F724D1D2581 /* SearchEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = FE63A2657513BBEFF86405BC /* SearchEngine.swift */; };
-		2BBFD6B77B3AE47E7FC6764A /* holidays.tsv in Resources */ = {isa = PBXBuildFile; fileRef = 7CA2D9A85B4598EAED148EAB /* holidays.tsv */; };
-		38534C24E6D59C1C2AE8147E /* WeatherModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4CCD923DB3B4A8E7ACD038E0 /* WeatherModels.swift */; };
-		3997C3ED884CA2E892055A1D /* MineScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9FBBC53C6FBD63D825059179 /* MineScreen.swift */; };
-		3C6B41B20A76A7F009F0B449 /* WeatherScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = CF5D8892CF0248A4E24EAA49 /* WeatherScreen.swift */; };
-		3DED2131BFFC1AF3A0239385 /* AlmanacShotsUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6DF11EA7FF346A72D0DDC5E0 /* AlmanacShotsUITests.swift */; };
-		418010242E39F71B442452DB /* FeatureParityTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 05D56B3818158F993D1FC442 /* FeatureParityTests.swift */; };
-		42DCBD5C7EB2D9DB8C579976 /* national_holidays.tsv in Resources */ = {isa = PBXBuildFile; fileRef = 32D26F9B7D25072CFA55F40C /* national_holidays.tsv */; };
-		44ABB7937947F80D92EB7740 /* IconAssets.swift in Sources */ = {isa = PBXBuildFile; fileRef = 577B3F44FC7623998EE71451 /* IconAssets.swift */; };
-		4930499A8FE96039AEDAE3F3 /* LunarEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3732169B56FE6762E44F292C /* LunarEngine.swift */; };
-		4944B2F4C0D61706A5F75B05 /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 626E9D8633FA727115325835 /* Foundation.framework */; };
-		499D103DE0FF4E21920CA351 /* AlmanacRepository.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5413EA53CEAD9027344AC271 /* AlmanacRepository.swift */; };
-		4BF62B19834605B1082A4CB3 /* CompassRoseView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D8D0232CBF7DAED6E922BDDE /* CompassRoseView.swift */; };
-		53C01E33150E8C0DAF828F37 /* AlmanacEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = E7D862C49A355B0AA30508D3 /* AlmanacEngine.swift */; };
-		567979D9DC74E26D948A8F93 /* AppColor.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7A00518CA710074BE951DC2 /* AppColor.swift */; };
-		592CC37B73627909CC8EBA7A /* festival_details.json in Resources */ = {isa = PBXBuildFile; fileRef = 45410D5D02D60023034895EE /* festival_details.json */; };
-		5A4394FE4FB290A5C45C1B9C /* health_time.json in Resources */ = {isa = PBXBuildFile; fileRef = D43B319C7BF5A03FF360633C /* health_time.json */; };
-		5BEAB8979F121420C60AEEA4 /* CalendarScrollUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00C0CEA21E8101BB5EFCFC35 /* CalendarScrollUITests.swift */; };
-		5EFBF1F9AE6965ADD9E85934 /* WeatherExtras.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B42BB2571AF0771F0421496 /* WeatherExtras.swift */; };
-		63D9C811CA360EDF9855AD7A /* CalendarCards.swift in Sources */ = {isa = PBXBuildFile; fileRef = 278DB41444CA9CF7A79F7BC6 /* CalendarCards.swift */; };
-		6794ECA3F7C6D37F90182D2B /* LocationProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = 30C64ECD93EB0A36E377D8F8 /* LocationProvider.swift */; };
-		68627C94D5ABCABBBF9EAE20 /* SolarDate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7453072BAF965FA8B6A09987 /* SolarDate.swift */; };
-		6B0DB3AA170238B2D097F780 /* AppRoute.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1919AEFC99783D49FA7C184E /* AppRoute.swift */; };
-		6C345E9E76E0BEC08DFA23DB /* DayOverviewView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4657989EC8C915DC694B74BD /* DayOverviewView.swift */; };
-		7539CEB114B43B279E5BED0F /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7FBAC771BE5ED184E494F0B5 /* SettingsView.swift */; };
-		771D1FC0716BA1B647184AE2 /* LunarTables.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8A9A8B341B2F9B094A6FA881 /* LunarTables.swift */; };
-		7B569128AEC457C35B140E9F /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 8354DD41E188398FC8AA7073 /* Assets.xcassets */; };
-		7D15181D517C8DD0E0C23287 /* FeatureParityUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 96B7845C047B633D5948225E /* FeatureParityUITests.swift */; };
-		7E99A397F1EE1ECBE5609B54 /* ChineseCalligraphy.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4D1DF46AD1BB2B676B40426 /* ChineseCalligraphy.swift */; };
-		7F8048C6B479003C5FE64247 /* ChooseDayEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3A649280BB00291F41E88A21 /* ChooseDayEngine.swift */; };
-		83A6CAA2F6FBE9282E4BA1B4 /* NotificationScheduler.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0E0F78B682FFE4AC9D48CF5 /* NotificationScheduler.swift */; };
-		84B8716A1C4005A6A7FE691C /* almanac.tsv in Resources */ = {isa = PBXBuildFile; fileRef = A4BB38BFC52294C39D9608DE /* almanac.tsv */; };
-		88A3818871D443AB2822DE86 /* AccountClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 70D7899D077A86C780492685 /* AccountClient.swift */; };
-		8CDA1337DB1C179BE7D87C2C /* FortuneEngineTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 72B1328AC773AFD265370E31 /* FortuneEngineTests.swift */; };
-		91DF817A9013EB677FE33D8A /* SeasonalPeriods.swift in Sources */ = {isa = PBXBuildFile; fileRef = 15C4E84AC5B94F94F1770210 /* SeasonalPeriods.swift */; };
-		91FD9DC41C359567E4FDD96E /* public_festivals.tsv in Resources */ = {isa = PBXBuildFile; fileRef = B3ED7316DA463060CF833247 /* public_festivals.tsv */; };
-		97AFF91B7C3225D1A676B743 /* WeatherClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 802C6AAFF96C8D881935FC3A /* WeatherClient.swift */; };
-		983FDAC4D8B18992FDAC3B79 /* WeatherCityStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 51E823AC095CF778D782DD1E /* WeatherCityStore.swift */; };
-		9DE5D94CB2D3ACFCAADE1BB3 /* iconfont.ttf in Resources */ = {isa = PBXBuildFile; fileRef = C24EC502AD0B8CCEE43164AC /* iconfont.ttf */; };
-		A828FE5DE94AE66697906A19 /* ScheduleStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0D0BBBE286EE51801C53A1E6 /* ScheduleStore.swift */; };
-		A9ACBC91338C7D6E474655E3 /* SettingsStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC68603850A7C802735CDBC9 /* SettingsStore.swift */; };
-		B1482FD0E91BBA68C2F59F4A /* AddEntryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BFF94173D9E1B5C756A55FE5 /* AddEntryView.swift */; };
-		B2AD8C863804C453243780F4 /* WellnessScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4A32C711E4673ABC6B5D1CC0 /* WellnessScreen.swift */; };
-		B5CC00C1CF26A40AF9B4E4E1 /* AlmanacScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 06A01177CC30D2D033914492 /* AlmanacScreen.swift */; };
-		C057DC8D1EE48EEB3EDB4FE3 /* festivals.tsv in Resources */ = {isa = PBXBuildFile; fileRef = 400FC35785B22D224EF3A528 /* festivals.tsv */; };
-		C14D36D249E4C6C368337BD1 /* LiveApiTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 14838D5701399FE1ACC0AB1A /* LiveApiTests.swift */; };
-		C2324D5DD963E0FB4F42291A /* WanNianLiApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 31DA77362ECF8DB040D20C43 /* WanNianLiApp.swift */; };
-		D3AD3CBDDDDE5E625642492B /* AppRouter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 15FBA216A6D3A2A7676564BF /* AppRouter.swift */; };
-		D5305AA7EB96478BA060623D /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 626E9D8633FA727115325835 /* Foundation.framework */; };
-		D7FC8927EAF0903425901FC9 /* CalendarScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 981CCCC6371E36050D4F0542 /* CalendarScreen.swift */; };
-		D9F7694D7C99696612C06670 /* SearchView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6CC5A8939E9A17BDE62E7CA5 /* SearchView.swift */; };
-		DA8FA09E4AD60157CF235EE1 /* ReminderCenterView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C793654336E85D6918ACB3B4 /* ReminderCenterView.swift */; };
-		DB2B05884336FF25FAFBEA6C /* AppSelection.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7DDE9319E3CE924308C5FF75 /* AppSelection.swift */; };
-		E0933171FE2272CAD607988A /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = FC79E993D4BA8F318CA8EB0F /* Theme.swift */; };
-		E142FCE21C8D0F3F1F6EEFE6 /* FestivalViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 68057241FDEE86C8B57666E6 /* FestivalViews.swift */; };
-		E1DA77D435E818CAD4B69218 /* ChooseDayView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9305CA910A4F9DF7AB2DA385 /* ChooseDayView.swift */; };
-		E8B50659D15D2DB799911F8A /* CoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5CED7F3BDAC7370E6C9ED4D1 /* CoreTests.swift */; };
-		F47921A90FB6A066A5CFF9DF /* ScheduleViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5DF5E7C7C1DB4B11FB1DA3DE /* ScheduleViews.swift */; };
-		FDA793584BAD5E1BB766246E /* TabAudio.swift in Sources */ = {isa = PBXBuildFile; fileRef = B42635D705862FBD9F1599FF /* TabAudio.swift */; };
-		FFA0DEA23F92D5DA14953A10 /* FestivalRepository.swift in Sources */ = {isa = PBXBuildFile; fileRef = F48CA98F45DDF009F1FDE4DB /* FestivalRepository.swift */; };
+		042D5283DDC07257BC0F32E3 /* WeatherRepository.swift in Sources */ = {isa = PBXBuildFile; fileRef = 35FB303BE9170C9C04D53B56 /* WeatherRepository.swift */; };
+		0CDB9408CB8DBB40E9B0C23B /* WeatherCache.swift in Sources */ = {isa = PBXBuildFile; fileRef = 089529131BD63AB4348A4E77 /* WeatherCache.swift */; };
+		0F02DBD74948EEDAF2642B0B /* CompassRoseView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6B4762984141F534291E240E /* CompassRoseView.swift */; };
+		0F26DD63838AF4CAAABEE968 /* WeatherModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9563380280B5D243B2ECCEA5 /* WeatherModels.swift */; };
+		1048A36F3C71281CD23144C1 /* FestivalViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6F3DFD892D1ECEFF7C81F8F6 /* FestivalViews.swift */; };
+		1323B335250D6C421D408EB6 /* AlmanacScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = DAA18E895C45B97BED69ADF5 /* AlmanacScreen.swift */; };
+		142E39AA5D3F4F706E91D8B4 /* WeatherClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = A15CB351516123A3DBD63107 /* WeatherClient.swift */; };
+		1741AC8F315087131740B374 /* CalendarScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 72CFE8771693FEB9FC5C3A73 /* CalendarScreen.swift */; };
+		1BFEDC6ABBBE30220F3BFC0A /* SeasonalPeriods.swift in Sources */ = {isa = PBXBuildFile; fileRef = C73132BE85C1ADB1011A34C7 /* SeasonalPeriods.swift */; };
+		1C67897F4C984F33B1864B0F /* festivals.tsv in Resources */ = {isa = PBXBuildFile; fileRef = C3265AE55087427EA4009B98 /* festivals.tsv */; };
+		24515F766BD0CC194AE4156E /* LunarTables.swift in Sources */ = {isa = PBXBuildFile; fileRef = C539897EF418A304D5898BF6 /* LunarTables.swift */; };
+		259C5970561CB9416CF98831 /* WeatherCityStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E47B5F7DB796378BB4FF9F9 /* WeatherCityStore.swift */; };
+		278A226D1BD47C870C152B9B /* FestivalRepository.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF3AC0E09C8CCB2715C4B1B6 /* FestivalRepository.swift */; };
+		28C317E04C506CB4F6F7AF78 /* CalendarCards.swift in Sources */ = {isa = PBXBuildFile; fileRef = 74EE30C4474DEF1C5A9591DF /* CalendarCards.swift */; };
+		2CE90BEB45498CE3757F6F7A /* FeatureParityUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9880101B51D595A8A28CBA19 /* FeatureParityUITests.swift */; };
+		2E46860BABCD9E56D44BEE15 /* DayOverviewView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0CC52D817B3BEFE8749C649D /* DayOverviewView.swift */; };
+		31BAE846A733AFB05D77D1DC /* DateCalcView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 130486F347B350563BA37384 /* DateCalcView.swift */; };
+		38C648A872330E9EB48428C5 /* WeatherStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3B4FE25E838DC14CCF525EF2 /* WeatherStore.swift */; };
+		3A91DD2C04D8FFBA44C29908 /* ReminderCenterView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 07954A8FC27FD8868D5D20EF /* ReminderCenterView.swift */; };
+		3F869270F179920B8958BA0D /* LunarEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7150101F3F3745D14C864F14 /* LunarEngine.swift */; };
+		4399F21543D1B5ED83EDA918 /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 316E9159A154E7B79067333E /* Foundation.framework */; };
+		4634B24352A6DDC62C5D998D /* EtouchWeatherClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = A5CDDCFEE5BACF8BBF7959F3 /* EtouchWeatherClient.swift */; };
+		4642E6977CC88F7FC8631398 /* WellnessScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 947D99322FDB9AE06437E684 /* WellnessScreen.swift */; };
+		481B80429B8AF08CCC5234D6 /* holidays.tsv in Resources */ = {isa = PBXBuildFile; fileRef = 5DBB87A449E72618FFF9A085 /* holidays.tsv */; };
+		4ADD262D79FAA8DB295F1CF9 /* ScheduleViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = F31569513513E977DAAF55AF /* ScheduleViews.swift */; };
+		581F816406C9A810DCFF1A7C /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 316E9159A154E7B79067333E /* Foundation.framework */; };
+		597AD9452846D48888F7BA8C /* FortuneEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB01CE10DFAD39102DEAD5F7 /* FortuneEngine.swift */; };
+		5C05ED201E1E991A2864EEEC /* IconAssets.swift in Sources */ = {isa = PBXBuildFile; fileRef = E09056AB90792549443F5CD2 /* IconAssets.swift */; };
+		5F82D168015D12B22D6D03DF /* SettingsStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 333332F9290AF6C0322DB984 /* SettingsStore.swift */; };
+		626B83564669DA375A43B825 /* ChooseDayView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E82E62F032714D5F9C8A4E25 /* ChooseDayView.swift */; };
+		66CC58168CD1316DDC016971 /* DayDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 85D08A28BE1B5FEC99716C21 /* DayDetailView.swift */; };
+		6D982F13299E9CF8CFE08417 /* almanac.tsv in Resources */ = {isa = PBXBuildFile; fileRef = 8DC6EA08016E8E2BBD92C251 /* almanac.tsv */; };
+		6E073654B9E68F4F633F86DD /* LocationProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1D036DD5A8056FB7B225866 /* LocationProvider.swift */; };
+		6E26ED76EF6D34B86FF8A56A /* SolarDate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1B514A6088274F542DCB59F5 /* SolarDate.swift */; };
+		7290D838047A9A8330880F55 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 66484024363BD1DD00AFA7AB /* Assets.xcassets */; };
+		7B4325D01D3DA0E3D65DA771 /* PublicFestivalRepository.swift in Sources */ = {isa = PBXBuildFile; fileRef = A3679EC035AA99A5031FC9B0 /* PublicFestivalRepository.swift */; };
+		7BC4D60C1D13A67DEF374573 /* MineScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = B63314CAD0B4689F43D39710 /* MineScreen.swift */; };
+		7D44EDA8C38A55319486699E /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 316E9159A154E7B79067333E /* Foundation.framework */; };
+		8070125CDC1FB1CD77695B76 /* iconfont.ttf in Resources */ = {isa = PBXBuildFile; fileRef = F2BF93424B0E2A29BFFF153D /* iconfont.ttf */; };
+		81A613E27BD520EAA586AE13 /* WanNianLiApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20725079A5061FB078795BD /* WanNianLiApp.swift */; };
+		8408CFAD49C19738EA9DCA0D /* CaiyunClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = BC421A36EF667AD300BD34FF /* CaiyunClient.swift */; };
+		8B2E5E195082E124433E1750 /* FortuneEngineTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 88713854C325DFC5DF671F5B /* FortuneEngineTests.swift */; };
+		951C69504706CA73249E24FF /* AddEntryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3701334AB71EC62539693E6A /* AddEntryView.swift */; };
+		95BD939E22A8D68CCD16D44B /* CoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5795AAC0885272FFB8A2D9C5 /* CoreTests.swift */; };
+		9793CBC02DDE33C55077D603 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 51D690F69D56377A57DAB82A /* SettingsView.swift */; };
+		98FF8D6ED19B6F933D31ECD3 /* AppSelection.swift in Sources */ = {isa = PBXBuildFile; fileRef = B3637EABA6EB69C54C9AAD28 /* AppSelection.swift */; };
+		99BDD1446B38B57A6B45AB5F /* health_time.json in Resources */ = {isa = PBXBuildFile; fileRef = 338989BBD6D675268DA769BC /* health_time.json */; };
+		A178CF5622E356A59A6F9335 /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2C1A4D8B815ABC42F40802FA /* Theme.swift */; };
+		AE6E0B1FF674D1B2D252C2A3 /* ChineseCalligraphy.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4AE05DEDC7C84192F223DA73 /* ChineseCalligraphy.swift */; };
+		AF545153119FAF5A33B72F43 /* CalendarScrollUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F816FBE2DA95DB1F7E1FBD7B /* CalendarScrollUITests.swift */; };
+		AF8778D19CFB2E0CC45E0F6D /* TabAudio.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7B200107EE7E8FED2A3EF65 /* TabAudio.swift */; };
+		B0AD0EA15666E79F50A936E4 /* AlmanacShotsUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5AA3C3ACB3B2E3E29450C4C0 /* AlmanacShotsUITests.swift */; };
+		BB6B53F5CDA5EAB2BF4936CC /* SearchView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C5F4FE8B2F51ACE3589B449D /* SearchView.swift */; };
+		BDB6ACB12BDCD0097BEA6E55 /* WeatherScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1FC0046D67B96E95BFC2A52 /* WeatherScreen.swift */; };
+		C2F492585FAD8EB4919B1248 /* WeatherExtras.swift in Sources */ = {isa = PBXBuildFile; fileRef = D2D6C844FA582F43AA69E933 /* WeatherExtras.swift */; };
+		C47F84D8A4FDEA85860E2B57 /* SearchEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = EB58B36AFB63CE5BA5B9EFD9 /* SearchEngine.swift */; };
+		C839508B01FC7D5773D443CC /* AlmanacRepository.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1C8E56EE7EDE6B2C810131A8 /* AlmanacRepository.swift */; };
+		C87453BAADF247F85425278C /* AppRoute.swift in Sources */ = {isa = PBXBuildFile; fileRef = 03834DB4DCA21BA90322E635 /* AppRoute.swift */; };
+		CFA84EC4A6BF937605A28AEA /* FeatureParityTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00F0BF0B2AC1D57DEEA1D95B /* FeatureParityTests.swift */; };
+		D988046255D5108E4F9F94DC /* AppColor.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2205BDF4B5C9A52A28AC880 /* AppColor.swift */; };
+		DC4ABA7EB7C1AE058C1444AD /* LiveApiTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 992E324F982AD08FC5239F84 /* LiveApiTests.swift */; };
+		E04950337D6571CF6911782C /* AppRouter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3A4082AF487E32E1F71E6A73 /* AppRouter.swift */; };
+		E0F97FEEDBBE257F48BBA636 /* national_holidays.tsv in Resources */ = {isa = PBXBuildFile; fileRef = C041030DE4EF98A7C376198A /* national_holidays.tsv */; };
+		E12404D337B05FBB48CFDC9E /* ChooseDayEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4A5C7F501C17BCFBA72E2373 /* ChooseDayEngine.swift */; };
+		E1349FE3AB947855BF90460A /* ScheduleStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E07BC5A44AB153BC2B142DD /* ScheduleStore.swift */; };
+		E3656B7EAD0A36B470D8C4DC /* AlmanacEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 210105FEF1A3BB13293F6551 /* AlmanacEngine.swift */; };
+		E7918F6572C5293ABB69EE02 /* festival_details.json in Resources */ = {isa = PBXBuildFile; fileRef = 23DC8FC26561F1F38990D8E1 /* festival_details.json */; };
+		EB30FB218D1D8E97386603EE /* public_festivals.tsv in Resources */ = {isa = PBXBuildFile; fileRef = 0A45917FAC90BC1794922078 /* public_festivals.tsv */; };
+		F592D563CB136D21E8BB9AC5 /* NotificationScheduler.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3C495059697E5E520F1AE056 /* NotificationScheduler.swift */; };
+		F651AFE622CE062EBBC454AA /* WeatherDataTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5BCC8E9387D35EEBC9AAA68A /* WeatherDataTests.swift */; };
+		F76553AFA552184EF34DC6BF /* AccountClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = A60B14CA83FD16B21B070766 /* AccountClient.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
-		3EB16EE5822FE24E14588D71 /* PBXContainerItemProxy */ = {
+		6B2837102B6F061D7EB93517 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
-			containerPortal = 4F9B2CC0A57CEBB85AF429EE /* Project object */;
+			containerPortal = 923B05DECE52C42BC281E8C5 /* Project object */;
 			proxyType = 1;
-			remoteGlobalIDString = 5900168EFD61D28238F0B0F1;
+			remoteGlobalIDString = FAF09A9D8B96552A260F64C9;
 			remoteInfo = WanNianLi;
 		};
-		C41CB8EF37730A173BD26CEC /* PBXContainerItemProxy */ = {
+		C1210DD9BB65012CA4B5015C /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
-			containerPortal = 4F9B2CC0A57CEBB85AF429EE /* Project object */;
+			containerPortal = 923B05DECE52C42BC281E8C5 /* Project object */;
 			proxyType = 1;
-			remoteGlobalIDString = 5900168EFD61D28238F0B0F1;
+			remoteGlobalIDString = FAF09A9D8B96552A260F64C9;
 			remoteInfo = WanNianLi;
 		};
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
-		00C0CEA21E8101BB5EFCFC35 /* CalendarScrollUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = CalendarScrollUITests.swift; path = WanNianLiUITests/CalendarScrollUITests.swift; sourceTree = "<group>"; };
-		041799B5E46678F0B57238EA /* WeatherCache.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = WeatherCache.swift; path = WanNianLi/Core/WeatherCache.swift; sourceTree = "<group>"; };
-		05D56B3818158F993D1FC442 /* FeatureParityTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = FeatureParityTests.swift; path = WanNianLiTests/FeatureParityTests.swift; sourceTree = "<group>"; };
-		06A01177CC30D2D033914492 /* AlmanacScreen.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = AlmanacScreen.swift; path = WanNianLi/UI/AlmanacScreen.swift; sourceTree = "<group>"; };
-		0D0BBBE286EE51801C53A1E6 /* ScheduleStore.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = ScheduleStore.swift; path = WanNianLi/Core/ScheduleStore.swift; sourceTree = "<group>"; };
-		13EC5322AE55EEC05750548B /* DayDetailView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = DayDetailView.swift; path = WanNianLi/UI/DayDetailView.swift; sourceTree = "<group>"; };
-		14838D5701399FE1ACC0AB1A /* LiveApiTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = LiveApiTests.swift; path = WanNianLiTests/LiveApiTests.swift; sourceTree = "<group>"; };
-		15C4E84AC5B94F94F1770210 /* SeasonalPeriods.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = SeasonalPeriods.swift; path = WanNianLi/Core/SeasonalPeriods.swift; sourceTree = "<group>"; };
-		15FBA216A6D3A2A7676564BF /* AppRouter.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = AppRouter.swift; path = WanNianLi/Core/AppRouter.swift; sourceTree = "<group>"; };
-		1919AEFC99783D49FA7C184E /* AppRoute.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = AppRoute.swift; path = WanNianLi/UI/AppRoute.swift; sourceTree = "<group>"; };
-		278DB41444CA9CF7A79F7BC6 /* CalendarCards.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = CalendarCards.swift; path = WanNianLi/UI/CalendarCards.swift; sourceTree = "<group>"; };
-		30BFCF560770F41957099DCE /* DateCalcView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = DateCalcView.swift; path = WanNianLi/UI/Tools/DateCalcView.swift; sourceTree = "<group>"; };
-		30C64ECD93EB0A36E377D8F8 /* LocationProvider.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = LocationProvider.swift; path = WanNianLi/Core/LocationProvider.swift; sourceTree = "<group>"; };
-		31DA77362ECF8DB040D20C43 /* WanNianLiApp.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = WanNianLiApp.swift; path = WanNianLi/WanNianLiApp.swift; sourceTree = "<group>"; };
-		32D26F9B7D25072CFA55F40C /* national_holidays.tsv */ = {isa = PBXFileReference; includeInIndex = 1; name = national_holidays.tsv; path = WanNianLi/Data/national_holidays.tsv; sourceTree = "<group>"; };
-		3732169B56FE6762E44F292C /* LunarEngine.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = LunarEngine.swift; path = WanNianLi/Core/LunarEngine.swift; sourceTree = "<group>"; };
-		3A649280BB00291F41E88A21 /* ChooseDayEngine.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = ChooseDayEngine.swift; path = WanNianLi/Core/ChooseDayEngine.swift; sourceTree = "<group>"; };
-		400FC35785B22D224EF3A528 /* festivals.tsv */ = {isa = PBXFileReference; includeInIndex = 1; name = festivals.tsv; path = WanNianLi/Data/festivals.tsv; sourceTree = "<group>"; };
-		45410D5D02D60023034895EE /* festival_details.json */ = {isa = PBXFileReference; includeInIndex = 1; name = festival_details.json; path = WanNianLi/Data/festival_details.json; sourceTree = "<group>"; };
-		4552D784B2D2CEC2216B6533 /* WanNianLiTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = WanNianLiTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
-		4657989EC8C915DC694B74BD /* DayOverviewView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = DayOverviewView.swift; path = WanNianLi/UI/DayOverviewView.swift; sourceTree = "<group>"; };
-		4A32C711E4673ABC6B5D1CC0 /* WellnessScreen.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = WellnessScreen.swift; path = WanNianLi/UI/WellnessScreen.swift; sourceTree = "<group>"; };
-		4CCD923DB3B4A8E7ACD038E0 /* WeatherModels.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = WeatherModels.swift; path = WanNianLi/Core/WeatherModels.swift; sourceTree = "<group>"; };
-		51E823AC095CF778D782DD1E /* WeatherCityStore.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = WeatherCityStore.swift; path = WanNianLi/Core/WeatherCityStore.swift; sourceTree = "<group>"; };
-		5413EA53CEAD9027344AC271 /* AlmanacRepository.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = AlmanacRepository.swift; path = WanNianLi/Core/AlmanacRepository.swift; sourceTree = "<group>"; };
-		577B3F44FC7623998EE71451 /* IconAssets.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = IconAssets.swift; path = WanNianLi/UI/IconAssets.swift; sourceTree = "<group>"; };
-		5CED7F3BDAC7370E6C9ED4D1 /* CoreTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = CoreTests.swift; path = WanNianLiTests/CoreTests.swift; sourceTree = "<group>"; };
-		5DF5E7C7C1DB4B11FB1DA3DE /* ScheduleViews.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = ScheduleViews.swift; path = WanNianLi/UI/ScheduleViews.swift; sourceTree = "<group>"; };
-		626E9D8633FA727115325835 /* Foundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Foundation.framework; path = Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS18.0.sdk/System/Library/Frameworks/Foundation.framework; sourceTree = DEVELOPER_DIR; };
-		6620B0EBD604A2349DBD4E35 /* WanNianLiUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = WanNianLiUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
-		68057241FDEE86C8B57666E6 /* FestivalViews.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = FestivalViews.swift; path = WanNianLi/UI/Tools/FestivalViews.swift; sourceTree = "<group>"; };
-		6CC5A8939E9A17BDE62E7CA5 /* SearchView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = SearchView.swift; path = WanNianLi/UI/SearchView.swift; sourceTree = "<group>"; };
-		6DF11EA7FF346A72D0DDC5E0 /* AlmanacShotsUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = AlmanacShotsUITests.swift; path = WanNianLiUITests/AlmanacShotsUITests.swift; sourceTree = "<group>"; };
-		70D7899D077A86C780492685 /* AccountClient.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = AccountClient.swift; path = WanNianLi/Core/AccountClient.swift; sourceTree = "<group>"; };
-		72B1328AC773AFD265370E31 /* FortuneEngineTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = FortuneEngineTests.swift; path = WanNianLiTests/FortuneEngineTests.swift; sourceTree = "<group>"; };
-		7453072BAF965FA8B6A09987 /* SolarDate.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = SolarDate.swift; path = WanNianLi/Core/SolarDate.swift; sourceTree = "<group>"; };
-		7B42BB2571AF0771F0421496 /* WeatherExtras.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = WeatherExtras.swift; path = WanNianLi/UI/WeatherExtras.swift; sourceTree = "<group>"; };
-		7CA2D9A85B4598EAED148EAB /* holidays.tsv */ = {isa = PBXFileReference; includeInIndex = 1; name = holidays.tsv; path = WanNianLi/Data/holidays.tsv; sourceTree = "<group>"; };
-		7DDE9319E3CE924308C5FF75 /* AppSelection.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = AppSelection.swift; path = WanNianLi/Core/AppSelection.swift; sourceTree = "<group>"; };
-		7FBAC771BE5ED184E494F0B5 /* SettingsView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = SettingsView.swift; path = WanNianLi/UI/SettingsView.swift; sourceTree = "<group>"; };
-		802C6AAFF96C8D881935FC3A /* WeatherClient.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = WeatherClient.swift; path = WanNianLi/Core/WeatherClient.swift; sourceTree = "<group>"; };
-		8354DD41E188398FC8AA7073 /* Assets.xcassets */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = folder.assetcatalog; name = Assets.xcassets; path = WanNianLi/Assets.xcassets; sourceTree = "<group>"; };
-		8A9A8B341B2F9B094A6FA881 /* LunarTables.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = LunarTables.swift; path = WanNianLi/Core/LunarTables.swift; sourceTree = "<group>"; };
-		8E918DC64DEA8EAAB7C2AA60 /* FortuneEngine.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = FortuneEngine.swift; path = WanNianLi/Core/FortuneEngine.swift; sourceTree = "<group>"; };
-		9305CA910A4F9DF7AB2DA385 /* ChooseDayView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = ChooseDayView.swift; path = WanNianLi/UI/Tools/ChooseDayView.swift; sourceTree = "<group>"; };
-		94195DEB2D03DB818ADF2667 /* WanNianLi.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = WanNianLi.app; sourceTree = BUILT_PRODUCTS_DIR; };
-		96B7845C047B633D5948225E /* FeatureParityUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = FeatureParityUITests.swift; path = WanNianLiUITests/FeatureParityUITests.swift; sourceTree = "<group>"; };
-		981CCCC6371E36050D4F0542 /* CalendarScreen.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = CalendarScreen.swift; path = WanNianLi/UI/CalendarScreen.swift; sourceTree = "<group>"; };
-		9FBBC53C6FBD63D825059179 /* MineScreen.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = MineScreen.swift; path = WanNianLi/UI/MineScreen.swift; sourceTree = "<group>"; };
-		A4BB38BFC52294C39D9608DE /* almanac.tsv */ = {isa = PBXFileReference; includeInIndex = 1; name = almanac.tsv; path = WanNianLi/Data/almanac.tsv; sourceTree = "<group>"; };
-		AC68603850A7C802735CDBC9 /* SettingsStore.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = SettingsStore.swift; path = WanNianLi/Core/SettingsStore.swift; sourceTree = "<group>"; };
-		B3ED7316DA463060CF833247 /* public_festivals.tsv */ = {isa = PBXFileReference; includeInIndex = 1; name = public_festivals.tsv; path = WanNianLi/Data/public_festivals.tsv; sourceTree = "<group>"; };
-		B42635D705862FBD9F1599FF /* TabAudio.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = TabAudio.swift; path = WanNianLi/Core/TabAudio.swift; sourceTree = "<group>"; };
-		B7A00518CA710074BE951DC2 /* AppColor.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = AppColor.swift; path = WanNianLi/Core/AppColor.swift; sourceTree = "<group>"; };
-		BFF94173D9E1B5C756A55FE5 /* AddEntryView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = AddEntryView.swift; path = WanNianLi/UI/AddEntryView.swift; sourceTree = "<group>"; };
-		C24EC502AD0B8CCEE43164AC /* iconfont.ttf */ = {isa = PBXFileReference; includeInIndex = 1; name = iconfont.ttf; path = WanNianLi/Data/iconfont.ttf; sourceTree = "<group>"; };
-		C793654336E85D6918ACB3B4 /* ReminderCenterView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = ReminderCenterView.swift; path = WanNianLi/UI/ReminderCenterView.swift; sourceTree = "<group>"; };
-		CF5D8892CF0248A4E24EAA49 /* WeatherScreen.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = WeatherScreen.swift; path = WanNianLi/UI/WeatherScreen.swift; sourceTree = "<group>"; };
-		D2B52DB230C6D3191D307D19 /* PublicFestivalRepository.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = PublicFestivalRepository.swift; path = WanNianLi/Core/PublicFestivalRepository.swift; sourceTree = "<group>"; };
-		D43B319C7BF5A03FF360633C /* health_time.json */ = {isa = PBXFileReference; includeInIndex = 1; name = health_time.json; path = WanNianLi/Data/health_time.json; sourceTree = "<group>"; };
-		D4D1DF46AD1BB2B676B40426 /* ChineseCalligraphy.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = ChineseCalligraphy.swift; path = WanNianLi/UI/ChineseCalligraphy.swift; sourceTree = "<group>"; };
-		D8D0232CBF7DAED6E922BDDE /* CompassRoseView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = CompassRoseView.swift; path = WanNianLi/UI/Tools/CompassRoseView.swift; sourceTree = "<group>"; };
-		E0E0F78B682FFE4AC9D48CF5 /* NotificationScheduler.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = NotificationScheduler.swift; path = WanNianLi/Core/NotificationScheduler.swift; sourceTree = "<group>"; };
-		E7D862C49A355B0AA30508D3 /* AlmanacEngine.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = AlmanacEngine.swift; path = WanNianLi/Core/AlmanacEngine.swift; sourceTree = "<group>"; };
-		F48CA98F45DDF009F1FDE4DB /* FestivalRepository.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = FestivalRepository.swift; path = WanNianLi/Core/FestivalRepository.swift; sourceTree = "<group>"; };
-		FC79E993D4BA8F318CA8EB0F /* Theme.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = Theme.swift; path = WanNianLi/UI/Theme.swift; sourceTree = "<group>"; };
-		FE63A2657513BBEFF86405BC /* SearchEngine.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = SearchEngine.swift; path = WanNianLi/Core/SearchEngine.swift; sourceTree = "<group>"; };
+		00F0BF0B2AC1D57DEEA1D95B /* FeatureParityTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = FeatureParityTests.swift; path = WanNianLiTests/FeatureParityTests.swift; sourceTree = "<group>"; };
+		03834DB4DCA21BA90322E635 /* AppRoute.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = AppRoute.swift; path = WanNianLi/UI/AppRoute.swift; sourceTree = "<group>"; };
+		07954A8FC27FD8868D5D20EF /* ReminderCenterView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = ReminderCenterView.swift; path = WanNianLi/UI/ReminderCenterView.swift; sourceTree = "<group>"; };
+		089529131BD63AB4348A4E77 /* WeatherCache.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = WeatherCache.swift; path = WanNianLi/Core/WeatherCache.swift; sourceTree = "<group>"; };
+		0A45917FAC90BC1794922078 /* public_festivals.tsv */ = {isa = PBXFileReference; includeInIndex = 1; name = public_festivals.tsv; path = WanNianLi/Data/public_festivals.tsv; sourceTree = "<group>"; };
+		0CC52D817B3BEFE8749C649D /* DayOverviewView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = DayOverviewView.swift; path = WanNianLi/UI/DayOverviewView.swift; sourceTree = "<group>"; };
+		0DA64726814E9B4A1E8C5E1A /* WanNianLiTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = WanNianLiTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		0E47B5F7DB796378BB4FF9F9 /* WeatherCityStore.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = WeatherCityStore.swift; path = WanNianLi/Core/WeatherCityStore.swift; sourceTree = "<group>"; };
+		130486F347B350563BA37384 /* DateCalcView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = DateCalcView.swift; path = WanNianLi/UI/Tools/DateCalcView.swift; sourceTree = "<group>"; };
+		1B514A6088274F542DCB59F5 /* SolarDate.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = SolarDate.swift; path = WanNianLi/Core/SolarDate.swift; sourceTree = "<group>"; };
+		1C8E56EE7EDE6B2C810131A8 /* AlmanacRepository.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = AlmanacRepository.swift; path = WanNianLi/Core/AlmanacRepository.swift; sourceTree = "<group>"; };
+		210105FEF1A3BB13293F6551 /* AlmanacEngine.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = AlmanacEngine.swift; path = WanNianLi/Core/AlmanacEngine.swift; sourceTree = "<group>"; };
+		23DC8FC26561F1F38990D8E1 /* festival_details.json */ = {isa = PBXFileReference; includeInIndex = 1; name = festival_details.json; path = WanNianLi/Data/festival_details.json; sourceTree = "<group>"; };
+		2C1A4D8B815ABC42F40802FA /* Theme.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = Theme.swift; path = WanNianLi/UI/Theme.swift; sourceTree = "<group>"; };
+		316E9159A154E7B79067333E /* Foundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Foundation.framework; path = Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS18.0.sdk/System/Library/Frameworks/Foundation.framework; sourceTree = DEVELOPER_DIR; };
+		333332F9290AF6C0322DB984 /* SettingsStore.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = SettingsStore.swift; path = WanNianLi/Core/SettingsStore.swift; sourceTree = "<group>"; };
+		338989BBD6D675268DA769BC /* health_time.json */ = {isa = PBXFileReference; includeInIndex = 1; name = health_time.json; path = WanNianLi/Data/health_time.json; sourceTree = "<group>"; };
+		35FB303BE9170C9C04D53B56 /* WeatherRepository.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = WeatherRepository.swift; path = WanNianLi/Core/WeatherRepository.swift; sourceTree = "<group>"; };
+		3701334AB71EC62539693E6A /* AddEntryView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = AddEntryView.swift; path = WanNianLi/UI/AddEntryView.swift; sourceTree = "<group>"; };
+		3A4082AF487E32E1F71E6A73 /* AppRouter.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = AppRouter.swift; path = WanNianLi/Core/AppRouter.swift; sourceTree = "<group>"; };
+		3B4FE25E838DC14CCF525EF2 /* WeatherStore.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = WeatherStore.swift; path = WanNianLi/Core/WeatherStore.swift; sourceTree = "<group>"; };
+		3C495059697E5E520F1AE056 /* NotificationScheduler.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = NotificationScheduler.swift; path = WanNianLi/Core/NotificationScheduler.swift; sourceTree = "<group>"; };
+		4A5C7F501C17BCFBA72E2373 /* ChooseDayEngine.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = ChooseDayEngine.swift; path = WanNianLi/Core/ChooseDayEngine.swift; sourceTree = "<group>"; };
+		4AE05DEDC7C84192F223DA73 /* ChineseCalligraphy.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = ChineseCalligraphy.swift; path = WanNianLi/UI/ChineseCalligraphy.swift; sourceTree = "<group>"; };
+		4C3B73AAB499C217B771B1DF /* WanNianLi.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = WanNianLi.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		51D690F69D56377A57DAB82A /* SettingsView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = SettingsView.swift; path = WanNianLi/UI/SettingsView.swift; sourceTree = "<group>"; };
+		5795AAC0885272FFB8A2D9C5 /* CoreTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = CoreTests.swift; path = WanNianLiTests/CoreTests.swift; sourceTree = "<group>"; };
+		5AA3C3ACB3B2E3E29450C4C0 /* AlmanacShotsUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = AlmanacShotsUITests.swift; path = WanNianLiUITests/AlmanacShotsUITests.swift; sourceTree = "<group>"; };
+		5BCC8E9387D35EEBC9AAA68A /* WeatherDataTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = WeatherDataTests.swift; path = WanNianLiTests/WeatherDataTests.swift; sourceTree = "<group>"; };
+		5DBB87A449E72618FFF9A085 /* holidays.tsv */ = {isa = PBXFileReference; includeInIndex = 1; name = holidays.tsv; path = WanNianLi/Data/holidays.tsv; sourceTree = "<group>"; };
+		5E07BC5A44AB153BC2B142DD /* ScheduleStore.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = ScheduleStore.swift; path = WanNianLi/Core/ScheduleStore.swift; sourceTree = "<group>"; };
+		66484024363BD1DD00AFA7AB /* Assets.xcassets */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = folder.assetcatalog; name = Assets.xcassets; path = WanNianLi/Assets.xcassets; sourceTree = "<group>"; };
+		6B4762984141F534291E240E /* CompassRoseView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = CompassRoseView.swift; path = WanNianLi/UI/Tools/CompassRoseView.swift; sourceTree = "<group>"; };
+		6F3DFD892D1ECEFF7C81F8F6 /* FestivalViews.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = FestivalViews.swift; path = WanNianLi/UI/Tools/FestivalViews.swift; sourceTree = "<group>"; };
+		7150101F3F3745D14C864F14 /* LunarEngine.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = LunarEngine.swift; path = WanNianLi/Core/LunarEngine.swift; sourceTree = "<group>"; };
+		72CFE8771693FEB9FC5C3A73 /* CalendarScreen.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = CalendarScreen.swift; path = WanNianLi/UI/CalendarScreen.swift; sourceTree = "<group>"; };
+		74EE30C4474DEF1C5A9591DF /* CalendarCards.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = CalendarCards.swift; path = WanNianLi/UI/CalendarCards.swift; sourceTree = "<group>"; };
+		85D08A28BE1B5FEC99716C21 /* DayDetailView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = DayDetailView.swift; path = WanNianLi/UI/DayDetailView.swift; sourceTree = "<group>"; };
+		88713854C325DFC5DF671F5B /* FortuneEngineTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = FortuneEngineTests.swift; path = WanNianLiTests/FortuneEngineTests.swift; sourceTree = "<group>"; };
+		8DC6EA08016E8E2BBD92C251 /* almanac.tsv */ = {isa = PBXFileReference; includeInIndex = 1; name = almanac.tsv; path = WanNianLi/Data/almanac.tsv; sourceTree = "<group>"; };
+		947D99322FDB9AE06437E684 /* WellnessScreen.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = WellnessScreen.swift; path = WanNianLi/UI/WellnessScreen.swift; sourceTree = "<group>"; };
+		9563380280B5D243B2ECCEA5 /* WeatherModels.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = WeatherModels.swift; path = WanNianLi/Core/WeatherModels.swift; sourceTree = "<group>"; };
+		9880101B51D595A8A28CBA19 /* FeatureParityUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = FeatureParityUITests.swift; path = WanNianLiUITests/FeatureParityUITests.swift; sourceTree = "<group>"; };
+		992E324F982AD08FC5239F84 /* LiveApiTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = LiveApiTests.swift; path = WanNianLiTests/LiveApiTests.swift; sourceTree = "<group>"; };
+		A15CB351516123A3DBD63107 /* WeatherClient.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = WeatherClient.swift; path = WanNianLi/Core/WeatherClient.swift; sourceTree = "<group>"; };
+		A20725079A5061FB078795BD /* WanNianLiApp.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = WanNianLiApp.swift; path = WanNianLi/WanNianLiApp.swift; sourceTree = "<group>"; };
+		A3679EC035AA99A5031FC9B0 /* PublicFestivalRepository.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = PublicFestivalRepository.swift; path = WanNianLi/Core/PublicFestivalRepository.swift; sourceTree = "<group>"; };
+		A5CDDCFEE5BACF8BBF7959F3 /* EtouchWeatherClient.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = EtouchWeatherClient.swift; path = WanNianLi/Core/EtouchWeatherClient.swift; sourceTree = "<group>"; };
+		A60B14CA83FD16B21B070766 /* AccountClient.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = AccountClient.swift; path = WanNianLi/Core/AccountClient.swift; sourceTree = "<group>"; };
+		A7B200107EE7E8FED2A3EF65 /* TabAudio.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = TabAudio.swift; path = WanNianLi/Core/TabAudio.swift; sourceTree = "<group>"; };
+		AB01CE10DFAD39102DEAD5F7 /* FortuneEngine.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = FortuneEngine.swift; path = WanNianLi/Core/FortuneEngine.swift; sourceTree = "<group>"; };
+		AF3AC0E09C8CCB2715C4B1B6 /* FestivalRepository.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = FestivalRepository.swift; path = WanNianLi/Core/FestivalRepository.swift; sourceTree = "<group>"; };
+		B1D036DD5A8056FB7B225866 /* LocationProvider.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = LocationProvider.swift; path = WanNianLi/Core/LocationProvider.swift; sourceTree = "<group>"; };
+		B3637EABA6EB69C54C9AAD28 /* AppSelection.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = AppSelection.swift; path = WanNianLi/Core/AppSelection.swift; sourceTree = "<group>"; };
+		B63314CAD0B4689F43D39710 /* MineScreen.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = MineScreen.swift; path = WanNianLi/UI/MineScreen.swift; sourceTree = "<group>"; };
+		BC421A36EF667AD300BD34FF /* CaiyunClient.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = CaiyunClient.swift; path = WanNianLi/Core/CaiyunClient.swift; sourceTree = "<group>"; };
+		C041030DE4EF98A7C376198A /* national_holidays.tsv */ = {isa = PBXFileReference; includeInIndex = 1; name = national_holidays.tsv; path = WanNianLi/Data/national_holidays.tsv; sourceTree = "<group>"; };
+		C2205BDF4B5C9A52A28AC880 /* AppColor.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = AppColor.swift; path = WanNianLi/Core/AppColor.swift; sourceTree = "<group>"; };
+		C3265AE55087427EA4009B98 /* festivals.tsv */ = {isa = PBXFileReference; includeInIndex = 1; name = festivals.tsv; path = WanNianLi/Data/festivals.tsv; sourceTree = "<group>"; };
+		C539897EF418A304D5898BF6 /* LunarTables.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = LunarTables.swift; path = WanNianLi/Core/LunarTables.swift; sourceTree = "<group>"; };
+		C5F4FE8B2F51ACE3589B449D /* SearchView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = SearchView.swift; path = WanNianLi/UI/SearchView.swift; sourceTree = "<group>"; };
+		C73132BE85C1ADB1011A34C7 /* SeasonalPeriods.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = SeasonalPeriods.swift; path = WanNianLi/Core/SeasonalPeriods.swift; sourceTree = "<group>"; };
+		D2D6C844FA582F43AA69E933 /* WeatherExtras.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = WeatherExtras.swift; path = WanNianLi/UI/WeatherExtras.swift; sourceTree = "<group>"; };
+		DAA18E895C45B97BED69ADF5 /* AlmanacScreen.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = AlmanacScreen.swift; path = WanNianLi/UI/AlmanacScreen.swift; sourceTree = "<group>"; };
+		E09056AB90792549443F5CD2 /* IconAssets.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = IconAssets.swift; path = WanNianLi/UI/IconAssets.swift; sourceTree = "<group>"; };
+		E6E063600407A2B1095225C9 /* WanNianLiUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = WanNianLiUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		E82E62F032714D5F9C8A4E25 /* ChooseDayView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = ChooseDayView.swift; path = WanNianLi/UI/Tools/ChooseDayView.swift; sourceTree = "<group>"; };
+		EB58B36AFB63CE5BA5B9EFD9 /* SearchEngine.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = SearchEngine.swift; path = WanNianLi/Core/SearchEngine.swift; sourceTree = "<group>"; };
+		F1FC0046D67B96E95BFC2A52 /* WeatherScreen.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = WeatherScreen.swift; path = WanNianLi/UI/WeatherScreen.swift; sourceTree = "<group>"; };
+		F2BF93424B0E2A29BFFF153D /* iconfont.ttf */ = {isa = PBXFileReference; includeInIndex = 1; name = iconfont.ttf; path = WanNianLi/Data/iconfont.ttf; sourceTree = "<group>"; };
+		F31569513513E977DAAF55AF /* ScheduleViews.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = ScheduleViews.swift; path = WanNianLi/UI/ScheduleViews.swift; sourceTree = "<group>"; };
+		F816FBE2DA95DB1F7E1FBD7B /* CalendarScrollUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = CalendarScrollUITests.swift; path = WanNianLiUITests/CalendarScrollUITests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
-		7AE25FC06ADFEF0F7B2B971C /* Frameworks */ = {
+		65482BBBFC618C98D5B37F9E /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				D5305AA7EB96478BA060623D /* Foundation.framework in Frameworks */,
+				4399F21543D1B5ED83EDA918 /* Foundation.framework in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
-		E275055654E8F96277A2FC42 /* Frameworks */ = {
+		78E449CDF437781A730627BA /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				4944B2F4C0D61706A5F75B05 /* Foundation.framework in Frameworks */,
+				581F816406C9A810DCFF1A7C /* Foundation.framework in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
-		F1D5DCB92D7E57D9EFFEF261 /* Frameworks */ = {
+		CEC8040D8696539788BD806E /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				0CAF65EFADB9A34774500C01 /* Foundation.framework in Frameworks */,
+				7D44EDA8C38A55319486699E /* Foundation.framework in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
-		025A601FC461FB7C933F5469 /* WanNianLiUITests */ = {
+		2E5070062D79556E95199B9A /* iOS */ = {
 			isa = PBXGroup;
 			children = (
-				6DF11EA7FF346A72D0DDC5E0 /* AlmanacShotsUITests.swift */,
-				00C0CEA21E8101BB5EFCFC35 /* CalendarScrollUITests.swift */,
-				96B7845C047B633D5948225E /* FeatureParityUITests.swift */,
-			);
-			name = WanNianLiUITests;
-			sourceTree = "<group>";
-		};
-		5440081E77821397DACF6344 /* WanNianLi */ = {
-			isa = PBXGroup;
-			children = (
-				70D7899D077A86C780492685 /* AccountClient.swift */,
-				E7D862C49A355B0AA30508D3 /* AlmanacEngine.swift */,
-				5413EA53CEAD9027344AC271 /* AlmanacRepository.swift */,
-				B7A00518CA710074BE951DC2 /* AppColor.swift */,
-				15FBA216A6D3A2A7676564BF /* AppRouter.swift */,
-				7DDE9319E3CE924308C5FF75 /* AppSelection.swift */,
-				3A649280BB00291F41E88A21 /* ChooseDayEngine.swift */,
-				F48CA98F45DDF009F1FDE4DB /* FestivalRepository.swift */,
-				8E918DC64DEA8EAAB7C2AA60 /* FortuneEngine.swift */,
-				30C64ECD93EB0A36E377D8F8 /* LocationProvider.swift */,
-				3732169B56FE6762E44F292C /* LunarEngine.swift */,
-				8A9A8B341B2F9B094A6FA881 /* LunarTables.swift */,
-				E0E0F78B682FFE4AC9D48CF5 /* NotificationScheduler.swift */,
-				D2B52DB230C6D3191D307D19 /* PublicFestivalRepository.swift */,
-				0D0BBBE286EE51801C53A1E6 /* ScheduleStore.swift */,
-				FE63A2657513BBEFF86405BC /* SearchEngine.swift */,
-				15C4E84AC5B94F94F1770210 /* SeasonalPeriods.swift */,
-				AC68603850A7C802735CDBC9 /* SettingsStore.swift */,
-				7453072BAF965FA8B6A09987 /* SolarDate.swift */,
-				B42635D705862FBD9F1599FF /* TabAudio.swift */,
-				041799B5E46678F0B57238EA /* WeatherCache.swift */,
-				51E823AC095CF778D782DD1E /* WeatherCityStore.swift */,
-				802C6AAFF96C8D881935FC3A /* WeatherClient.swift */,
-				4CCD923DB3B4A8E7ACD038E0 /* WeatherModels.swift */,
-				BFF94173D9E1B5C756A55FE5 /* AddEntryView.swift */,
-				06A01177CC30D2D033914492 /* AlmanacScreen.swift */,
-				1919AEFC99783D49FA7C184E /* AppRoute.swift */,
-				278DB41444CA9CF7A79F7BC6 /* CalendarCards.swift */,
-				981CCCC6371E36050D4F0542 /* CalendarScreen.swift */,
-				D4D1DF46AD1BB2B676B40426 /* ChineseCalligraphy.swift */,
-				13EC5322AE55EEC05750548B /* DayDetailView.swift */,
-				4657989EC8C915DC694B74BD /* DayOverviewView.swift */,
-				577B3F44FC7623998EE71451 /* IconAssets.swift */,
-				9FBBC53C6FBD63D825059179 /* MineScreen.swift */,
-				C793654336E85D6918ACB3B4 /* ReminderCenterView.swift */,
-				5DF5E7C7C1DB4B11FB1DA3DE /* ScheduleViews.swift */,
-				6CC5A8939E9A17BDE62E7CA5 /* SearchView.swift */,
-				7FBAC771BE5ED184E494F0B5 /* SettingsView.swift */,
-				FC79E993D4BA8F318CA8EB0F /* Theme.swift */,
-				9305CA910A4F9DF7AB2DA385 /* ChooseDayView.swift */,
-				D8D0232CBF7DAED6E922BDDE /* CompassRoseView.swift */,
-				30BFCF560770F41957099DCE /* DateCalcView.swift */,
-				68057241FDEE86C8B57666E6 /* FestivalViews.swift */,
-				7B42BB2571AF0771F0421496 /* WeatherExtras.swift */,
-				CF5D8892CF0248A4E24EAA49 /* WeatherScreen.swift */,
-				4A32C711E4673ABC6B5D1CC0 /* WellnessScreen.swift */,
-				31DA77362ECF8DB040D20C43 /* WanNianLiApp.swift */,
-				A4BB38BFC52294C39D9608DE /* almanac.tsv */,
-				45410D5D02D60023034895EE /* festival_details.json */,
-				400FC35785B22D224EF3A528 /* festivals.tsv */,
-				D43B319C7BF5A03FF360633C /* health_time.json */,
-				7CA2D9A85B4598EAED148EAB /* holidays.tsv */,
-				C24EC502AD0B8CCEE43164AC /* iconfont.ttf */,
-				32D26F9B7D25072CFA55F40C /* national_holidays.tsv */,
-				B3ED7316DA463060CF833247 /* public_festivals.tsv */,
-				8354DD41E188398FC8AA7073 /* Assets.xcassets */,
-			);
-			name = WanNianLi;
-			sourceTree = "<group>";
-		};
-		5869E1D60487953A5F3332DB /* iOS */ = {
-			isa = PBXGroup;
-			children = (
-				626E9D8633FA727115325835 /* Foundation.framework */,
+				316E9159A154E7B79067333E /* Foundation.framework */,
 			);
 			name = iOS;
 			sourceTree = "<group>";
 		};
-		5E529218A3FCD95249A6ECD9 /* Products */ = {
+		438624553E5429EAF9A824D0 /* WanNianLi */ = {
 			isa = PBXGroup;
 			children = (
-				94195DEB2D03DB818ADF2667 /* WanNianLi.app */,
-				4552D784B2D2CEC2216B6533 /* WanNianLiTests.xctest */,
-				6620B0EBD604A2349DBD4E35 /* WanNianLiUITests.xctest */,
+				A60B14CA83FD16B21B070766 /* AccountClient.swift */,
+				210105FEF1A3BB13293F6551 /* AlmanacEngine.swift */,
+				1C8E56EE7EDE6B2C810131A8 /* AlmanacRepository.swift */,
+				C2205BDF4B5C9A52A28AC880 /* AppColor.swift */,
+				3A4082AF487E32E1F71E6A73 /* AppRouter.swift */,
+				B3637EABA6EB69C54C9AAD28 /* AppSelection.swift */,
+				BC421A36EF667AD300BD34FF /* CaiyunClient.swift */,
+				4A5C7F501C17BCFBA72E2373 /* ChooseDayEngine.swift */,
+				A5CDDCFEE5BACF8BBF7959F3 /* EtouchWeatherClient.swift */,
+				AF3AC0E09C8CCB2715C4B1B6 /* FestivalRepository.swift */,
+				AB01CE10DFAD39102DEAD5F7 /* FortuneEngine.swift */,
+				B1D036DD5A8056FB7B225866 /* LocationProvider.swift */,
+				7150101F3F3745D14C864F14 /* LunarEngine.swift */,
+				C539897EF418A304D5898BF6 /* LunarTables.swift */,
+				3C495059697E5E520F1AE056 /* NotificationScheduler.swift */,
+				A3679EC035AA99A5031FC9B0 /* PublicFestivalRepository.swift */,
+				5E07BC5A44AB153BC2B142DD /* ScheduleStore.swift */,
+				EB58B36AFB63CE5BA5B9EFD9 /* SearchEngine.swift */,
+				C73132BE85C1ADB1011A34C7 /* SeasonalPeriods.swift */,
+				333332F9290AF6C0322DB984 /* SettingsStore.swift */,
+				1B514A6088274F542DCB59F5 /* SolarDate.swift */,
+				A7B200107EE7E8FED2A3EF65 /* TabAudio.swift */,
+				089529131BD63AB4348A4E77 /* WeatherCache.swift */,
+				0E47B5F7DB796378BB4FF9F9 /* WeatherCityStore.swift */,
+				A15CB351516123A3DBD63107 /* WeatherClient.swift */,
+				9563380280B5D243B2ECCEA5 /* WeatherModels.swift */,
+				35FB303BE9170C9C04D53B56 /* WeatherRepository.swift */,
+				3B4FE25E838DC14CCF525EF2 /* WeatherStore.swift */,
+				3701334AB71EC62539693E6A /* AddEntryView.swift */,
+				DAA18E895C45B97BED69ADF5 /* AlmanacScreen.swift */,
+				03834DB4DCA21BA90322E635 /* AppRoute.swift */,
+				74EE30C4474DEF1C5A9591DF /* CalendarCards.swift */,
+				72CFE8771693FEB9FC5C3A73 /* CalendarScreen.swift */,
+				4AE05DEDC7C84192F223DA73 /* ChineseCalligraphy.swift */,
+				85D08A28BE1B5FEC99716C21 /* DayDetailView.swift */,
+				0CC52D817B3BEFE8749C649D /* DayOverviewView.swift */,
+				E09056AB90792549443F5CD2 /* IconAssets.swift */,
+				B63314CAD0B4689F43D39710 /* MineScreen.swift */,
+				07954A8FC27FD8868D5D20EF /* ReminderCenterView.swift */,
+				F31569513513E977DAAF55AF /* ScheduleViews.swift */,
+				C5F4FE8B2F51ACE3589B449D /* SearchView.swift */,
+				51D690F69D56377A57DAB82A /* SettingsView.swift */,
+				2C1A4D8B815ABC42F40802FA /* Theme.swift */,
+				E82E62F032714D5F9C8A4E25 /* ChooseDayView.swift */,
+				6B4762984141F534291E240E /* CompassRoseView.swift */,
+				130486F347B350563BA37384 /* DateCalcView.swift */,
+				6F3DFD892D1ECEFF7C81F8F6 /* FestivalViews.swift */,
+				D2D6C844FA582F43AA69E933 /* WeatherExtras.swift */,
+				F1FC0046D67B96E95BFC2A52 /* WeatherScreen.swift */,
+				947D99322FDB9AE06437E684 /* WellnessScreen.swift */,
+				A20725079A5061FB078795BD /* WanNianLiApp.swift */,
+				8DC6EA08016E8E2BBD92C251 /* almanac.tsv */,
+				23DC8FC26561F1F38990D8E1 /* festival_details.json */,
+				C3265AE55087427EA4009B98 /* festivals.tsv */,
+				338989BBD6D675268DA769BC /* health_time.json */,
+				5DBB87A449E72618FFF9A085 /* holidays.tsv */,
+				F2BF93424B0E2A29BFFF153D /* iconfont.ttf */,
+				C041030DE4EF98A7C376198A /* national_holidays.tsv */,
+				0A45917FAC90BC1794922078 /* public_festivals.tsv */,
+				66484024363BD1DD00AFA7AB /* Assets.xcassets */,
+			);
+			name = WanNianLi;
+			sourceTree = "<group>";
+		};
+		53F2EC60D2BE40D35A76E79E /* WanNianLiUITests */ = {
+			isa = PBXGroup;
+			children = (
+				5AA3C3ACB3B2E3E29450C4C0 /* AlmanacShotsUITests.swift */,
+				F816FBE2DA95DB1F7E1FBD7B /* CalendarScrollUITests.swift */,
+				9880101B51D595A8A28CBA19 /* FeatureParityUITests.swift */,
+			);
+			name = WanNianLiUITests;
+			sourceTree = "<group>";
+		};
+		6E3BA446988A8263A3FD7524 = {
+			isa = PBXGroup;
+			children = (
+				B8A294E5E093205FCA74F7BE /* Products */,
+				BDF0935F405625442AB9D6EC /* Frameworks */,
+				438624553E5429EAF9A824D0 /* WanNianLi */,
+				D25E8E617DB8872A32B9820F /* WanNianLiTests */,
+				53F2EC60D2BE40D35A76E79E /* WanNianLiUITests */,
+			);
+			sourceTree = "<group>";
+		};
+		B8A294E5E093205FCA74F7BE /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				4C3B73AAB499C217B771B1DF /* WanNianLi.app */,
+				0DA64726814E9B4A1E8C5E1A /* WanNianLiTests.xctest */,
+				E6E063600407A2B1095225C9 /* WanNianLiUITests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
 		};
-		A4661EAC465ADE608E24AB2C /* Frameworks */ = {
+		BDF0935F405625442AB9D6EC /* Frameworks */ = {
 			isa = PBXGroup;
 			children = (
-				5869E1D60487953A5F3332DB /* iOS */,
+				2E5070062D79556E95199B9A /* iOS */,
 			);
 			name = Frameworks;
 			sourceTree = "<group>";
 		};
-		A673D56D3EA673B8BA2A189B = {
+		D25E8E617DB8872A32B9820F /* WanNianLiTests */ = {
 			isa = PBXGroup;
 			children = (
-				5E529218A3FCD95249A6ECD9 /* Products */,
-				A4661EAC465ADE608E24AB2C /* Frameworks */,
-				5440081E77821397DACF6344 /* WanNianLi */,
-				D3C10003BAEE4AA41FA29A8C /* WanNianLiTests */,
-				025A601FC461FB7C933F5469 /* WanNianLiUITests */,
-			);
-			sourceTree = "<group>";
-		};
-		D3C10003BAEE4AA41FA29A8C /* WanNianLiTests */ = {
-			isa = PBXGroup;
-			children = (
-				5CED7F3BDAC7370E6C9ED4D1 /* CoreTests.swift */,
-				05D56B3818158F993D1FC442 /* FeatureParityTests.swift */,
-				72B1328AC773AFD265370E31 /* FortuneEngineTests.swift */,
-				14838D5701399FE1ACC0AB1A /* LiveApiTests.swift */,
+				5795AAC0885272FFB8A2D9C5 /* CoreTests.swift */,
+				00F0BF0B2AC1D57DEEA1D95B /* FeatureParityTests.swift */,
+				88713854C325DFC5DF671F5B /* FortuneEngineTests.swift */,
+				992E324F982AD08FC5239F84 /* LiveApiTests.swift */,
+				5BCC8E9387D35EEBC9AAA68A /* WeatherDataTests.swift */,
 			);
 			name = WanNianLiTests;
 			sourceTree = "<group>";
@@ -314,13 +329,49 @@
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
-		5900168EFD61D28238F0B0F1 /* WanNianLi */ = {
+		1DFDB79C6CD34A5E50EC2C20 /* WanNianLiUITests */ = {
 			isa = PBXNativeTarget;
-			buildConfigurationList = 9BC199E409CA75FF669E2A38 /* Build configuration list for PBXNativeTarget "WanNianLi" */;
+			buildConfigurationList = 8C656FE5587B236B1F052017 /* Build configuration list for PBXNativeTarget "WanNianLiUITests" */;
 			buildPhases = (
-				6FC8E03FBAE77A64E3F97BFB /* Sources */,
-				7AE25FC06ADFEF0F7B2B971C /* Frameworks */,
-				EA9E5B746E8FA9827B46404B /* Resources */,
+				E8F3B88332CE0AC9A1E7E4C7 /* Sources */,
+				65482BBBFC618C98D5B37F9E /* Frameworks */,
+				00C073F0489BF8C0C61E9D79 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				3791E2B4E38CC81A3A166B71 /* PBXTargetDependency */,
+			);
+			name = WanNianLiUITests;
+			productName = WanNianLiUITests;
+			productReference = E6E063600407A2B1095225C9 /* WanNianLiUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+		5E8C0015288357323804D2D2 /* WanNianLiTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = C0E90E03C0C30D985E052D86 /* Build configuration list for PBXNativeTarget "WanNianLiTests" */;
+			buildPhases = (
+				B99E9A40E2963BB91F53A7BD /* Sources */,
+				CEC8040D8696539788BD806E /* Frameworks */,
+				DD9552FD3B461B6B29656B2D /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				819B54C998313C2B3D561FE9 /* PBXTargetDependency */,
+			);
+			name = WanNianLiTests;
+			productName = WanNianLiTests;
+			productReference = 0DA64726814E9B4A1E8C5E1A /* WanNianLiTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+		FAF09A9D8B96552A260F64C9 /* WanNianLi */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 1459659DC4150BEF55AEE84F /* Build configuration list for PBXNativeTarget "WanNianLi" */;
+			buildPhases = (
+				1B0DD5F26477D357B5D8DCE0 /* Sources */,
+				78E449CDF437781A730627BA /* Frameworks */,
+				33D56DBF417838F7FDF47D43 /* Resources */,
 			);
 			buildRules = (
 			);
@@ -328,55 +379,19 @@
 			);
 			name = WanNianLi;
 			productName = WanNianLi;
-			productReference = 94195DEB2D03DB818ADF2667 /* WanNianLi.app */;
+			productReference = 4C3B73AAB499C217B771B1DF /* WanNianLi.app */;
 			productType = "com.apple.product-type.application";
-		};
-		7FFDF8BCD6C8061B325724E6 /* WanNianLiUITests */ = {
-			isa = PBXNativeTarget;
-			buildConfigurationList = 6A5AD1A72C8033A5CD6D2ABC /* Build configuration list for PBXNativeTarget "WanNianLiUITests" */;
-			buildPhases = (
-				0FA827041CE87B24F8D0FC1B /* Sources */,
-				E275055654E8F96277A2FC42 /* Frameworks */,
-				20A29DC92AD9C80D0CBA705F /* Resources */,
-			);
-			buildRules = (
-			);
-			dependencies = (
-				043D59629E252FCFD7C6834C /* PBXTargetDependency */,
-			);
-			name = WanNianLiUITests;
-			productName = WanNianLiUITests;
-			productReference = 6620B0EBD604A2349DBD4E35 /* WanNianLiUITests.xctest */;
-			productType = "com.apple.product-type.bundle.ui-testing";
-		};
-		84A484E53E91722353B5D38D /* WanNianLiTests */ = {
-			isa = PBXNativeTarget;
-			buildConfigurationList = DA289BD01C021137434CA8A4 /* Build configuration list for PBXNativeTarget "WanNianLiTests" */;
-			buildPhases = (
-				DF80A104264020F5850FB1C2 /* Sources */,
-				F1D5DCB92D7E57D9EFFEF261 /* Frameworks */,
-				C2F22EEE3A11D1057B85D128 /* Resources */,
-			);
-			buildRules = (
-			);
-			dependencies = (
-				C238545B1944D0D61DA5C8E8 /* PBXTargetDependency */,
-			);
-			name = WanNianLiTests;
-			productName = WanNianLiTests;
-			productReference = 4552D784B2D2CEC2216B6533 /* WanNianLiTests.xctest */;
-			productType = "com.apple.product-type.bundle.unit-test";
 		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
-		4F9B2CC0A57CEBB85AF429EE /* Project object */ = {
+		923B05DECE52C42BC281E8C5 /* Project object */ = {
 			isa = PBXProject;
 			attributes = {
 				LastSwiftUpdateCheck = 2650;
 				LastUpgradeCheck = 2650;
 			};
-			buildConfigurationList = 51815ED2B627D0773D72BBB2 /* Build configuration list for PBXProject "WanNianLi" */;
+			buildConfigurationList = A0DDA214AD4DD5B749D1908B /* Build configuration list for PBXProject "WanNianLi" */;
 			compatibilityVersion = "Xcode 3.2";
 			developmentRegion = en;
 			hasScannedForEncodings = 0;
@@ -384,167 +399,179 @@
 				en,
 				Base,
 			);
-			mainGroup = A673D56D3EA673B8BA2A189B;
+			mainGroup = 6E3BA446988A8263A3FD7524;
 			minimizedProjectReferenceProxies = 0;
 			preferredProjectObjectVersion = 77;
-			productRefGroup = 5E529218A3FCD95249A6ECD9 /* Products */;
+			productRefGroup = B8A294E5E093205FCA74F7BE /* Products */;
 			projectDirPath = "";
 			projectRoot = "";
 			targets = (
-				5900168EFD61D28238F0B0F1 /* WanNianLi */,
-				84A484E53E91722353B5D38D /* WanNianLiTests */,
-				7FFDF8BCD6C8061B325724E6 /* WanNianLiUITests */,
+				FAF09A9D8B96552A260F64C9 /* WanNianLi */,
+				5E8C0015288357323804D2D2 /* WanNianLiTests */,
+				1DFDB79C6CD34A5E50EC2C20 /* WanNianLiUITests */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
-		20A29DC92AD9C80D0CBA705F /* Resources */ = {
+		00C073F0489BF8C0C61E9D79 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
-		C2F22EEE3A11D1057B85D128 /* Resources */ = {
+		33D56DBF417838F7FDF47D43 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				6D982F13299E9CF8CFE08417 /* almanac.tsv in Resources */,
+				E7918F6572C5293ABB69EE02 /* festival_details.json in Resources */,
+				1C67897F4C984F33B1864B0F /* festivals.tsv in Resources */,
+				99BDD1446B38B57A6B45AB5F /* health_time.json in Resources */,
+				481B80429B8AF08CCC5234D6 /* holidays.tsv in Resources */,
+				8070125CDC1FB1CD77695B76 /* iconfont.ttf in Resources */,
+				E0F97FEEDBBE257F48BBA636 /* national_holidays.tsv in Resources */,
+				EB30FB218D1D8E97386603EE /* public_festivals.tsv in Resources */,
+				7290D838047A9A8330880F55 /* Assets.xcassets in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
-		EA9E5B746E8FA9827B46404B /* Resources */ = {
+		DD9552FD3B461B6B29656B2D /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				84B8716A1C4005A6A7FE691C /* almanac.tsv in Resources */,
-				592CC37B73627909CC8EBA7A /* festival_details.json in Resources */,
-				C057DC8D1EE48EEB3EDB4FE3 /* festivals.tsv in Resources */,
-				5A4394FE4FB290A5C45C1B9C /* health_time.json in Resources */,
-				2BBFD6B77B3AE47E7FC6764A /* holidays.tsv in Resources */,
-				9DE5D94CB2D3ACFCAADE1BB3 /* iconfont.ttf in Resources */,
-				42DCBD5C7EB2D9DB8C579976 /* national_holidays.tsv in Resources */,
-				91FD9DC41C359567E4FDD96E /* public_festivals.tsv in Resources */,
-				7B569128AEC457C35B140E9F /* Assets.xcassets in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
-		0FA827041CE87B24F8D0FC1B /* Sources */ = {
+		1B0DD5F26477D357B5D8DCE0 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				3DED2131BFFC1AF3A0239385 /* AlmanacShotsUITests.swift in Sources */,
-				5BEAB8979F121420C60AEEA4 /* CalendarScrollUITests.swift in Sources */,
-				7D15181D517C8DD0E0C23287 /* FeatureParityUITests.swift in Sources */,
+				F76553AFA552184EF34DC6BF /* AccountClient.swift in Sources */,
+				E3656B7EAD0A36B470D8C4DC /* AlmanacEngine.swift in Sources */,
+				C839508B01FC7D5773D443CC /* AlmanacRepository.swift in Sources */,
+				D988046255D5108E4F9F94DC /* AppColor.swift in Sources */,
+				E04950337D6571CF6911782C /* AppRouter.swift in Sources */,
+				98FF8D6ED19B6F933D31ECD3 /* AppSelection.swift in Sources */,
+				8408CFAD49C19738EA9DCA0D /* CaiyunClient.swift in Sources */,
+				E12404D337B05FBB48CFDC9E /* ChooseDayEngine.swift in Sources */,
+				4634B24352A6DDC62C5D998D /* EtouchWeatherClient.swift in Sources */,
+				278A226D1BD47C870C152B9B /* FestivalRepository.swift in Sources */,
+				597AD9452846D48888F7BA8C /* FortuneEngine.swift in Sources */,
+				6E073654B9E68F4F633F86DD /* LocationProvider.swift in Sources */,
+				3F869270F179920B8958BA0D /* LunarEngine.swift in Sources */,
+				24515F766BD0CC194AE4156E /* LunarTables.swift in Sources */,
+				F592D563CB136D21E8BB9AC5 /* NotificationScheduler.swift in Sources */,
+				7B4325D01D3DA0E3D65DA771 /* PublicFestivalRepository.swift in Sources */,
+				E1349FE3AB947855BF90460A /* ScheduleStore.swift in Sources */,
+				C47F84D8A4FDEA85860E2B57 /* SearchEngine.swift in Sources */,
+				1BFEDC6ABBBE30220F3BFC0A /* SeasonalPeriods.swift in Sources */,
+				5F82D168015D12B22D6D03DF /* SettingsStore.swift in Sources */,
+				6E26ED76EF6D34B86FF8A56A /* SolarDate.swift in Sources */,
+				AF8778D19CFB2E0CC45E0F6D /* TabAudio.swift in Sources */,
+				0CDB9408CB8DBB40E9B0C23B /* WeatherCache.swift in Sources */,
+				259C5970561CB9416CF98831 /* WeatherCityStore.swift in Sources */,
+				142E39AA5D3F4F706E91D8B4 /* WeatherClient.swift in Sources */,
+				0F26DD63838AF4CAAABEE968 /* WeatherModels.swift in Sources */,
+				042D5283DDC07257BC0F32E3 /* WeatherRepository.swift in Sources */,
+				38C648A872330E9EB48428C5 /* WeatherStore.swift in Sources */,
+				951C69504706CA73249E24FF /* AddEntryView.swift in Sources */,
+				1323B335250D6C421D408EB6 /* AlmanacScreen.swift in Sources */,
+				C87453BAADF247F85425278C /* AppRoute.swift in Sources */,
+				28C317E04C506CB4F6F7AF78 /* CalendarCards.swift in Sources */,
+				1741AC8F315087131740B374 /* CalendarScreen.swift in Sources */,
+				AE6E0B1FF674D1B2D252C2A3 /* ChineseCalligraphy.swift in Sources */,
+				66CC58168CD1316DDC016971 /* DayDetailView.swift in Sources */,
+				2E46860BABCD9E56D44BEE15 /* DayOverviewView.swift in Sources */,
+				5C05ED201E1E991A2864EEEC /* IconAssets.swift in Sources */,
+				7BC4D60C1D13A67DEF374573 /* MineScreen.swift in Sources */,
+				3A91DD2C04D8FFBA44C29908 /* ReminderCenterView.swift in Sources */,
+				4ADD262D79FAA8DB295F1CF9 /* ScheduleViews.swift in Sources */,
+				BB6B53F5CDA5EAB2BF4936CC /* SearchView.swift in Sources */,
+				9793CBC02DDE33C55077D603 /* SettingsView.swift in Sources */,
+				A178CF5622E356A59A6F9335 /* Theme.swift in Sources */,
+				626B83564669DA375A43B825 /* ChooseDayView.swift in Sources */,
+				0F02DBD74948EEDAF2642B0B /* CompassRoseView.swift in Sources */,
+				31BAE846A733AFB05D77D1DC /* DateCalcView.swift in Sources */,
+				1048A36F3C71281CD23144C1 /* FestivalViews.swift in Sources */,
+				C2F492585FAD8EB4919B1248 /* WeatherExtras.swift in Sources */,
+				BDB6ACB12BDCD0097BEA6E55 /* WeatherScreen.swift in Sources */,
+				4642E6977CC88F7FC8631398 /* WellnessScreen.swift in Sources */,
+				81A613E27BD520EAA586AE13 /* WanNianLiApp.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
-		6FC8E03FBAE77A64E3F97BFB /* Sources */ = {
+		B99E9A40E2963BB91F53A7BD /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				88A3818871D443AB2822DE86 /* AccountClient.swift in Sources */,
-				53C01E33150E8C0DAF828F37 /* AlmanacEngine.swift in Sources */,
-				499D103DE0FF4E21920CA351 /* AlmanacRepository.swift in Sources */,
-				567979D9DC74E26D948A8F93 /* AppColor.swift in Sources */,
-				D3AD3CBDDDDE5E625642492B /* AppRouter.swift in Sources */,
-				DB2B05884336FF25FAFBEA6C /* AppSelection.swift in Sources */,
-				7F8048C6B479003C5FE64247 /* ChooseDayEngine.swift in Sources */,
-				FFA0DEA23F92D5DA14953A10 /* FestivalRepository.swift in Sources */,
-				02488A05AC2F2D877C01DAAC /* FortuneEngine.swift in Sources */,
-				6794ECA3F7C6D37F90182D2B /* LocationProvider.swift in Sources */,
-				4930499A8FE96039AEDAE3F3 /* LunarEngine.swift in Sources */,
-				771D1FC0716BA1B647184AE2 /* LunarTables.swift in Sources */,
-				83A6CAA2F6FBE9282E4BA1B4 /* NotificationScheduler.swift in Sources */,
-				0A811D3E9FD1BACA4EEEFC8B /* PublicFestivalRepository.swift in Sources */,
-				A828FE5DE94AE66697906A19 /* ScheduleStore.swift in Sources */,
-				24E4119791FE7F724D1D2581 /* SearchEngine.swift in Sources */,
-				91DF817A9013EB677FE33D8A /* SeasonalPeriods.swift in Sources */,
-				A9ACBC91338C7D6E474655E3 /* SettingsStore.swift in Sources */,
-				68627C94D5ABCABBBF9EAE20 /* SolarDate.swift in Sources */,
-				FDA793584BAD5E1BB766246E /* TabAudio.swift in Sources */,
-				0785B864F4786DD8BE4EA0BE /* WeatherCache.swift in Sources */,
-				983FDAC4D8B18992FDAC3B79 /* WeatherCityStore.swift in Sources */,
-				97AFF91B7C3225D1A676B743 /* WeatherClient.swift in Sources */,
-				38534C24E6D59C1C2AE8147E /* WeatherModels.swift in Sources */,
-				B1482FD0E91BBA68C2F59F4A /* AddEntryView.swift in Sources */,
-				B5CC00C1CF26A40AF9B4E4E1 /* AlmanacScreen.swift in Sources */,
-				6B0DB3AA170238B2D097F780 /* AppRoute.swift in Sources */,
-				63D9C811CA360EDF9855AD7A /* CalendarCards.swift in Sources */,
-				D7FC8927EAF0903425901FC9 /* CalendarScreen.swift in Sources */,
-				7E99A397F1EE1ECBE5609B54 /* ChineseCalligraphy.swift in Sources */,
-				1A635DFFABC2DEE9DF10B288 /* DayDetailView.swift in Sources */,
-				6C345E9E76E0BEC08DFA23DB /* DayOverviewView.swift in Sources */,
-				44ABB7937947F80D92EB7740 /* IconAssets.swift in Sources */,
-				3997C3ED884CA2E892055A1D /* MineScreen.swift in Sources */,
-				DA8FA09E4AD60157CF235EE1 /* ReminderCenterView.swift in Sources */,
-				F47921A90FB6A066A5CFF9DF /* ScheduleViews.swift in Sources */,
-				D9F7694D7C99696612C06670 /* SearchView.swift in Sources */,
-				7539CEB114B43B279E5BED0F /* SettingsView.swift in Sources */,
-				E0933171FE2272CAD607988A /* Theme.swift in Sources */,
-				E1DA77D435E818CAD4B69218 /* ChooseDayView.swift in Sources */,
-				4BF62B19834605B1082A4CB3 /* CompassRoseView.swift in Sources */,
-				11807D572D9543E80B593233 /* DateCalcView.swift in Sources */,
-				E142FCE21C8D0F3F1F6EEFE6 /* FestivalViews.swift in Sources */,
-				5EFBF1F9AE6965ADD9E85934 /* WeatherExtras.swift in Sources */,
-				3C6B41B20A76A7F009F0B449 /* WeatherScreen.swift in Sources */,
-				B2AD8C863804C453243780F4 /* WellnessScreen.swift in Sources */,
-				C2324D5DD963E0FB4F42291A /* WanNianLiApp.swift in Sources */,
+				95BD939E22A8D68CCD16D44B /* CoreTests.swift in Sources */,
+				CFA84EC4A6BF937605A28AEA /* FeatureParityTests.swift in Sources */,
+				8B2E5E195082E124433E1750 /* FortuneEngineTests.swift in Sources */,
+				DC4ABA7EB7C1AE058C1444AD /* LiveApiTests.swift in Sources */,
+				F651AFE622CE062EBBC454AA /* WeatherDataTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
-		DF80A104264020F5850FB1C2 /* Sources */ = {
+		E8F3B88332CE0AC9A1E7E4C7 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				E8B50659D15D2DB799911F8A /* CoreTests.swift in Sources */,
-				418010242E39F71B442452DB /* FeatureParityTests.swift in Sources */,
-				8CDA1337DB1C179BE7D87C2C /* FortuneEngineTests.swift in Sources */,
-				C14D36D249E4C6C368337BD1 /* LiveApiTests.swift in Sources */,
+				B0AD0EA15666E79F50A936E4 /* AlmanacShotsUITests.swift in Sources */,
+				AF545153119FAF5A33B72F43 /* CalendarScrollUITests.swift in Sources */,
+				2CE90BEB45498CE3757F6F7A /* FeatureParityUITests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
-		043D59629E252FCFD7C6834C /* PBXTargetDependency */ = {
+		3791E2B4E38CC81A3A166B71 /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
 			name = WanNianLi;
-			target = 5900168EFD61D28238F0B0F1 /* WanNianLi */;
-			targetProxy = 3EB16EE5822FE24E14588D71 /* PBXContainerItemProxy */;
+			target = FAF09A9D8B96552A260F64C9 /* WanNianLi */;
+			targetProxy = C1210DD9BB65012CA4B5015C /* PBXContainerItemProxy */;
 		};
-		C238545B1944D0D61DA5C8E8 /* PBXTargetDependency */ = {
+		819B54C998313C2B3D561FE9 /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
 			name = WanNianLi;
-			target = 5900168EFD61D28238F0B0F1 /* WanNianLi */;
-			targetProxy = C41CB8EF37730A173BD26CEC /* PBXContainerItemProxy */;
+			target = FAF09A9D8B96552A260F64C9 /* WanNianLi */;
+			targetProxy = 6B2837102B6F061D7EB93517 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
-		047268E68FB1C69BB35430D7 /* Release */ = {
+		3343FC882AEB01937E480F68 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = "";
 				CODE_SIGNING_ALLOWED = NO;
 				CODE_SIGN_IDENTITY = "";
+				CURRENT_PROJECT_VERSION = 2;
 				DEVELOPMENT_TEAM = "";
 				ENABLE_USER_SCRIPT_SANDBOXING = NO;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = "万年历";
+				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "用于定位并获取当地天气";
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
-				PRODUCT_BUNDLE_IDENTIFIER = app.wannianli.ios.uitests;
-				PRODUCT_NAME = WanNianLiUITests;
+				MARKETING_VERSION = 1.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = app.wannianli.ios;
+				PRODUCT_NAME = WanNianLi;
 				SDKROOT = iphoneos;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
 				SWIFT_STRICT_CONCURRENCY = minimal;
 				SWIFT_VERSION = 5.0;
-				TEST_TARGET_NAME = WanNianLi;
+				TARGETED_DEVICE_FAMILY = "1,2";
 			};
 			name = Release;
 		};
-		148FF659424513B3536108D6 /* Release */ = {
+		77652DB6B2B0442D12687CE4 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
@@ -598,99 +625,7 @@
 			};
 			name = Release;
 		};
-		65C69229A4141C74001F0A18 /* Release */ = {
-			isa = XCBuildConfiguration;
-			buildSettings = {
-				BUNDLE_LOADER = "$(TEST_HOST)";
-				CODE_SIGNING_ALLOWED = NO;
-				CODE_SIGN_IDENTITY = "";
-				DEVELOPMENT_TEAM = "";
-				ENABLE_USER_SCRIPT_SANDBOXING = NO;
-				GENERATE_INFOPLIST_FILE = YES;
-				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
-				PRODUCT_BUNDLE_IDENTIFIER = app.wannianli.ios.tests;
-				PRODUCT_NAME = WanNianLiTests;
-				SDKROOT = iphoneos;
-				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
-				SWIFT_STRICT_CONCURRENCY = minimal;
-				SWIFT_VERSION = 5.0;
-				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/WanNianLi.app/WanNianLi";
-			};
-			name = Release;
-		};
-		8300202DC7482FE9948DD360 /* Release */ = {
-			isa = XCBuildConfiguration;
-			buildSettings = {
-				ASSETCATALOG_COMPILER_APPICON_NAME = "";
-				CODE_SIGNING_ALLOWED = NO;
-				CODE_SIGN_IDENTITY = "";
-				CURRENT_PROJECT_VERSION = 2;
-				DEVELOPMENT_TEAM = "";
-				ENABLE_USER_SCRIPT_SANDBOXING = NO;
-				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_KEY_CFBundleDisplayName = "万年历";
-				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "用于定位并获取当地天气";
-				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
-				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
-				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
-				MARKETING_VERSION = 1.1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = app.wannianli.ios;
-				PRODUCT_NAME = WanNianLi;
-				SDKROOT = iphoneos;
-				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
-				SWIFT_STRICT_CONCURRENCY = minimal;
-				SWIFT_VERSION = 5.0;
-				TARGETED_DEVICE_FAMILY = "1,2";
-			};
-			name = Release;
-		};
-		A70C82A83E902766375D5455 /* Debug */ = {
-			isa = XCBuildConfiguration;
-			buildSettings = {
-				BUNDLE_LOADER = "$(TEST_HOST)";
-				CODE_SIGNING_ALLOWED = NO;
-				CODE_SIGN_IDENTITY = "";
-				DEVELOPMENT_TEAM = "";
-				ENABLE_USER_SCRIPT_SANDBOXING = NO;
-				GENERATE_INFOPLIST_FILE = YES;
-				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
-				PRODUCT_BUNDLE_IDENTIFIER = app.wannianli.ios.tests;
-				PRODUCT_NAME = WanNianLiTests;
-				SDKROOT = iphoneos;
-				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
-				SWIFT_STRICT_CONCURRENCY = minimal;
-				SWIFT_VERSION = 5.0;
-				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/WanNianLi.app/WanNianLi";
-			};
-			name = Debug;
-		};
-		F1C020551AD8E69A6CE61E26 /* Debug */ = {
-			isa = XCBuildConfiguration;
-			buildSettings = {
-				ASSETCATALOG_COMPILER_APPICON_NAME = "";
-				CODE_SIGNING_ALLOWED = NO;
-				CODE_SIGN_IDENTITY = "";
-				CURRENT_PROJECT_VERSION = 2;
-				DEVELOPMENT_TEAM = "";
-				ENABLE_USER_SCRIPT_SANDBOXING = NO;
-				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_KEY_CFBundleDisplayName = "万年历";
-				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "用于定位并获取当地天气";
-				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
-				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
-				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
-				MARKETING_VERSION = 1.1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = app.wannianli.ios;
-				PRODUCT_NAME = WanNianLi;
-				SDKROOT = iphoneos;
-				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
-				SWIFT_STRICT_CONCURRENCY = minimal;
-				SWIFT_VERSION = 5.0;
-				TARGETED_DEVICE_FAMILY = "1,2";
-			};
-			name = Debug;
-		};
-		F9C77747BE0470E74BB6FD37 /* Debug */ = {
+		93879A9978CC5DE2674B6B12 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGNING_ALLOWED = NO;
@@ -709,7 +644,26 @@
 			};
 			name = Debug;
 		};
-		FC013A4229F1CD01A20D0A15 /* Debug */ = {
+		B7EE55EAF77ED86A3269FAC7 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGNING_ALLOWED = NO;
+				CODE_SIGN_IDENTITY = "";
+				DEVELOPMENT_TEAM = "";
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				PRODUCT_BUNDLE_IDENTIFIER = app.wannianli.ios.uitests;
+				PRODUCT_NAME = WanNianLiUITests;
+				SDKROOT = iphoneos;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_STRICT_CONCURRENCY = minimal;
+				SWIFT_VERSION = 5.0;
+				TEST_TARGET_NAME = WanNianLi;
+			};
+			name = Release;
+		};
+		B85F3763EE5006E45E7B02EC /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
@@ -770,46 +724,112 @@
 			};
 			name = Debug;
 		};
+		C7A703C32835921995D4B4F9 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGNING_ALLOWED = NO;
+				CODE_SIGN_IDENTITY = "";
+				DEVELOPMENT_TEAM = "";
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				PRODUCT_BUNDLE_IDENTIFIER = app.wannianli.ios.tests;
+				PRODUCT_NAME = WanNianLiTests;
+				SDKROOT = iphoneos;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_STRICT_CONCURRENCY = minimal;
+				SWIFT_VERSION = 5.0;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/WanNianLi.app/WanNianLi";
+			};
+			name = Debug;
+		};
+		CE8353C45BE6B532A8997AEE /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGNING_ALLOWED = NO;
+				CODE_SIGN_IDENTITY = "";
+				DEVELOPMENT_TEAM = "";
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				PRODUCT_BUNDLE_IDENTIFIER = app.wannianli.ios.tests;
+				PRODUCT_NAME = WanNianLiTests;
+				SDKROOT = iphoneos;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_STRICT_CONCURRENCY = minimal;
+				SWIFT_VERSION = 5.0;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/WanNianLi.app/WanNianLi";
+			};
+			name = Release;
+		};
+		EBF22A958C55B5CF8293ECAD /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = "";
+				CODE_SIGNING_ALLOWED = NO;
+				CODE_SIGN_IDENTITY = "";
+				CURRENT_PROJECT_VERSION = 2;
+				DEVELOPMENT_TEAM = "";
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = "万年历";
+				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "用于定位并获取当地天气";
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MARKETING_VERSION = 1.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = app.wannianli.ios;
+				PRODUCT_NAME = WanNianLi;
+				SDKROOT = iphoneos;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_STRICT_CONCURRENCY = minimal;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
-		51815ED2B627D0773D72BBB2 /* Build configuration list for PBXProject "WanNianLi" */ = {
+		1459659DC4150BEF55AEE84F /* Build configuration list for PBXNativeTarget "WanNianLi" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
-				FC013A4229F1CD01A20D0A15 /* Debug */,
-				148FF659424513B3536108D6 /* Release */,
+				3343FC882AEB01937E480F68 /* Release */,
+				EBF22A958C55B5CF8293ECAD /* Debug */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
-		6A5AD1A72C8033A5CD6D2ABC /* Build configuration list for PBXNativeTarget "WanNianLiUITests" */ = {
+		8C656FE5587B236B1F052017 /* Build configuration list for PBXNativeTarget "WanNianLiUITests" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
-				047268E68FB1C69BB35430D7 /* Release */,
-				F9C77747BE0470E74BB6FD37 /* Debug */,
+				B7EE55EAF77ED86A3269FAC7 /* Release */,
+				93879A9978CC5DE2674B6B12 /* Debug */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
-		9BC199E409CA75FF669E2A38 /* Build configuration list for PBXNativeTarget "WanNianLi" */ = {
+		A0DDA214AD4DD5B749D1908B /* Build configuration list for PBXProject "WanNianLi" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
-				8300202DC7482FE9948DD360 /* Release */,
-				F1C020551AD8E69A6CE61E26 /* Debug */,
+				B85F3763EE5006E45E7B02EC /* Debug */,
+				77652DB6B2B0442D12687CE4 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
-		DA289BD01C021137434CA8A4 /* Build configuration list for PBXNativeTarget "WanNianLiTests" */ = {
+		C0E90E03C0C30D985E052D86 /* Build configuration list for PBXNativeTarget "WanNianLiTests" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
-				65C69229A4141C74001F0A18 /* Release */,
-				A70C82A83E902766375D5455 /* Debug */,
+				CE8353C45BE6B532A8997AEE /* Release */,
+				C7A703C32835921995D4B4F9 /* Debug */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
 /* End XCConfigurationList section */
 	};
-	rootObject = 4F9B2CC0A57CEBB85AF429EE /* Project object */;
+	rootObject = 923B05DECE52C42BC281E8C5 /* Project object */;
 }

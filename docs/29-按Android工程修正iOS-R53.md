@@ -129,6 +129,30 @@ xcodebuild -project WanNianLi.xcodeproj -scheme WanNianLi \
 
 ---
 
+## 三补 · 天气数据层按 Android `core:weather` 移植（R53.1）
+
+iOS 此前的天气是「只调和风」的简化实现，与 Android 的取数策略差距最大。本轮把 Android 天气数据层整套搬到 Swift：
+
+| Android | iOS 新增 | 说明 |
+|---|---|---|
+| `CaiyunClient` | `Core/CaiyunClient.swift` | 彩云 v2.6 实时 + 24h + 逐小时 AQI + 当日高低温；`skycon` 文案/图标映射、风向、`wp` 粗分级阈值与 Android 完全一致 |
+| `EtouchWeatherClient` | `Core/EtouchWeatherClient.swift` | 原版接口补齐：`forecast15[].aqi`（16 天）、`basic_life_indexes`、`all_life_indexes`、`xianhao`、`w_life_index_more`、`future_remind` |
+| `WeatherRepository` | `Core/WeatherRepository.swift` | 彩云优先、和风兜底；10 分钟 TTL；15d→30d 取数；昨天优先复用缓存再拉历史；逐日 AQI 覆盖；生活提示/宫格/限行替换；40 日趋势优先服务端汇总 |
+| `WeatherStore` | `Core/WeatherStore.swift` | 整套快照落盘（Codable），冷启动/断网先渲染，刷新失败保留旧数据 |
+| `QWeatherClient.hourlyAir` / `coordinates` | 同名方法 | 彩云不可用时用和风逐小时空气补 24h 空气轴；GeoAPI 经纬度缓存 |
+
+界面随之对齐：
+
+- 24h 卡片增加 **逐小时空气轴**（按每小时 AQI 上色，当前小时不透明、其余 40%）与 **风力轴**（按风力等级分段）；
+- 生活提示改用原版 `basic_life_indexes`（文案/取值与官方一致）；
+- 生活服务 16 项改用原版 `all_life_indexes`，当天 `xianhao` 覆盖第 1 项（显示「限行尾号 / 5，0」），
+  「更多指数」仅在 `w_life_index_more` 非空时出现；
+- 40 日卡温度/降水文案改用 `future_remind` 服务端汇总（如「1天升温」「1天有雨」）；
+- 15 日卡逐日 AQI 覆盖到 16 天（含昨天）。
+
+新增单测 `WanNianLiTests/WeatherDataTests.swift`（7 个）：彩云 skycon 映射、风力阈值、AQI 分级、
+`future_remind` 解析、限行条目组装、生活指数回退、磁盘缓存往返。
+
 ## 四、仍存差异（诚实记录）
 
 1. 大字农历、时辰干支使用 `iconfont.ttf` 的书法的字形已与 Android 同源，但 iOS 渲染度量不同，
