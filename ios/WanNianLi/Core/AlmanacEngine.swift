@@ -10,10 +10,16 @@ struct Directions: Hashable {
 
 struct ShichenRow: Identifiable, Hashable {
     let index: Int
+    /// 时辰干支序号（0..59）；冲煞/神煞按它推导，与 Android `ShichenRow.ganzhiIndex` 一致。
+    let ganzhiIndex: Int
     let ganzhi: String
     let yi: [String]
     let ji: [String]
     let lucky: Bool
+    /// 时辰冲煞：`冲X(甲乙)煞Y`。
+    let chongSha: String
+    /// 神煞方位：`财神—X 喜神—Y 福神—Z 阳贵—W`。
+    let zhuShen: String
     var id: Int { index }
     var range: String {
         let r = ShichenRow.hourRange
@@ -175,6 +181,25 @@ enum AlmanacEngine {
         return LunarEngine.gan[(index + offset) %% 10] + LunarEngine.zhi[index %% 12]
     }
 
+    /// 时辰干支序号（官方五鼠遁）：`(index + (dayNum % 10 % 5) * 12) % 60`。
+    static func shichenGanzhiIndex(_ dayNum: Int, _ index: Int) -> Int {
+        (index + (dayNum %% 10 % 5) * 12) %% 60
+    }
+
+    /// 时辰冲煞：`冲X(甲乙)煞Y`（官方 `calChongSha(gz)`）。
+    static func shichenChongSha(_ gzIndex: Int) -> String {
+        let zhi = (gzIndex + 6) %% 12
+        return "冲" + LunarEngine.zodiac[zhi] + "(" + LunarEngine.gan[(gzIndex + 4) %% 10]
+            + LunarEngine.zhi[zhi] + ")煞" + fangwei[(gzIndex + 3) %% 4]
+    }
+
+    /// 时辰神煞方位（官方 `d.o()` 取前 4 项，末尾带空格）。
+    static func shichenZhuShen(_ gzIndex: Int) -> String {
+        let gan = gzIndex %% 10
+        return "财神—" + caiShen[gan] + " " + "喜神—" + xiShen[gan] + " "
+            + "福神—" + fuShen[gan] + " " + "阳贵—" + yangGui[gan] + " "
+    }
+
     static func shichenLucky(_ dayNum: Int, _ index: Int) -> Bool {
         shichenLuck[(dayNum %% 12) % 6][index] == 1
     }
@@ -195,12 +220,16 @@ enum AlmanacEngine {
 
         let rows = (0..<12).map { i -> ShichenRow in
             let s = shichen(gz, i)
+            let index = shichenGanzhiIndex(dayNum, i)
             return ShichenRow(
                 index: i,
+                ganzhiIndex: index,
                 ganzhi: shichenGanzhi(dayNum, i),
                 yi: s.yi,
                 ji: s.ji,
-                lucky: shichenLucky(dayNum, i)
+                lucky: shichenLucky(dayNum, i),
+                chongSha: shichenChongSha(index),
+                zhuShen: shichenZhuShen(index)
             )
         }
 

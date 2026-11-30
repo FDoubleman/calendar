@@ -24,6 +24,15 @@ struct ScheduleListView: View {
 
     var body: some View {
         VStack(spacing: 0) {
+            AndroidNavBar(title: title) { dismiss() } action: {
+                Button { creating = true } label: {
+                    Image(systemName: "plus")
+                        .font(.system(size: 17, weight: .medium))
+                        .foregroundStyle(.white)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("新建")
+            }
             statusBar
             if visible.isEmpty {
                 VStack(spacing: 10) {
@@ -50,13 +59,9 @@ struct ScheduleListView: View {
             }
         }
         .background(AppColor.pageBg)
-        .navigationTitle(title)
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            ToolbarItem(placement: .navigationBarTrailing) {
-                Button { creating = true } label: { Image(systemName: "plus") }
-            }
-        }
+        .navigationBarBackButtonHidden(true)
+        .toolbar(.hidden, for: .navigationBar)
+        .toolbar(.hidden, for: .tabBar)
         .sheet(isPresented: $creating) {
             NavigationStack {
                 ScheduleEditView(initial: nil, defaultDate: filterDate ?? todayText())

@@ -90,6 +90,12 @@ struct WeatherAir: Hashable {
         default: return 5
         }
     }
+
+    /// 原版 `d1.i()` 的短等级：优/良/轻度/中度/重度/严重。
+    var shortLabel: String {
+        let labels = ["优", "良", "轻度", "中度", "重度", "严重"]
+        return labels[min(max(level, 0), labels.count - 1)]
+    }
 }
 
 struct WeatherWarning: Identifiable, Hashable {

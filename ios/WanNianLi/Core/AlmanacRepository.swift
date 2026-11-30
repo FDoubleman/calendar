@@ -9,6 +9,8 @@ final class AlmanacRepository {
     private var shichen: [[(yi: [String], ji: [String])]] = []
     private var baihua: [String: String] = [:]
     private var loaded = false
+    /// 黄历详情是纯函数结果；摘要卡/黄历页/日页会反复读取同一天，缓存后点选日期不再重算 12 时辰。
+    private var detailCache: [Int: AlmanacDetail] = [:]
 
     private init() {}
 
@@ -58,17 +60,27 @@ final class AlmanacRepository {
 
     func detailOf(_ date: SolarDate) -> AlmanacDetail {
         loadIfNeeded()
-        return detailOf(LunarEngine.dayOf(date))
+        if let cached = detailCache[date.epochDay] { return cached }
+        return cache(detailOf(LunarEngine.dayOf(date)))
     }
 
     func detailOf(_ day: DayInfo) -> AlmanacDetail {
         loadIfNeeded()
-        return AlmanacEngine.build(
+        if let cached = detailCache[day.date.epochDay] { return cached }
+        let detail = AlmanacEngine.build(
             day: day,
             yiJi: { jx, gz in self.yiJi[jx][gz] },
             jiXiong: { jx, gz in self.jiXiong[jx][gz] },
             shichen: { gz, sc in self.shichen[gz][sc] }
         )
+        return cache(detail)
+    }
+
+    private func cache(_ detail: AlmanacDetail) -> AlmanacDetail {
+        // 简单容量上限：正常使用只会缓存最近查看的日期，避免 1900–2101 全量常驻。
+        if detailCache.count >= 512 { detailCache.removeAll(keepingCapacity: true) }
+        detailCache[detail.day.date.epochDay] = detail
+        return detail
     }
 
     func explain(_ term: String) -> String? {

@@ -135,10 +135,10 @@ final class FeatureParityUITests: XCTestCase {
             .waitForExistence(timeout: 20))
         saveShot("feature_weather_city_shanghai")
 
-        // 多城市 chips（城市数 > 1 时出现）：点「北京」切回
-        let beijingChip = app.buttons["weather.chip.101010100"]
-        XCTAssertTrue(beijingChip.waitForExistence(timeout: 10))
-        beijingChip.tap()
+        // 多城市指示点（与 Android `weather_top_view` 一致）：点「北京」切回
+        let beijingDot = app.buttons["weather.dot.101010100"]
+        XCTAssertTrue(beijingDot.waitForExistence(timeout: 10))
+        beijingDot.tap()
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "北京")).firstMatch
             .waitForExistence(timeout: 20))
 
@@ -182,6 +182,62 @@ final class FeatureParityUITests: XCTestCase {
         app.buttons["weather.speech"].tap()
         XCTAssertTrue(app.buttons["暂停听日历"].waitForExistence(timeout: 5))
         app.buttons["暂停听日历"].tap()
+    }
+
+    /// 点日期后摘要卡必须立即更新（回归：月网格曾因重复计算整月数据而卡 5s+）。
+    func testCalendarTapUpdatesSummary() throws {
+        launch(["-tab", "0"])
+        let cell = app.buttons["calendar.cell.2026-11-26"].firstMatch
+        XCTAssertTrue(cell.waitForExistence(timeout: 20))
+        let lunar = app.staticTexts["calendar.summary.lunar"]
+        XCTAssertTrue(lunar.waitForExistence(timeout: 5))
+        cell.tap()
+        let changed = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "label == %@", "十月十八"),
+            object: lunar
+        )
+        XCTAssertEqual(XCTWaiter().wait(for: [changed], timeout: 5), .completed)
+    }
+
+    func testFestivalListThreeTabs() throws {
+        launch(["-tab", "0", "-route", "festivalList"])
+        XCTAssertTrue(app.buttons["公众节日"].waitForExistence(timeout: 15))
+        XCTAssertTrue(app.staticTexts["2026年"].waitForExistence(timeout: 5))
+        saveShot("feature_festival_public")
+
+        app.buttons["节气"].tap()
+        XCTAssertTrue(app.staticTexts["立冬"].waitForExistence(timeout: 8))
+        saveShot("feature_festival_terms")
+
+        app.buttons["节假日"].tap()
+        XCTAssertTrue(app.staticTexts["元旦"].waitForExistence(timeout: 8))
+        XCTAssertTrue(app.staticTexts["共3天"].waitForExistence(timeout: 5))
+        saveShot("feature_festival_holidays")
+    }
+
+    func testDateCalcThreeTabs() throws {
+        launch(["-tab", "0", "-route", "dateCalc"])
+        XCTAssertTrue(app.staticTexts["查询两个日期的间隔天数"].waitForExistence(timeout: 15))
+        app.buttons["查询"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["间隔 0 天"].waitForExistence(timeout: 8))
+        saveShot("feature_datecalc_interval")
+
+        app.buttons["日期计算"].tap()
+        XCTAssertTrue(app.staticTexts["某日期前后几天是什么日子"].waitForExistence(timeout: 8))
+        let days = app.textFields.firstMatch
+        XCTAssertTrue(days.waitForExistence(timeout: 5))
+        days.tap()
+        days.typeText("10")
+        app.buttons["查询"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["10天后"].waitForExistence(timeout: 8))
+        saveShot("feature_datecalc_add")
+
+        app.buttons["阴阳转换"].tap()
+        XCTAssertTrue(app.staticTexts["公历和农历相互转换"].waitForExistence(timeout: 8))
+        app.buttons["查询"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "周")).firstMatch
+            .waitForExistence(timeout: 8))
+        saveShot("feature_datecalc_yinyang")
     }
 
     func testCalendarSelectionSharedWithAlmanac() throws {

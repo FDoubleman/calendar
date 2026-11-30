@@ -114,7 +114,6 @@ struct WeatherScreen: View {
     var body: some View {
         VStack(spacing: 0) {
             topBar
-            cityChips
             content
         }
         .background(WeatherPalette.page)
@@ -163,89 +162,76 @@ struct WeatherScreen: View {
         }
     }
 
-    // MARK: - 顶栏
+    // MARK: - 顶栏（对齐 Android `WeatherTopBar`）
 
     private var topBar: some View {
         RedTopBar(height: Metrics.titleBarHeight) {
-            HStack {
-                Button { showCities = true } label: {
-                    HStack(spacing: 4) {
-                        Image(systemName: "mappin.and.ellipse").font(.system(size: 11))
-                        Text(vm.state.city.fullName)
-                            .font(.system(size: 15, weight: .medium))
-                            .lineLimit(1)
-                        ApkIconView(.chevronDown, size: 12)
-                    }
-                    .foregroundStyle(.white)
-                }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier("weather.city")
-
-                Spacer()
-
-                if vm.loading {
-                    ProgressView().tint(.white).scaleEffect(0.7)
-                }
-                Button {
-                    Task { await vm.locate() }
-                } label: {
-                    HStack(spacing: 3) {
-                        Image(systemName: "location.fill").font(.system(size: 10))
-                        Text(vm.locating ? "定位中" : "定位").font(.system(size: 11))
-                    }
-                    .foregroundStyle(.white)
-                    .padding(.horizontal, 8).padding(.vertical, 3)
-                    .background(.white.opacity(0.18))
-                    .clipShape(Capsule())
-                }
-                .buttonStyle(.plain)
-                .disabled(vm.locating)
-
-                if let data {
-                    ShareLink(item: shareWeatherText(data)) {
-                        HStack(spacing: 4) {
-                            ApkIconView(.share, size: 24)
-                            Text("分享").font(.system(size: 15)).foregroundStyle(.white)
+            VStack(spacing: 0) {
+                HStack(spacing: 0) {
+                    Button { showCities = true } label: {
+                        HStack(spacing: 9) {
+                            Image("weather_icon_tianjia")
+                                .resizable()
+                                .interpolation(.high)
+                                .aspectRatio(contentMode: .fit)
+                                .frame(width: 14, height: 14)
+                            Text(vm.state.city.fullName)
+                                .font(.system(size: 15, weight: .bold))
+                                .foregroundStyle(.white)
+                                .lineLimit(1)
                         }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
-                }
+                    .accessibilityIdentifier("weather.city")
 
-                Button {
-                    Task { await vm.load(force: true) }
-                } label: {
-                    ApkIconView(.refresh, size: 26)
-                }
-                .buttonStyle(.plain)
-            }
-        }
-    }
+                    if vm.locating {
+                        ProgressView().tint(.white).scaleEffect(0.6)
+                    }
 
-    @ViewBuilder
-    private var cityChips: some View {
-        if vm.state.cities.count > 1 {
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 8) {
-                    ForEach(vm.state.cities, id: \.id) { city in
-                        Button {
-                            Task { await vm.selectCity(city) }
-                        } label: {
-                            Text(city.name)
-                                .font(.system(size: 12, weight: city.id == vm.state.city.id ? .medium : .regular))
-                                .foregroundStyle(city.id == vm.state.city.id ? .white : AppColor.textPrimary)
-                                .padding(.horizontal, 12)
-                                .padding(.vertical, 5)
-                                .background(city.id == vm.state.city.id ? AppColor.primary : AppColor.cardBg)
-                                .clipShape(Capsule())
+                    if let data = vm.state.data {
+                        ShareLink(item: shareWeatherText(data)) {
+                            HStack(spacing: 2) {
+                                ApkIconView(.share, size: 30)
+                                Text("分享")
+                                    .font(.system(size: 15))
+                                    .foregroundStyle(.white)
+                            }
                         }
                         .buttonStyle(.plain)
-                        .accessibilityIdentifier("weather.chip.\(city.id)")
                     }
                 }
-                .padding(.horizontal, 12)
-                .padding(.vertical, 8)
+                .frame(height: 34)
+                .padding(.horizontal, 14)
+
+                // 多城市指示点（原版 `weather_top_view`：选中 6pt、其它 4pt）
+                if vm.state.cities.count > 1 {
+                    HStack(spacing: 6) {
+                        ForEach(vm.state.cities, id: \.id) { city in
+                            Button {
+                                Task { await vm.selectCity(city) }
+                            } label: {
+                                Circle()
+                                    .fill(city.id == vm.state.city.id ? Color.white : Color.white.opacity(0.5))
+                                    .frame(width: city.id == vm.state.city.id ? 6 : 4,
+                                           height: city.id == vm.state.city.id ? 6 : 4)
+                                    .frame(width: 14, height: 8)
+                                    .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel(city.name)
+                            .accessibilityIdentifier("weather.dot.\(city.id)")
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.leading, 40)
+                    .frame(height: 8)
+                } else {
+                    Spacer().frame(height: 8)
+                }
+                Spacer().frame(height: 4)
             }
-            .background(WeatherPalette.page)
         }
     }
 
@@ -256,13 +242,16 @@ struct WeatherScreen: View {
         if let data {
             ScrollView(showsIndicators: false) {
                 VStack(spacing: 0) {
-                    WeatherHeroView(data: data, anomalies: anomalies, night: night)
+                    WeatherHeroView(
+                        data: data,
+                        anomalies: anomalies,
+                        night: night,
+                        onRain: { showRain = true },
+                        onLifeTip: { lifeTip = $0 },
+                        onDayDetail: { dayDetail = $0 }
+                    )
 
                     VStack(spacing: 10) {
-                        WeatherRainCard(text: rainCardText(data)) { showRain = true }
-                            .accessibilityIdentifier("weather.rain")
-                        WeatherLifeTipsView(tips: data.lifeTips) { lifeTip = $0 }
-                        todayTomorrow(data)
                         hourlyCard(data.hourly, air: data.air)
                         daily15Card(data)
                         WeatherFortyDayCard(trend: data.trend40) { showVip = true }
@@ -275,7 +264,7 @@ struct WeatherScreen: View {
                         airCard(data.air)
                         WeatherSourceFooter()
                     }
-                    .padding(.horizontal, 12)
+                    .padding(.horizontal, 10)
                     .padding(.top, 10)
                     .padding(.bottom, 20)
                 }
@@ -329,35 +318,6 @@ struct WeatherScreen: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-    }
-
-    // MARK: - 今明
-
-    private func todayTomorrow(_ data: WeatherFull) -> some View {
-        HStack(spacing: 10) {
-            if let today = data.daily.first { dayCard("今天", today) }
-            if data.daily.count > 1 { dayCard("明天", data.daily[1]) }
-        }
-    }
-
-    private func dayCard(_ label: String, _ day: WeatherDaily) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 4) {
-                Text(label).font(.system(size: 13)).foregroundStyle(AppColor.textSecondary)
-                if day.aqi >= 0 {
-                    AqiBadgeView(level: day.aqiLevel, label: day.aqiLabel)
-                }
-                Spacer()
-                WeatherIconView(code: day.iconDay, size: 24)
-            }
-            Text("\(day.tempMax)° / \(day.tempMin)°")
-                .font(.system(size: 20, weight: .medium))
-            Text(weatherRangeText(day))
-                .font(.system(size: 12)).foregroundStyle(AppColor.textSecondary).lineLimit(1)
-        }
-        .padding(12)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .cardStyle()
     }
 
     // MARK: - 24 小时

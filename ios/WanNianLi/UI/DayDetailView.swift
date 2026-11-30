@@ -3,6 +3,7 @@ import SwiftUI
 /// 日期详情页（对应 Android `DayDetailScreen`）。
 struct DayDetailView: View {
     let date: SolarDate
+    @Environment(\.dismiss) private var dismiss
     @State private var explaining: String?
 
     private var detail: AlmanacDetail { AlmanacRepository.shared.detailOf(date) }
@@ -11,6 +12,25 @@ struct DayDetailView: View {
 
     var body: some View {
         let d = detail
+        VStack(spacing: 0) {
+            AndroidNavBar(title: "\(date.month)月\(date.day)日 \(d.day.weekName)") { dismiss() }
+            content(d)
+        }
+        .background(AppColor.pageBg)
+        .navigationBarBackButtonHidden(true)
+        .toolbar(.hidden, for: .navigationBar)
+        .toolbar(.hidden, for: .tabBar)
+        .alert(explaining ?? "", isPresented: Binding(
+            get: { explaining != nil },
+            set: { if !$0 { explaining = nil } }
+        )) {
+            Button("知道了", role: .cancel) { explaining = nil }
+        } message: {
+            Text(AlmanacRepository.shared.explain(explaining ?? "") ?? "暂无解释")
+        }
+    }
+
+    private func content(_ d: AlmanacDetail) -> some View {
         ScrollView(showsIndicators: false) {
             VStack(spacing: 10) {
                 headerCard(d)
@@ -23,17 +43,6 @@ struct DayDetailView: View {
             .padding(.horizontal, 12)
             .padding(.top, 12)
             .padding(.bottom, 100)
-        }
-        .background(AppColor.pageBg)
-        .navigationTitle("\(date.month)月\(date.day)日 \(d.day.weekName)")
-        .navigationBarTitleDisplayMode(.inline)
-        .alert(explaining ?? "", isPresented: Binding(
-            get: { explaining != nil },
-            set: { if !$0 { explaining = nil } }
-        )) {
-            Button("知道了", role: .cancel) { explaining = nil }
-        } message: {
-            Text(AlmanacRepository.shared.explain(explaining ?? "") ?? "暂无解释")
         }
     }
 
@@ -237,44 +246,98 @@ struct DayDetailView: View {
 /// 十二时辰详情。
 struct ShichenView: View {
     let date: SolarDate
+    @Environment(\.dismiss) private var dismiss
 
     private var detail: AlmanacDetail { AlmanacRepository.shared.detailOf(date) }
 
-    var body: some View {
-        ScrollView(showsIndicators: false) {
-            VStack(spacing: 8) {
-                ForEach(detail.shichen) { row in
-                    HStack(alignment: .top, spacing: 10) {
-                        VStack(alignment: .leading, spacing: 3) {
-                            HStack(spacing: 5) {
-                                Text(row.ganzhi).font(.system(size: 15, weight: .medium))
-                                Text(row.lucky ? "吉" : "凶")
-                                    .font(.system(size: 9))
-                                    .foregroundStyle(row.lucky ? AppColor.yiGreen : AppColor.jiRed)
-                                    .padding(.horizontal, 4).padding(.vertical, 1)
-                                    .background(row.lucky ? AppColor.yiBg : AppColor.jiBg)
-                                    .clipShape(RoundedRectangle(cornerRadius: 3, style: .continuous))
-                            }
-                            Text(row.range).font(.system(size: 10)).foregroundStyle(AppColor.textTertiary)
-                        }
-                        .frame(width: 78, alignment: .leading)
+    /// 当前时辰（0=子时 … 11=亥时），对齐 Android `ShichenScreen` 的当前行高亮。
+    private var currentIndex: Int {
+        let hour = Calendar.current.component(.hour, from: Date())
+        return ((hour + 1) / 2) %% 12
+    }
 
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text("宜 " + (row.yi.isEmpty ? "—" : row.yi.joined(separator: " ")))
-                                .font(.system(size: 12)).foregroundStyle(AppColor.yiGreen)
-                            Text("忌 " + (row.ji.isEmpty ? "—" : row.ji.joined(separator: " ")))
-                                .font(.system(size: 12)).foregroundStyle(AppColor.jiRed)
-                        }
-                        Spacer(minLength: 0)
+    var body: some View {
+        VStack(spacing: 0) {
+            AndroidNavBar(title: "时辰宜忌") { dismiss() }
+            ScrollView(showsIndicators: false) {
+                LazyVStack(spacing: 0) {
+                    ForEach(Array(detail.shichen.enumerated()), id: \.offset) { index, row in
+                        shichenRow(row, selected: index == currentIndex)
+                        Rectangle()
+                            .fill(Color(hex: 0xDEDEDE))
+                            .frame(height: 0.5)
                     }
-                    .padding(12)
-                    .cardStyle()
                 }
             }
-            .padding(12)
         }
-        .background(AppColor.pageBg)
-        .navigationTitle("十二时辰")
-        .navigationBarTitleDisplayMode(.inline)
+        .background(AppColor.cardBg)
+        .navigationBarBackButtonHidden(true)
+        .toolbar(.hidden, for: .navigationBar)
+        .toolbar(.hidden, for: .tabBar)
+    }
+
+    /// 单行：左栏 81pt（书法干支 17pt bold + 吉/凶图标 21pt），右栏 时段/冲煞 16pt +
+    /// 神煞 12pt `#999` + 宜/忌 14pt 两行；当前时辰行底色 `#F9F7F3`、主色转 `#D03F3F`。
+    private func shichenRow(_ row: ShichenRow, selected: Bool) -> some View {
+        let mainColor = selected ? Color(hex: 0xD03F3F) : Color(hex: 0x666666)
+        return HStack(alignment: .center, spacing: 0) {
+            VStack(spacing: 5) {
+                Text(Calligraphy.text(row.ganzhi) + "时")
+                    .font(Calligraphy.font(17))
+                    .foregroundStyle(mainColor)
+                    .lineLimit(1)
+                Image(row.lucky ? "ic_almanac_ji" : "ic_almanac_xiong")
+                    .resizable()
+                    .interpolation(.high)
+                    .aspectRatio(contentMode: .fit)
+                    .frame(width: 21, height: 21)
+            }
+            .frame(width: 81)
+
+            Rectangle()
+                .fill(Color(hex: 0xDEDEDE))
+                .frame(width: 0.5)
+
+            VStack(alignment: .leading, spacing: 0) {
+                HStack(spacing: 6) {
+                    Text(row.range)
+                        .font(.system(size: 16))
+                        .foregroundStyle(mainColor)
+                    Text(row.chongSha)
+                        .font(.system(size: 16))
+                        .foregroundStyle(mainColor)
+                        .lineLimit(1)
+                }
+                Text(row.zhuShen)
+                    .font(.system(size: 12))
+                    .foregroundStyle(Color(hex: 0x999999))
+                    .lineLimit(1)
+                    .padding(.top, 4)
+                yiJiLine(icon: "ic_yi", text: row.yi, color: Color(hex: 0x464646), top: 12)
+                yiJiLine(icon: "ic_ji", text: row.ji, color: Color(hex: 0x464646), top: 15)
+            }
+            .padding(.leading, 10)
+            .padding(.trailing, 16)
+            .padding(.vertical, 12)
+        }
+        .frame(minHeight: 133)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(selected ? Color.dynamic(light: 0xF9F7F3, dark: 0x2A2622) : AppColor.cardBg)
+    }
+
+    private func yiJiLine(icon: String, text: [String], color: Color, top: CGFloat) -> some View {
+        HStack(alignment: .center, spacing: 12) {
+            Image(icon)
+                .resizable()
+                .interpolation(.high)
+                .aspectRatio(contentMode: .fit)
+                .frame(width: 20, height: 20)
+            Text(text.isEmpty ? "暂无" : text.joined(separator: " "))
+                .font(.system(size: 14))
+                .lineSpacing(1)
+                .foregroundStyle(color)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding(.top, top)
     }
 }

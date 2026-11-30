@@ -71,11 +71,24 @@ struct AqiBadgeView: View {
 
 // MARK: - 顶部 Hero
 
+/// 天气 hero（对齐 Android `HeroSection` + `WeatherTopBar`）。
+///
+/// 结构：固定插画 478.3pt → 大温度 75pt Avenir（x22,y0）→ 天气 20pt + AQI 标签（y80）
+/// → 风向风力/湿度 14pt（y112）→ 预警胶囊（y140）→ 降水卡（y318.3）→ 今明卡（y370.3）
+/// → 生活提示（y454.3）；右侧人物与语音气泡为固定背景层。
 struct WeatherHeroView: View {
     let data: WeatherFull
     let anomalies: [WeatherAnomaly]
     let night: Bool
+    /// 点击降水卡 / 生活提示 / 今明卡的联动由外层传入。
+    let onRain: () -> Void
+    let onLifeTip: (LifeIndexItem) -> Void
+    let onDayDetail: (WeatherDaily) -> Void
+
     @ObservedObject private var audio = TabAudio.shared
+
+    private static let heroImageHeight: CGFloat = 478.3
+    private static let heroTotal: CGFloat = 534.3
 
     private var speechText: String {
         let day = data.daily.first
@@ -85,10 +98,16 @@ struct WeatherHeroView: View {
         }
         parts.append("\(data.now.windDir)\(data.now.windScale)级")
         parts.append("湿度\(data.now.humidity)%")
-        if let air = data.air, air.aqi >= 0 {
+        if let air = data.air, air.aqi > 0 {
             parts.append("空气质量\(air.category)，AQI\(air.aqi)")
         }
         return parts.joined(separator: "，") + "。"
+    }
+
+    /// 今日温度钳制在当天最低/最高之间（Android `temp.coerceIn(min, max)`）。
+    private var temp: Int {
+        guard let day = data.daily.first else { return data.now.temp }
+        return min(max(data.now.temp, day.tempMin), day.tempMax)
     }
 
     var body: some View {
@@ -97,97 +116,25 @@ struct WeatherHeroView: View {
                 .resizable()
                 .interpolation(.high)
                 .scaledToFill()
-                .frame(maxWidth: .infinity)
-                .frame(height: 340)
+                .frame(width: UIScreen.main.bounds.width, height: Self.heroImageHeight)
                 .clipped()
                 .overlay(
                     LinearGradient(
-                        colors: [Color.black.opacity(0.24), Color.black.opacity(0.02), Color.black.opacity(0.10)],
+                        colors: [Color.black.opacity(0.18), Color.black.opacity(0.02), Color.black.opacity(0.08)],
                         startPoint: .top, endPoint: .bottom
                     )
                 )
 
-            VStack(alignment: .leading, spacing: 10) {
-                HStack {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(data.city.fullName)
-                            .font(.system(size: 15, weight: .medium))
-                        Text("更新于 \(data.now.obsTimeLabel)")
-                            .font(.system(size: 11)).opacity(0.75)
-                    }
-                    Spacer()
-                    WeatherIconView(code: data.now.icon, night: night, size: 34)
-                }
-
-                HStack(alignment: .bottom, spacing: 12) {
-                    HStack(alignment: .top, spacing: 0) {
-                        Text("\(data.now.temp)")
-                            .font(.system(size: 66, weight: .light))
-                            .monospacedDigit()
-                        Text("°")
-                            .font(.system(size: 30)).padding(.top, 6)
-                    }
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(data.now.text).font(.system(size: 18))
-                        Text("体感 \(data.now.feelsLike)°").font(.system(size: 12)).opacity(0.85)
-                        if let day = data.daily.first {
-                            Text("\(day.tempMax)° / \(day.tempMin)°")
-                                .font(.system(size: 12)).opacity(0.85)
-                        }
-                    }
-                    .padding(.bottom, 10)
-                    Spacer()
-                }
-
-                HStack(spacing: 0) {
-                    metric("风向", data.now.windDir)
-                    metric("风力", "\(data.now.windScale)级")
-                    metric("湿度", "\(data.now.humidity)%")
-                    metric("能见度", "\(data.now.visibility)km")
-                    if let air = data.air, air.aqi >= 0 {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("空气").font(.system(size: 10)).opacity(0.65)
-                            Text("\(air.aqi) \(air.category)")
-                                .font(.system(size: 12))
-                                .lineLimit(1)
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    }
-                }
-
-                if !anomalies.isEmpty {
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 6) {
-                            ForEach(anomalies) { anomaly in
-                                NavigationLink(value: AppRoute.weatherAnomaly(anomaly)) {
-                                    anomalyPill(anomaly)
-                                }
-                                .buttonStyle(.plain)
-                            }
-                        }
-                    }
-                    .frame(height: 28)
-                }
-            }
-            .foregroundStyle(.white)
-            .padding(.horizontal, 16)
-            .padding(.top, 12)
-        }
-        .frame(height: 340)
-        .overlay(alignment: .bottomTrailing) {
+            // 人物 + 语音气泡（原版固定背景层，不随卡片滚动）
             Image(WeatherArt.character)
                 .resizable()
                 .interpolation(.high)
                 .aspectRatio(contentMode: .fit)
-                .frame(width: 100, height: 172)
-                .padding(.trailing, 14)
-                .padding(.bottom, 4)
+                .frame(width: 109, height: 187)
+                .offset(x: 217, y: 121)
                 .allowsHitTesting(false)
-        }
-        .overlay(alignment: .topTrailing) {
-            Button {
-                audio.toggle(speechText)
-            } label: {
+
+            Button { audio.toggle(speechText) } label: {
                 ZStack {
                     Image("weather_icon_qipao")
                         .resizable()
@@ -198,24 +145,144 @@ struct WeatherHeroView: View {
                         .resizable()
                         .interpolation(.high)
                         .aspectRatio(contentMode: .fit)
-                        .frame(width: 22, height: 22)
+                        .frame(width: 24, height: 24)
                 }
-                .padding(.top, 92)
-                .padding(.trailing, 30)
                 .contentShape(Circle())
             }
             .buttonStyle(.plain)
+            .offset(x: 305, y: 175)
             .accessibilityLabel(audio.playing ? "停止语音播报" : "语音播报")
             .accessibilityIdentifier("weather.speech")
+
+            // 大温度
+            Text("\(temp)°")
+                .font(.custom("Avenir-Medium", size: 75))
+                .foregroundStyle(.white)
+                .shadow(color: Color.black.opacity(0.4), radius: 1, x: 1, y: 1)
+                .offset(x: 22, y: -14)
+
+            // 天气 + AQI
+            HStack(spacing: 6) {
+                Text(data.now.text)
+                    .font(.system(size: 20))
+                    .foregroundStyle(.white)
+                    .shadow(color: Color.black.opacity(0.4), radius: 1, x: 1, y: 1)
+                if let air = data.air, air.aqi > 0 {
+                    aqiTag(air)
+                }
+            }
+            .offset(x: 22, y: 80)
+
+            // 风向风力 | 湿度
+            HStack(spacing: 0) {
+                Text("\(data.now.windDir)\(data.now.windScale)级")
+                Rectangle()
+                    .fill(Color(hex: 0xF7F7F7))
+                    .frame(width: 1, height: 10)
+                    .padding(.horizontal, 5)
+                Text("湿度\(data.now.humidity)%")
+            }
+            .font(.system(size: 14))
+            .foregroundStyle(.white)
+            .shadow(color: Color.black.opacity(0.4), radius: 1, x: 1, y: 1)
+            .offset(x: 22.57, y: 112)
+
+            // 预警胶囊（最多 2 条）
+            if !anomalies.isEmpty {
+                VStack(alignment: .leading, spacing: 4) {
+                    ForEach(anomalies.prefix(2)) { anomaly in
+                        NavigationLink(value: AppRoute.weatherAnomaly(anomaly)) {
+                            anomalyPill(anomaly)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+                .offset(x: 22, y: 140)
+            }
+
+            WeatherRainCard(text: rainCardText(data)) { onRain() }
+                .padding(.trailing, 20)
+                .offset(x: 10, y: 318.3)
+                .accessibilityIdentifier("weather.rain")
+
+            todayTomorrow
+                .padding(.trailing, 20)
+                .offset(x: 10, y: 370.3)
+
+            WeatherLifeTipsView(tips: data.lifeTips) { onLifeTip($0) }
+                .padding(.trailing, 20)
+                .offset(x: 10, y: 454.3)
         }
+        .frame(maxWidth: .infinity)
+        .frame(height: Self.heroTotal, alignment: .topLeading)
+        .clipped()
     }
 
-    private func metric(_ key: String, _ value: String) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(key).font(.system(size: 10)).opacity(0.65)
-            Text(value).font(.system(size: 12)).lineLimit(1)
+    private func aqiTag(_ air: WeatherAir) -> some View {
+        Text("\(air.shortLabel) \(air.aqi)")
+            .font(.system(size: 11))
+            .foregroundStyle(.white)
+            .padding(.horizontal, 4.86)
+            .frame(minWidth: 30, minHeight: 17)
+            .background(aqiColor(level: air.level))
+            .clipShape(RoundedRectangle(cornerRadius: 5, style: .continuous))
+            .offset(y: 0.86)
+    }
+
+    private var todayTomorrow: some View {
+        HStack(spacing: 0) {
+            if let today = data.daily.first {
+                dayHalf("今天", today, air: data.air)
+            }
+            Rectangle()
+                .fill(Color.dynamic(light: 0xF4F4F4, dark: 0x2C2C2C))
+                .frame(width: 1, height: 32)
+            if data.daily.count > 1 {
+                dayHalf("明天", data.daily[1], air: nil)
+            }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.leading, 12)
+        .padding(.trailing, 12)
+        .padding(.top, 8)
+        .padding(.bottom, 10)
+        .frame(height: 74)
+        .background(AppColor.cardBg)
+        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+    }
+
+    private func dayHalf(_ label: String, _ day: WeatherDaily, air: WeatherAir?) -> some View {
+        Button { onDayDetail(day) } label: {
+            HStack(alignment: .top, spacing: 0) {
+                VStack(alignment: .leading, spacing: 0) {
+                    HStack(spacing: 5) {
+                        Text(label)
+                            .font(.system(size: 16, weight: .bold))
+                            .foregroundStyle(AppColor.textPrimary)
+                        if let air, air.aqi > 0 {
+                            AqiBadgeView(level: air.level, label: air.shortLabel)
+                        }
+                    }
+                    Spacer(minLength: 0)
+                    Text("\(day.tempMin)°/\(day.tempMax)°")
+                        .font(.system(size: 15, weight: .bold))
+                        .foregroundStyle(AppColor.textPrimary)
+                }
+                Spacer(minLength: 0)
+                VStack(alignment: .trailing, spacing: 0) {
+                    WeatherIconView(code: day.iconDay, size: 30)
+                    Spacer(minLength: 0)
+                    Text(weatherRangeText(day))
+                        .font(.system(size: 14, weight: .bold))
+                        .foregroundStyle(AppColor.textPrimary)
+                        .lineLimit(1)
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .padding(.leading, label == "明天" ? 15 : 0)
+        .padding(.trailing, label == "今天" ? 15 : 0)
     }
 
     private func anomalyPill(_ anomaly: WeatherAnomaly) -> some View {
@@ -224,20 +291,22 @@ struct WeatherHeroView: View {
                 .resizable()
                 .interpolation(.high)
                 .aspectRatio(contentMode: .fit)
-                .frame(width: 20, height: 20)
+                .frame(width: 22, height: 22)
             Text(anomaly.shortDesc)
                 .font(.system(size: 13))
+                .foregroundStyle(.white)
                 .lineLimit(1)
-            Image(systemName: "chevron.right")
-                .font(.system(size: 8, weight: .semibold))
-                .opacity(0.85)
+            Image("weather_icon_arrow1")
+                .resizable()
+                .interpolation(.high)
+                .aspectRatio(contentMode: .fit)
+                .frame(width: 10, height: 10)
         }
-        .foregroundStyle(.white)
         .padding(.leading, 2)
         .padding(.trailing, 7)
         .frame(height: 26)
-        .background(Color.black.opacity(0.22))
-        .clipShape(Capsule())
+        .background(Color.black.opacity(0.2))
+        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
     }
 }
 

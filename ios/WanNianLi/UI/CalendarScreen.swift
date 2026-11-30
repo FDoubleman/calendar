@@ -402,16 +402,21 @@ private struct MonthGridView: View {
     }
 
     var body: some View {
-        // 官方 `MyMonthView`：`marginLeftAndRigh = 2dp`，`cellWidth = (viewWidth - 2*2dp)/7`
-        // （`MyMonthView.java:208`、`:2386`、绘制起点 `:1307`）。星期行仍是整宽 7 等分。
-        VStack(spacing: 0) {
+        // 每页只计算一次网格与行高：`cells` / `rows` 都是纯函数，若在 ForEach、
+        // compact、rowHeight 里反复访问计算属性，一页会重复算几十次整月网格，
+        // 点选日期时主线程明显卡顿。
+        let cells = self.cells
+        let rows = self.rows(of: cells)
+        let rowHeight = areaHeight / CGFloat(max(rows.count, 1))
+        let compact = rows.count >= 6
+        return VStack(spacing: 0) {
             ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
                 HStack(spacing: 0) {
                     ForEach(row) { cell in
                         DayCellView(
                             cell: cell,
                             selectedDate: pageSelectedDate,
-                            compact: rows.count >= 6,
+                            compact: compact,
                             onSelect: onSelect
                         )
                         .frame(maxWidth: .infinity)
@@ -424,12 +429,8 @@ private struct MonthGridView: View {
         .padding(.horizontal, 2)
     }
 
-    private var rows: [[MonthCell]] {
+    private func rows(of cells: [MonthCell]) -> [[MonthCell]] {
         stride(from: 0, to: cells.count, by: 7).map { Array(cells[$0..<min($0 + 7, cells.count)]) }
-    }
-
-    private var rowHeight: CGFloat {
-        areaHeight / CGFloat(max(rows.count, 1))
     }
 }
 

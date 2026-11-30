@@ -73,6 +73,9 @@
 - **提醒**：日程保存/编辑/删除与启动时幂等重建；全天日程 09:00、定时日程到点触发；
   通知中心前台的横幅/声音/列表展示由 `UNUserNotificationCenterDelegate` 处理。
 - **消息中心**：我的消息/评论点赞双 Tab；列出设置了提醒的日程及「将于 MM-dd HH:mm / 已过期」；空态可跳日程。
+- **节日与节气**：三 Tab（公众节日 / 节气 / 节假日），数据与 Android `PublicFestivalRepository` 同源
+  （`public_festivals.tsv` 151 条 + `national_holidays.tsv` 2027 法定节假日）。
+- **日期计算**：三 Tab（日期间隔 / 日期计算 / 阴阳转换），间隔文案逐字照搬 Android `a.p()`。
 - **查吉日**：`QueryYiJiActivity` 同构的宜/忌双 Tab + 热门/婚姻/生活/工商/建筑/祭祀 6 组事项；
   点格子进入**择吉结果三级页**：开始/结束日期（默认 3 个月、上限 180 天）、只看周末、词条解释、
   命中天数、结果卡（分享/跳黄历/加日程）。
@@ -131,7 +134,10 @@ TEAM_ID=<你的 Team ID> ./scripts/install_device.sh
 UI 覆盖天气下半屏、设置+深色、提醒设置、消息中心、搜索、择吉+加日程、
 多城市+15 日单日详情+生活指数弹窗+语音播报、日历↔黄历共享日期。
 
-本轮截图：`screenshots/feature_*.png`（设置/搜索/消息/择吉/天气各卡/异常天气/共享日期）。
+本轮截图：`screenshots/feature_*.png`（设置/搜索/消息/择吉/节日三 Tab/日期计算三页/天气各卡/异常天气/共享日期）。
+
+> 性能：月网格每页只计算一次网格与行高，黄历详情带缓存，点日期从 5.6s 降到 1s 内
+> （`testCalendarTapUpdatesSummary` 回归）。详见 [docs/29](../docs/29-按Android工程修正iOS-R53.md)。
 
 ## 三、与 Android 版的功能对照
 

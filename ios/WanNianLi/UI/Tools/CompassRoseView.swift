@@ -4,11 +4,25 @@ import CoreLocation
 /// 罗盘页（对应 Android `CompassScreen`）：CoreLocation 朝向 + 当日五神方位。
 struct CompassRoseView: View {
     let date: SolarDate
+    @Environment(\.dismiss) private var dismiss
     @StateObject private var heading = HeadingProvider()
 
     private var detail: AlmanacDetail { AlmanacRepository.shared.detailOf(date) }
 
     var body: some View {
+        VStack(spacing: 0) {
+            AndroidNavBar(title: "罗盘") { dismiss() }
+            content
+        }
+        .background(AppColor.pageBg)
+        .navigationBarBackButtonHidden(true)
+        .toolbar(.hidden, for: .navigationBar)
+        .toolbar(.hidden, for: .tabBar)
+        .onAppear { heading.start() }
+        .onDisappear { heading.stop() }
+    }
+
+    private var content: some View {
         ScrollView(showsIndicators: false) {
             VStack(spacing: 18) {
                 Text(String(format: "%d年%d月%d日 · %@", date.year, date.month, date.day, detail.day.lunarDisplay))
@@ -58,11 +72,6 @@ struct CompassRoseView: View {
             .padding(12)
             .padding(.bottom, 80)
         }
-        .background(AppColor.pageBg)
-        .navigationTitle("罗盘")
-        .navigationBarTitleDisplayMode(.inline)
-        .onAppear { heading.start() }
-        .onDisappear { heading.stop() }
     }
 
     private func dirItem(_ name: String, _ value: String) -> some View {

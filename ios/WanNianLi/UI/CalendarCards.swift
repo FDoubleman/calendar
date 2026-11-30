@@ -1,76 +1,146 @@
 import SwiftUI
 
 /// 黄历摘要卡（书法大字 + 干支 + 周次 + 宜忌）。
+///
+/// 与 Android `AlmanacSummaryCard` 逐项对齐：纯色 `#FFF8EC` 卡底、内边距 10/10/10/6、
+/// 大字 30pt 书法、干支 13pt `#888`、周次 13pt `#222`（`第N周 周X [N天后]`）、
+/// 宜/忌用 18pt 官方印章位图 + 13pt 文本（今天 3 词/6 码点，其它日期 2 词/4 码点）。
 struct AlmanacSummaryCard: View {
     let date: SolarDate
 
     private var detail: AlmanacDetail { AlmanacRepository.shared.detailOf(date) }
+    private var isToday: Bool { date == .today }
 
     var body: some View {
         let d = detail
-        // 行距对齐官方卡内节奏（真机实测：大字行底→干支 178px、干支→周次 258px，均相对卡顶）；
-        // 本卡大字 33pt 行盒比官方 30sp 略高、按钮 29dp 又成为首行最高元素，故 4/5pt 收一点，
-        // 把卡高拉回官方 342px（97.7dp）。
         VStack(alignment: .leading, spacing: 0) {
-            HStack(alignment: .center) {
+            HStack(alignment: .center, spacing: 0) {
                 Text(Calligraphy.text(d.day.lunarDisplay))
-                    .font(Calligraphy.font(33))
+                    .font(Calligraphy.font(30))
                     .foregroundStyle(AppColor.accentSoft)
-                Spacer()
-                // 「日程查询」按钮：官方为白底圆角矩形（不是胶囊）+ 日历图标。
-                // 官方真机 1260px@3.5x 实测：容器 346×101px ≈ 99×29dp，圆角 ~3dp，
-                // 填充 #FFFDF8、1px 描边 #F5EDE1，图标 ~20dp、文字 14sp #5C423A。
-                HStack(spacing: 0) {
-                    Text("📅").font(.system(size: 20))
-                    Spacer().frame(width: 6)
-                    Text("日程查询")
-                        .font(.system(size: 14))
-                        .foregroundStyle(Color(hex: 0x5C423A))
-                    Spacer().frame(width: 4)
-                    Text("›")
-                        .font(.system(size: 14))
-                        .foregroundStyle(Color(hex: 0x5C423A))
-                }
-                .padding(.horizontal, 4)
-                .padding(.vertical, 3)
-                .background(Color(hex: 0xFFFDF8))
-                .clipShape(RoundedRectangle(cornerRadius: 3, style: .continuous))
-                .overlay(
-                    RoundedRectangle(cornerRadius: 3, style: .continuous)
-                        .stroke(Color(hex: 0xF5EDE1), lineWidth: 0.5)
-                )
+                    .accessibilityIdentifier("calendar.summary.lunar")
+                    .accessibilityLabel(d.day.lunarDisplay)
+                Spacer(minLength: 0)
+                scheduleButton
             }
 
-            Spacer().frame(height: 4)
+            Spacer().frame(height: 7.6)
 
             Text("\(d.day.ganzhi.year)年 \(d.day.ganzhi.month)月 \(d.day.ganzhi.day)日[属\(d.day.zodiac)]")
                 .font(.system(size: 13))
-                .foregroundStyle(AppColor.textPrimary)
+                .tracking(0.25)
+                .foregroundStyle(Color(hex: 0x888888))
+                .padding(.leading, 2)
 
-            Spacer().frame(height: 5)
+            Spacer().frame(height: 7.4)
 
-            HStack(spacing: 4) {
-                Text("第\(d.day.weekOfYear)周  \(d.day.weekName)")
-                    .font(.system(size: 12))
-                    .foregroundStyle(AppColor.textSecondary)
-                Spacer(minLength: 6)
-                TinyTag(text: "宜", color: AppColor.yiGreen, background: AppColor.yiBg)
-                Text(d.yi.prefix(3).joined(separator: " "))
-                    .font(.system(size: 11.5))
-                    .foregroundStyle(AppColor.yiGreen)
+            HStack(alignment: .top, spacing: 0) {
+                Text(summaryWeekLine)
+                    .font(.system(size: 13))
+                    .foregroundStyle(AppColor.textPrimary)
+                    .offset(x: 0.29, y: -2.57)
+                Spacer().frame(width: 12.8)
+                Image("home_summary_yi")
+                    .resizable()
+                    .interpolation(.high)
+                    .aspectRatio(contentMode: .fit)
+                    .frame(width: 18, height: 18)
+                Spacer().frame(width: 2)
+                Text(yiJiText(d.yi))
+                    .font(.system(size: 13))
+                    .foregroundStyle(AppColor.textPrimary)
                     .lineLimit(1)
-                TinyTag(text: "忌", color: AppColor.jiRed, background: AppColor.jiBg)
-                Text(d.ji.prefix(3).joined(separator: " "))
-                    .font(.system(size: 11.5))
-                    .foregroundStyle(AppColor.jiRed)
+                    .offset(y: -2.57)
+                Spacer().frame(width: 12.3)
+                Image("home_summary_ji")
+                    .resizable()
+                    .interpolation(.high)
+                    .aspectRatio(contentMode: .fit)
+                    .frame(width: 18, height: 18)
+                Spacer().frame(width: 2)
+                Text(yiJiText(d.ji))
+                    .font(.system(size: 13))
+                    .foregroundStyle(AppColor.textPrimary)
                     .lineLimit(1)
-                ApkIconView(.rowArrow)
+                    .offset(y: -2.57)
+                Spacer().frame(width: 1)
+                Image("ic_home_yi_ji_more")
+                    .resizable()
+                    .interpolation(.high)
+                    .aspectRatio(contentMode: .fit)
+                    .frame(width: 11, height: 11)
             }
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 10)
-        .warmCardStyle()
+        .padding(.leading, 10)
+        .padding(.trailing, 10)
+        .padding(.top, 10)
+        .padding(.bottom, 6)
+        .background(Color.dynamic(light: 0xFFF8EC, dark: 0x2A2019))
+        .clipShape(RoundedRectangle(cornerRadius: Metrics.cardRadius, style: .continuous))
         .padding(.horizontal, 10)
+    }
+
+    private var scheduleButton: some View {
+        NavigationLink(value: AppRoute.schedule(iso(date))) {
+            HStack(spacing: 0) {
+                Image("home_summary_schedule")
+                    .resizable()
+                    .interpolation(.high)
+                    .aspectRatio(contentMode: .fit)
+                    .frame(width: 20, height: 20)
+                    .offset(x: -5.14)
+                Text("日程查询")
+                    .font(.system(size: 14))
+                    .foregroundStyle(Color(hex: 0x5C423A))
+                    .offset(x: -5.14)
+                Spacer().frame(width: 4)
+                Text("›")
+                    .font(.system(size: 14))
+                    .foregroundStyle(Color(hex: 0x5C423A))
+                    .offset(x: -4)
+            }
+            .padding(.horizontal, 4)
+            .padding(.vertical, 3)
+            .background(Color(hex: 0xFFFDF8))
+            .clipShape(RoundedRectangle(cornerRadius: 3, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 3, style: .continuous)
+                    .stroke(Color(hex: 0xF5EDE1), lineWidth: 0.5)
+            )
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("calendar.summary.schedule")
+    }
+
+    /// 官方 `summaryWeekLine`：`第N周 周X`，非今天追加 ` N 天后/天前`（单空格）。
+    private var summaryWeekLine: String {
+        let dayDelta = date.epochDay - SolarDate.today.epochDay
+        var text = "第\(detail.day.weekOfYear)周 \(detail.day.weekName)"
+        if dayDelta != 0 {
+            text += " \(abs(dayDelta))\(dayDelta < 0 ? "天前" : "天后")"
+        }
+        return text
+    }
+
+    /// 官方 `homeYiJiDescription`：按码点截断，单字词跳过，今天 6 码点/3 词、其它 4 码点/2 词。
+    private func yiJiText(_ words: [String]) -> String {
+        guard !words.isEmpty else { return "暂无" }
+        let maxCodepoints = isToday ? 6 : 4
+        let maxWords = isToday ? 3 : 2
+        var parts: [String] = []
+        var used = 0
+        for word in words.prefix(maxWords) {
+            let count = word.count
+            if count < 2 { continue }
+            if used + count > maxCodepoints { continue }
+            parts.append(word)
+            used += count
+        }
+        return parts.isEmpty ? "暂无" : parts.joined(separator: " ")
+    }
+
+    private func iso(_ date: SolarDate) -> String {
+        String(format: "%04d-%02d-%02d", date.year, date.month, date.day)
     }
 }
 
@@ -341,7 +411,7 @@ struct MonthPickerSheet: View {
             HStack {
                 Button { year = max(1901, year - 1) } label: { ApkIconView(.rowArrow).rotationEffect(.degrees(180)) }
                 Spacer()
-                Text("\(year) 年").font(.system(size: 17, weight: .medium))
+                Text(String(format: "%d 年", year)).font(.system(size: 17, weight: .medium))
                 Spacer()
                 Button { year = min(2100, year + 1) } label: { ApkIconView(.rowArrow) }
             }
