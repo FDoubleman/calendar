@@ -137,6 +137,17 @@ EXTRA_ICONS: list[tuple[str, str]] = [
     ("weather_icon_arrow1", "天气预警胶囊箭头 10dp"),
     ("weather_img_zhezhao", "天气插画底部白色渐变 108dp"),
     ("ic_weather_xh_tip", "生活服务·限行尾号图标"),
+    # 时历养生（日历卡 + 养生页）
+    ("shili_wellness_card_bottom", "时历养生卡底部装饰 345×74"),
+    ("shili_wellness_dial_body", "养生表盘·盘面"),
+    ("shili_wellness_dial_outer", "养生表盘·外圈"),
+    ("shili_wellness_dial_hour", "养生表盘·时针"),
+    ("shili_wellness_dial_minute", "养生表盘·分针"),
+    ("shili_wellness_dial_second", "养生表盘·秒针"),
+    ("shili_wellness_dial_selected", "养生表盘·当前段高亮"),
+    ("shili_wellness_dial_wuxing", "养生表盘·五行环"),
+    ("img_slys_yi", "养生「宜」徽章 27dp"),
+    ("img_slys_ji", "养生「忌」徽章 27dp"),
     ("weather_icon_sound", "天气语音图标"),
     # 天气卡片
     ("weather_img_tem", "40日卡温度图标"),

@@ -10,13 +10,7 @@ struct WellnessScreen: View {
             VStack(spacing: 0) {
                 RedTopBar(height: Metrics.titleBarHeight) {
                     HStack {
-                        Button { dismiss() } label: {
-                            Image(systemName: "arrow.left")
-                                .font(.system(size: 17, weight: .medium))
-                                .foregroundStyle(.white)
-                                .frame(width: 36, height: 36, alignment: .leading)
-                        }
-                        .buttonStyle(.plain)
+                        BackButton { dismiss() }
                         Spacer()
                         Text("时历养生").font(.system(size: 18, weight: .medium)).foregroundStyle(.white)
                         Spacer()
@@ -233,47 +227,100 @@ struct WellnessDialView: View {
 }
 
 /// 日历页的时历养生卡。
+/// 日历首页「时历养生」卡（逐项对齐 Android `WellnessCard` / `view_calendar_shili_wellness_card.xml`）。
+///
+/// 卡高 211.4pt、竖向渐变 `#FFEFD5 → #FFE4C0`、12pt 圆角；底部装饰图 72.9pt；
+/// 表盘 144pt（left 15 / top 52）、时辰胶囊（left 179 / top 52、28pt 高、圆角 15）、
+/// 宜/忌两行（left 177 / top 95.4，徽章 27pt + 5pt 圆点 + 15pt 文案）。
 struct WellnessCard: View {
     private var shichen: ShichenNow { .current() }
     private var period: WellnessPeriod { WellnessData.period(for: shichen) }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack {
-                Text("时历养生").font(.system(size: 17, weight: .bold)).foregroundStyle(AppColor.textPrimary)
-                Spacer()
-                Text("查看详情 ›").font(.system(size: 12)).foregroundStyle(AppColor.textTertiary)
+        ZStack(alignment: .topLeading) {
+            LinearGradient(colors: [Color(hex: 0xFFEFD5), Color(hex: 0xFFE4C0)],
+                           startPoint: .top, endPoint: .bottom)
+
+            Image("shili_wellness_card_bottom")
+                .resizable()
+                .interpolation(.high)
+                .aspectRatio(contentMode: .fill)
+                .frame(maxWidth: .infinity)
+                .frame(height: 72.9)
+                .clipped()
+                .frame(maxHeight: .infinity, alignment: .bottom)
+
+            Text("时历养生")
+                .font(.system(size: 18, weight: .bold))
+                .foregroundStyle(Color(hex: 0x222222))
+                .padding(.leading, 12)
+                .padding(.top, 12)
+                .frame(height: 25, alignment: .center)
+
+            HStack(spacing: 1) {
+                Text("查看详情").font(.system(size: 14)).foregroundStyle(Color(hex: 0x222222))
+                Image("ic_home_card_more_gray")
+                    .renderingMode(.template)
+                    .resizable()
+                    .frame(width: 11, height: 11)
+                    .foregroundStyle(Color(hex: 0x222222))
             }
-            HStack(spacing: 12) {
-                ZStack {
-                    Image("wellness_dial_outer").resizable().frame(width: 104, height: 104)
-                    Image("wellness_dial_body").resizable().frame(width: 96, height: 96)
-                    Image("wellness_dial_wuxing").resizable().frame(width: 50, height: 50)
-                }
-                VStack(alignment: .leading, spacing: 5) {
-                    Text("\(shichen.name) \(period.start)点-\(period.end)点")
-                        .font(.system(size: 15, weight: .bold))
-                        .foregroundStyle(Color(hex: 0xA1301F))
-                    ForEach(period.yi, id: \.self) { item in
-                        HStack(spacing: 6) {
-                            Circle().fill(Color(hex: 0x09924D)).frame(width: 4, height: 4)
-                            Text(item).font(.system(size: 12)).foregroundStyle(AppColor.textPrimary)
-                        }
-                    }
-                    ForEach(period.ji, id: \.self) { item in
-                        HStack(spacing: 6) {
-                            Circle().fill(Color(hex: 0xC81F16)).frame(width: 4, height: 4)
-                            Text(item).font(.system(size: 12)).foregroundStyle(AppColor.textPrimary)
-                        }
-                    }
-                }
-                Spacer(minLength: 0)
+            .opacity(0.5)
+            .frame(maxWidth: .infinity, alignment: .trailing)
+            .padding(.trailing, 10)
+            .offset(y: 2.6)
+            .frame(height: 44, alignment: .center)
+
+            WellnessDialView(date: Date())
+                .frame(width: 144, height: 144)
+                .offset(x: 15, y: 52)
+
+            Text("\(shichen.name) \(period.range)")
+                .font(.system(size: 16, weight: .bold))
+                .foregroundStyle(Color(hex: 0xA1301F))
+                .lineLimit(1)
+                .frame(maxWidth: .infinity, alignment: .center)
+                .frame(height: 28)
+                .background(Color(hex: 0xA1301F).opacity(0.08))
+                .clipShape(RoundedRectangle(cornerRadius: 15, style: .continuous))
+                .padding(.leading, 179)
+                .padding(.trailing, 12)
+                .offset(y: 52)
+
+            VStack(alignment: .leading, spacing: 16.6) {
+                wellnessItems(badge: "img_slys_yi", dot: Color(hex: 0x09924D), items: period.yi)
+                wellnessItems(badge: "img_slys_ji", dot: Color(hex: 0xC81F16), items: period.ji)
             }
+            .padding(.leading, 177)
+            .padding(.trailing, 12)
+            .offset(y: 95.4)
         }
-        .padding(14)
-        .background(Color(hex: 0xFFF8EF))
-        .clipShape(RoundedRectangle(cornerRadius: Metrics.cardRadius, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: Metrics.cardRadius, style: .continuous).stroke(Color(hex: 0xF0DFC9), lineWidth: 1))
+        .frame(maxWidth: .infinity)
+        .frame(height: 211.4)
+        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+    }
+
+    private func wellnessItems(badge: String, dot: Color, items: [String]) -> some View {
+        HStack(alignment: .center, spacing: 9) {
+            Image(badge)
+                .resizable()
+                .interpolation(.high)
+                .aspectRatio(contentMode: .fit)
+                .frame(width: 27, height: 27)
+            VStack(alignment: .leading, spacing: 2) {
+                ForEach(Array(items.prefix(2).enumerated()), id: \.offset) { _, item in
+                    HStack(spacing: 7) {
+                        Circle().fill(dot).frame(width: 5, height: 5)
+                        Text(item)
+                            .font(.system(size: 15))
+                            .foregroundStyle(Color(hex: 0x53140A))
+                            .lineLimit(1)
+                    }
+                    .frame(height: 17.7)
+                }
+            }
+            Spacer(minLength: 0)
+        }
     }
 }
 

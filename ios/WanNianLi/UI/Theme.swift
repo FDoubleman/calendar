@@ -44,6 +44,32 @@ extension Color {
     }
 }
 
+/// 全局统一的返回按钮：直接使用 APK `icon_back.png`（30dp），点击区 46pt。
+///
+/// 之前各页面混用 `‹` 文字、SF Symbol `chevron.left` 与 `arrow.left`，字号/线宽/视觉大小都不一致；
+/// 这里收敛成一个组件，所有二级页与弹层一律使用它。
+struct BackButton: View {
+    var size: CGFloat = 30
+    var tint: Color = .white
+    var action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image("icon_back")
+                .renderingMode(.template)
+                .resizable()
+                .interpolation(.high)
+                .aspectRatio(contentMode: .fit)
+                .frame(width: size, height: size)
+                .foregroundStyle(tint)
+                .frame(width: 46, height: 46)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("返回")
+    }
+}
+
 /// 二级页统一红顶栏（对应 Android `AppDimen.TitleBarHeight` 的 46dp 导航条）。
 ///
 /// Android 所有二级页都是同一条：红底 46dp、左侧 40dp 圆形返回「‹」、居中 16sp Medium 标题、
@@ -62,15 +88,7 @@ struct AndroidNavBar<Action: View>: View {
                     .lineLimit(1)
                     .padding(.horizontal, 44)
                 HStack(spacing: 0) {
-                    Button(action: onBack) {
-                        Text("‹")
-                            .font(.system(size: 20))
-                            .foregroundStyle(.white)
-                            .frame(width: 40, height: 40)
-                            .contentShape(Circle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("返回")
+                    BackButton(action: onBack)
                     Spacer(minLength: 0)
                     action
                         .frame(width: 40, height: 40)

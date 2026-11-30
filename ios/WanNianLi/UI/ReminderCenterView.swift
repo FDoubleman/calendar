@@ -73,14 +73,7 @@ struct ReminderCenterView: View {
                     .foregroundStyle(.white)
                     .offset(x: 2, y: -0.86)
                 HStack {
-                    Button { dismiss() } label: {
-                        Image(systemName: "chevron.left")
-                            .font(.system(size: 18, weight: .medium))
-                            .foregroundStyle(.white)
-                            .frame(width: 40, height: 40)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
+                    BackButton { dismiss() }
                     Spacer()
                     Text("编辑")
                         .font(.system(size: 16))

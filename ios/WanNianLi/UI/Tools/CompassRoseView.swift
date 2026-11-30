@@ -29,20 +29,24 @@ struct CompassRoseView: View {
                     .font(.system(size: 12)).foregroundStyle(AppColor.textSecondary)
 
                 ZStack {
-                    Circle().stroke(AppColor.warmCardBorder, lineWidth: 3)
-                    Circle().stroke(AppColor.warmCardBorder, lineWidth: 1).padding(28)
-                    ForEach(0..<72, id: \.self) { i in
+                    // 表盘层（刻度 + 指针）随磁力计旋转；中心文字不旋转，否则会跟着倒转。
+                    ZStack {
+                        Circle().stroke(AppColor.warmCardBorder, lineWidth: 3)
+                        Circle().stroke(AppColor.warmCardBorder, lineWidth: 1).padding(28)
+                        ForEach(0..<72, id: \.self) { i in
+                            Rectangle()
+                                .fill(i % 6 == 0 ? AppColor.accent.opacity(0.55) : AppColor.warmCardBorder)
+                                .frame(width: i % 6 == 0 ? 2 : 1, height: i % 6 == 0 ? 12 : 7)
+                                .offset(y: -128)
+                                .rotationEffect(.degrees(Double(i) * 5))
+                        }
                         Rectangle()
-                            .fill(i % 6 == 0 ? AppColor.accent.opacity(0.55) : AppColor.warmCardBorder)
-                            .frame(width: i % 6 == 0 ? 2 : 1, height: i % 6 == 0 ? 12 : 7)
-                            .offset(y: -128)
-                            .rotationEffect(.degrees(Double(i) * 5))
+                            .fill(AppColor.accent)
+                            .frame(width: 4, height: 96)
+                            .offset(y: -26)
+                        Circle().fill(AppColor.accent).frame(width: 10, height: 10)
                     }
-                    Rectangle()
-                        .fill(AppColor.accent)
-                        .frame(width: 4, height: 96)
-                        .offset(y: -26)
-                    Circle().fill(AppColor.accent).frame(width: 10, height: 10)
+                    .rotationEffect(.degrees(-heading.degrees))
 
                     VStack(spacing: 2) {
                         Text("\(Int(heading.degrees))°")
@@ -55,7 +59,6 @@ struct CompassRoseView: View {
                     .offset(y: 60)
                 }
                 .frame(width: 290, height: 290)
-                .rotationEffect(.degrees(-heading.degrees))
 
                 HStack {
                     dirItem("财神", detail.directions.caiShen)

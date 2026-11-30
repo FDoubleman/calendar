@@ -28,7 +28,11 @@ final class WeatherViewModel: ObservableObject {
             state.city = city
             state.cities = store.cities
         }
-        if !force, state.data != nil, state.data?.city.id == state.city.id { return }
+        if !force, let cached = state.data, cached.city.id == state.city.id {
+            // 命中缓存也要把快照发布给日历三小卡（否则冷启动首屏天气卡是「—°」）。
+            WeatherCache.shared.put(WeatherSnapshot(now: cached.now, city: cached.city))
+            return
+        }
         loading = true
         error = nil
         do {
@@ -258,7 +262,7 @@ struct WeatherScreen: View {
                     )
 
                     VStack(spacing: 10) {
-                        hourlyCard(data.hourly, air: data.air)
+                        WeatherHourlyCard(snapshot: data)
                         daily15Card(data)
                         WeatherFortyDayCard(trend: data.trend40) { showVip = true }
                         WeatherSeniorCard { showVip = true }
@@ -324,156 +328,6 @@ struct WeatherScreen: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-    }
-
-    // MARK: - 24 小时
-
-    private func hourlyCard(_ hourly: [WeatherHourly], air: WeatherAir?) -> some View {
-        let maxTemp = hourly.map(\.temp).max() ?? 0
-        let minTemp = hourly.map(\.temp).min() ?? 0
-        let itemWidth: CGFloat = 64
-        let chartHeight: CGFloat = 158
-        return VStack(alignment: .leading, spacing: 3) {
-            Text("24小时预报")
-                .font(.system(size: 18, weight: .bold))
-                .foregroundStyle(AppColor.textPrimary)
-                .padding(.horizontal, 12)
-                .padding(.top, 12)
-
-            HStack(alignment: .top, spacing: 0) {
-                VStack(alignment: .leading, spacing: 0) {
-                    Text("\(maxTemp)°").font(.system(size: 13)).foregroundStyle(Color(hex: 0x333333))
-                    Spacer().frame(height: 52)
-                    Text("\(minTemp)°").font(.system(size: 13)).foregroundStyle(Color(hex: 0x333333))
-                }
-                .frame(width: 44, height: chartHeight, alignment: .topLeading)
-                .padding(.leading, 10)
-                .padding(.top, 2)
-
-                ScrollView(.horizontal, showsIndicators: false) {
-                    ZStack(alignment: .topLeading) {
-                        Canvas { context, size in
-                            let colW = itemWidth
-                            let top: CGFloat = 36
-                            let bottom: CGFloat = 88
-                            let span = max(maxTemp - minTemp, 1)
-                            func y(_ temp: Int) -> CGFloat {
-                                bottom - CGFloat(temp - minTemp) / CGFloat(span) * (bottom - top)
-                            }
-                            let points = hourly.enumerated().map { i, item in
-                                CGPoint(x: (CGFloat(i) + 0.5) * colW, y: y(item.temp))
-                            }
-                            guard let first = points.first, let last = points.last else { return }
-
-                            var area = Path()
-                            area.move(to: CGPoint(x: first.x, y: bottom))
-                            for p in points { area.addLine(to: p) }
-                            area.addLine(to: CGPoint(x: last.x, y: bottom))
-                            area.closeSubpath()
-                            context.fill(area, with: .linearGradient(
-                                Gradient(colors: [Color(hex: 0x4FB6F7).opacity(0.20), Color(hex: 0x4FB6F7).opacity(0.0)]),
-                                startPoint: CGPoint(x: 0, y: top),
-                                endPoint: CGPoint(x: 0, y: bottom)
-                            ))
-
-                            var line = Path()
-                            line.move(to: first)
-                            for i in 1..<points.count {
-                                let prev = points[i - 1]
-                                let cur = points[i]
-                                let midX = (prev.x + cur.x) / 2
-                                line.addQuadCurve(to: CGPoint(x: midX, y: (prev.y + cur.y) / 2),
-                                                  control: prev)
-                                line.addLine(to: cur)
-                            }
-                            context.stroke(line, with: .color(Color(hex: 0x4FB6F7)), lineWidth: 2)
-                            context.fill(Path(ellipseIn: CGRect(x: first.x - 4, y: first.y - 4, width: 8, height: 8)),
-                                         with: .color(.white))
-                            context.fill(Path(ellipseIn: CGRect(x: first.x - 2.5, y: first.y - 2.5, width: 5, height: 5)),
-                                         with: .color(Color(hex: 0x4FB6F7)))
-                        }
-                        .frame(width: itemWidth * CGFloat(hourly.count), height: chartHeight)
-
-                        Text("\(hourly.first?.hour ?? 0)点 \(hourly.first?.temp ?? 0)°\(hourly.first?.text ?? "")")
-                            .font(.system(size: 12))
-                            .foregroundStyle(.white)
-                            .padding(.horizontal, 9)
-                            .padding(.vertical, 5)
-                            .background(Color(hex: 0x4FB6F7))
-                            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-                            .offset(x: 4, y: 2)
-
-                        ForEach(Array(hourly.enumerated()), id: \.offset) { index, item in
-                            if index % 2 == 0 {
-                                WeatherIconView(code: item.icon,
-                                                night: item.hour >= 19 || item.hour <= 6,
-                                                size: 20)
-                                    .offset(x: itemWidth * CGFloat(index) + 18, y: 92)
-                                Text(String(format: "%02d:00", item.hour))
-                                    .font(.system(size: 11))
-                                    .foregroundStyle(Color(hex: 0x555555))
-                                    .offset(x: itemWidth * CGFloat(index) + 8, y: 138)
-                            }
-                        }
-                    }
-                    .frame(width: itemWidth * CGFloat(hourly.count), height: chartHeight)
-                }
-            }
-
-            // 空气状态轴：逐小时 AQI（彩云下发；无数据时回退当前 AQI 单色带）
-            HStack(alignment: .center, spacing: 6) {
-                VStack(alignment: .leading, spacing: 0) {
-                    Text("空气").font(.system(size: 10)).foregroundStyle(AppColor.textSecondary)
-                    Text(hourly.first?.aqiCategory ?? air?.shortLabel ?? "")
-                        .font(.system(size: 10))
-                        .foregroundStyle(aqiColor(level: aqiLevelOf(hourly.first?.aqi ?? air?.aqi ?? -1)))
-                        .lineLimit(1)
-                }
-                .frame(width: 40, alignment: .leading)
-
-                GeometryReader { geo in
-                    let colW = geo.size.width / CGFloat(max(hourly.count, 1))
-                    HStack(spacing: 2) {
-                        ForEach(Array(hourly.enumerated()), id: \.offset) { index, item in
-                            RoundedRectangle(cornerRadius: 3, style: .continuous)
-                                .fill(aqiColor(level: aqiLevelOf(item.aqi >= 0 ? item.aqi : (air?.aqi ?? -1)))
-                                    .opacity(index == 0 ? 1 : 0.4))
-                                .frame(width: max(colW - 2, 1), height: 10)
-                        }
-                    }
-                }
-                .frame(height: 10)
-            }
-            .padding(.horizontal, 12)
-            .padding(.top, 10)
-
-            // 风力状态轴：按逐小时风力等级分段（相邻同值合并为一段）
-            HStack(alignment: .center, spacing: 6) {
-                Text("风力").font(.system(size: 10)).foregroundStyle(AppColor.textSecondary)
-                    .frame(width: 26, alignment: .leading)
-                Text("\(hourly.first?.windLevel ?? 0)级")
-                    .font(.system(size: 10))
-                    .foregroundStyle(AppColor.textSecondary)
-                    .frame(width: 24, alignment: .leading)
-                GeometryReader { geo in
-                    let colW = geo.size.width / CGFloat(max(hourly.count, 1))
-                    HStack(spacing: 2) {
-                        ForEach(Array(hourly.enumerated()), id: \.offset) { index, item in
-                            RoundedRectangle(cornerRadius: 3, style: .continuous)
-                                .fill(Color(hex: 0x4FB6F7))
-                                .opacity(index == 0 ? 1 : 0.35)
-                                .frame(width: max(colW - 2, 1), height: 10)
-                        }
-                    }
-                }
-                .frame(height: 10)
-            }
-            .padding(.horizontal, 12)
-            .padding(.top, 8)
-            .padding(.bottom, 12)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .cardStyle()
     }
 
     // MARK: - 15 日

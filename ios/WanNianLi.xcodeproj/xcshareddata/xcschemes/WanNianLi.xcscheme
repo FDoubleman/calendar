@@ -14,7 +14,7 @@
             buildForAnalyzing = "YES">
             <BuildableReference
                BuildableIdentifier = "primary"
-               BlueprintIdentifier = "FAF09A9D8B96552A260F64C9"
+               BlueprintIdentifier = "11F260CAA800143383FC4A59"
                BuildableName = "WanNianLi.app"
                BlueprintName = "WanNianLi"
                ReferencedContainer = "container:WanNianLi.xcodeproj">
@@ -30,7 +30,7 @@
       <MacroExpansion>
          <BuildableReference
             BuildableIdentifier = "primary"
-            BlueprintIdentifier = "FAF09A9D8B96552A260F64C9"
+            BlueprintIdentifier = "11F260CAA800143383FC4A59"
             BuildableName = "WanNianLi.app"
             BlueprintName = "WanNianLi"
             ReferencedContainer = "container:WanNianLi.xcodeproj">
@@ -41,7 +41,7 @@
             skipped = "NO">
             <BuildableReference
                BuildableIdentifier = "primary"
-               BlueprintIdentifier = "5E8C0015288357323804D2D2"
+               BlueprintIdentifier = "9AAF504312150E665FF0724C"
                BuildableName = "WanNianLiTests.xctest"
                BlueprintName = "WanNianLiTests"
                ReferencedContainer = "container:WanNianLi.xcodeproj">
@@ -51,7 +51,7 @@
             skipped = "NO">
             <BuildableReference
                BuildableIdentifier = "primary"
-               BlueprintIdentifier = "1DFDB79C6CD34A5E50EC2C20"
+               BlueprintIdentifier = "AEC51F6F8F6842C2973E21D9"
                BuildableName = "WanNianLiUITests.xctest"
                BlueprintName = "WanNianLiUITests"
                ReferencedContainer = "container:WanNianLi.xcodeproj">
@@ -73,7 +73,7 @@
          runnableDebuggingMode = "0">
          <BuildableReference
             BuildableIdentifier = "primary"
-            BlueprintIdentifier = "FAF09A9D8B96552A260F64C9"
+            BlueprintIdentifier = "11F260CAA800143383FC4A59"
             BuildableName = "WanNianLi.app"
             BlueprintName = "WanNianLi"
             ReferencedContainer = "container:WanNianLi.xcodeproj">
@@ -90,7 +90,7 @@
          runnableDebuggingMode = "0">
          <BuildableReference
             BuildableIdentifier = "primary"
-            BlueprintIdentifier = "FAF09A9D8B96552A260F64C9"
+            BlueprintIdentifier = "11F260CAA800143383FC4A59"
             BuildableName = "WanNianLi.app"
             BlueprintName = "WanNianLi"
             ReferencedContainer = "container:WanNianLi.xcodeproj">

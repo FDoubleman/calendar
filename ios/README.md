@@ -16,10 +16,10 @@
 ## 一、已完成
 
 ### 外壳
-- **底部 5 槽**（对齐官方 `main_tab_layout.xml`）：日历 / 黄历 / **听日历** / 天气 / 我的；
-  60pt = 10pt 透明 + 1 物理像素 `#E6E6E6` 线 + 50pt 白底；选中 53×30 红胶囊 + 官方 `tab_button_*` 位图。
-- **中间「听日历」**：官方封面 / 41pt 暂停图标两态；`AVSpeechSynthesizer` 朗读当前选中日期的
-  农历 + 宜 + 忌（对应 Android `TabAudio`）。天气页右上「语音播报」复用同一引擎。
+- **底部 4 槽**：日历 / 黄历 / 天气 / 我的；60pt = 10pt 透明 + 1 物理像素 `#E6E6E6` 线 + 50pt 白底；
+  选中 53×30 红胶囊 + 官方 `tab_button_*` 位图。
+- **语音播报**：天气页右上气泡按钮用 `AVSpeechSynthesizer` 朗读当前天气。
+- **返回按钮统一**：所有二级页使用 APK `icon_back.png`（30pt），见 `UI/Theme.swift` 的 `BackButton`。
 - **四栈路由**（`AppRouter`）：每个 Tab 独立 `NavigationPath`，二级页返回后保持 Tab 状态；
   当前栈非空时自动隐藏底栏（与 Android 一致）。
 - **跨 Tab 共享日期**（`AppSelection`）：日历选中 11/26 后切黄历，黄历即显示 11/26；黄历翻日也会同步回日历。

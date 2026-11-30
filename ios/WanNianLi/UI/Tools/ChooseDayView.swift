@@ -76,14 +76,7 @@ struct ChooseDayView: View {
                     .foregroundStyle(.white)
                     .lineLimit(1)
                 HStack {
-                    Button { dismiss() } label: {
-                        Image(systemName: "chevron.left")
-                            .font(.system(size: 18, weight: .medium))
-                            .foregroundStyle(.white)
-                            .frame(width: 40, height: 40)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
+                    BackButton { dismiss() }
                     Spacer()
                     ShareLink(item: shareText) {
                         HStack(spacing: 4) {

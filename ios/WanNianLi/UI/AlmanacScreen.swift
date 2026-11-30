@@ -364,67 +364,96 @@ struct AlmanacScreen: View {
                 .minimumScaleFactor(0.85).multilineTextAlignment(.center)
         }
         .frame(maxWidth: .infinity)
+        .frame(height: 58)
+        .frame(maxHeight: .infinity)
     }
 
-    /// 方位区：财神/喜神 | 罗盘 | 福神/阳贵（对齐官方 layout_compass 三列）。
+    /// 方位区：财神/喜神 | 罗盘图 | 福神/阳贵（对齐 Android `AlmanacOfficialPage` 的 74dp 三列）。
     private func compassSection(_ d: AlmanacDetail) -> some View {
         HStack(spacing: 0) {
-            VStack(spacing: 10) {
+            VStack(spacing: 0) {
                 dirItem("财神", d.directions.caiShen)
+                hairline
                 dirItem("喜神", d.directions.xiShen)
             }
-            .frame(maxWidth: .infinity)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+
+            vLine
 
             NavigationLink(value: AppRoute.compass(d.day.date)) {
-                CompassDial()
-                    .frame(width: 118, height: 118)
+                Image("huangli_img_luopan")
+                    .resizable()
+                    .interpolation(.high)
+                    .aspectRatio(contentMode: .fit)
+                    .frame(width: 65, height: 65)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
             .buttonStyle(.plain)
 
-            VStack(spacing: 10) {
+            vLine
+
+            VStack(spacing: 0) {
                 dirItem("福神", d.directions.fuShen)
+                hairline
                 dirItem("阳贵", d.directions.yangGui)
             }
-            .frame(maxWidth: .infinity)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
+        .frame(height: 74)
     }
 
     private func dirItem(_ name: String, _ value: String) -> some View {
         HStack(spacing: 5) {
-            Text(name).font(.system(size: 12)).foregroundStyle(AppColor.textSecondary)
+            Text(name).font(.system(size: 12)).foregroundStyle(Color(hex: 0xC28237))
             Text(value).font(.system(size: 13, weight: .medium)).foregroundStyle(AppColor.accentSoft)
         }
-        .frame(maxWidth: .infinity)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
-    /// 三列明细：胎神+吉神宜趋 | 彭祖百忌 | 建除十二神+凶神宜忌。
+    private var hairline: some View {
+        Rectangle().fill(AppColor.divider).frame(height: 0.5)
+    }
+
+    /// 三列明细：胎神+吉神宜趋 | 彭祖百忌 | 建除十二神+凶神宜忌（Android 163dp，列内 59/104 配比）。
     private func detailColumns(_ d: AlmanacDetail) -> some View {
         HStack(alignment: .top, spacing: 0) {
-            VStack(spacing: 10) {
-                detailBlock("今日胎神", d.taiShen)
-                detailBlock("吉神宜趋", d.jiShen.joined(separator: " "))
+            VStack(spacing: 0) {
+                detailBlock("今日胎神", d.taiShen, lines: 1)
+                    .frame(maxHeight: .infinity)
+                hairline
+                detailBlock("吉神宜趋", d.jiShen.joined(separator: " "), lines: 2)
+                    .frame(maxHeight: .infinity)
             }
             .frame(maxWidth: .infinity)
-            vLine
-            VStack(spacing: 10) {
-                detailBlock("彭祖百忌", d.pengZu.split(separator: " ").joined(separator: "\n"))
+            vLineFull
+            VStack(spacing: 0) {
+                detailBlock("彭祖百忌", d.pengZu.split(separator: " ").joined(separator: "\n"), lines: 4)
+                    .frame(maxHeight: .infinity)
             }
             .frame(maxWidth: .infinity)
-            vLine
-            VStack(spacing: 10) {
-                detailBlock("建除十二神", d.jianChuDay)
-                detailBlock("凶神宜忌", d.xiongShen.joined(separator: " "))
+            vLineFull
+            VStack(spacing: 0) {
+                detailBlock("建除十二神", d.jianChuDay, lines: 1)
+                    .frame(maxHeight: .infinity)
+                hairline
+                detailBlock("凶神宜忌", d.xiongShen.joined(separator: " "), lines: 2)
+                    .frame(maxHeight: .infinity)
             }
             .frame(maxWidth: .infinity)
         }
-        .padding(.vertical, 2)
+        .frame(height: 163)
+        .padding(.top, 0.71)
     }
 
     private var vLine: some View {
-        Rectangle().fill(AppColor.divider).frame(width: 0.6, height: 88)
+        Rectangle().fill(AppColor.divider).frame(width: 0.5).frame(maxHeight: .infinity)
     }
 
-    private func detailBlock(_ title: String, _ value: String) -> some View {
+    private var vLineFull: some View {
+        Rectangle().fill(AppColor.divider).frame(width: 0.5)
+    }
+
+    private func detailBlock(_ title: String, _ value: String, lines: Int = 1) -> some View {
         VStack(spacing: 4) {
             Text(title).font(.system(size: 12)).foregroundStyle(AppColor.accent)
             Text(value)
@@ -432,7 +461,9 @@ struct AlmanacScreen: View {
                 .foregroundStyle(AppColor.textPrimary)
                 .multilineTextAlignment(.center)
                 .lineSpacing(4)
+                .lineLimit(lines)
         }
+        .frame(maxWidth: .infinity)
         .padding(.horizontal, 4)
     }
 

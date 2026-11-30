@@ -447,9 +447,11 @@ final class WeatherClient {
             let indexes = hour["indexes"] as? [[String: Any]] ?? []
             let index = indexes.first { $0["code"] as? String == "cn-mee" } ?? indexes.first
             guard let aqiValue = (index?["aqi"] as? Int), aqiValue >= 0 else { continue }
+            // 和风逐小时空气在无数据时会给 "N/A"，按空处理，交给上层按 AQI 值推导等级。
+            let rawCategory = index?["category"] as? String ?? ""
+            let category = (rawCategory == "N/A" || rawCategory.isEmpty) ? "" : rawCategory
             result[hourValue] = WeatherAir(
-                aqi: aqiValue,
-                category: index?["category"] as? String ?? "",
+                aqi: aqiValue, category: category,
                 pm25: -1, pm10: -1, primary: ""
             )
         }

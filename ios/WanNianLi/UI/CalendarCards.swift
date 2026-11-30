@@ -190,6 +190,8 @@ struct SlidingAlmanacSummaryCard: View {
 struct MiniCardsRow: View {
     let date: SolarDate
     @Binding var selection: Int
+    /// 由日历页注入，用于「时辰卡 → 时历养生卡」定位（对应 Android `wellnessRequester.bringIntoView()`）。
+    var scrollProxy: ScrollViewProxy? = nil
     @ObservedObject private var weather = WeatherCache.shared
 
     private var shichen: ShichenNow { ShichenNow.current() }
@@ -218,7 +220,13 @@ struct MiniCardsRow: View {
                 .padding(.leading, 5)
                 .frame(maxWidth: .infinity, alignment: .leading)
 
-                Button { selection = 3 } label: {
+                // 官方 `ShichenMiniCard(onClick = onWellness)`：点当前时辰 → 定位到时历养生卡，
+                // 不是切「我的」Tab（此前误写成 selection = 3）。
+                Button {
+                    withAnimation(.easeOut(duration: 0.25)) {
+                        scrollProxy?.scrollTo("calendar.wellness", anchor: .center)
+                    }
+                } label: {
                     functionCard(title: shichen.action) {
                         // 官方为「时辰书法 + 红色小方角标」（实测书法 ink 153×75px≈43.7×21.4dp，
                         // 角标 23×27px≈6.6×7.7dp、红 #BA0C09、白字，垂直贴书法下沿）。

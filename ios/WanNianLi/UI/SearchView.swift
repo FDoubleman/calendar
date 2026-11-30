@@ -48,14 +48,7 @@ struct SearchView: View {
 
     private var searchBar: some View {
         HStack(spacing: 0) {
-            Button { dismiss() } label: {
-                Image(systemName: "chevron.left")
-                    .font(.system(size: 18, weight: .medium))
-                    .foregroundStyle(Color(hex: 0x222222))
-                    .frame(width: 40, height: 40)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
+            BackButton(tint: Color(hex: 0x222222)) { dismiss() }
 
             HStack(spacing: 6) {
                 Image(systemName: "magnifyingglass")

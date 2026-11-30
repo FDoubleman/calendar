@@ -158,13 +158,14 @@ struct CalendarScreen: View {
                                 }
                                 .buttonStyle(.plain)
                                 Spacer().frame(height: 2)
-                                MiniCardsRow(date: selectedDate, selection: $selection)
+                                MiniCardsRow(date: selectedDate, selection: $selection, scrollProxy: proxy)
                                 ToolsGrid()
                                 Spacer().frame(height: 10)
                                 NavigationLink(value: AppRoute.wellness) {
                                     WellnessCard()
                                 }
                                 .buttonStyle(.plain)
+                                .id("calendar.wellness")
                                 Spacer().frame(height: 10)
                                 UpcomingFestivalsCard(date: selectedDate)
                             }

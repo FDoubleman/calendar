@@ -12,13 +12,7 @@ struct DayOverviewView: View {
         VStack(spacing: 0) {
             RedTopBar(height: Metrics.titleBarHeight) {
                 HStack {
-                    Button { dismiss() } label: {
-                        Image(systemName: "arrow.left")
-                            .font(.system(size: 17, weight: .medium))
-                            .foregroundStyle(.white)
-                            .frame(width: 36, height: 36, alignment: .leading)
-                    }
-                    .buttonStyle(.plain)
+                    BackButton { dismiss() }
                     Spacer()
                     Text("今日一览").font(.system(size: 18, weight: .medium)).foregroundStyle(.white)
                     Spacer()

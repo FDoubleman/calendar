@@ -136,7 +136,6 @@ struct RootView: View {
 struct AppTabBar: View {
     @Binding var selection: Int
     @Environment(\.displayScale) private var displayScale
-    @ObservedObject private var audio = TabAudio.shared
 
     private let items: [(index: Int, normal: String, selected: String, label: String)] = [
         (0, "tab_button_calendar", "tab_button_calendar_selected", "日历"),
@@ -183,7 +182,6 @@ struct AppTabBar: View {
             HStack(spacing: 0) {
                 tabSlot(items[0])
                 tabSlot(items[1])
-                audioSlot
                 tabSlot(items[2])
                 tabSlot(items[3])
             }
@@ -218,34 +216,4 @@ struct AppTabBar: View {
         .accessibilityIdentifier("tab.\(item.index)")
     }
 
-    private var audioSlot: some View {
-        Button {
-            TabAudio.shared.toggle(TabAudioText.today(AppSelection.shared.date))
-        } label: {
-            VStack {
-                Spacer()
-                if audio.playing {
-                    Image("ic_tabbar_btn_pause")
-                        .resizable()
-                        .interpolation(.high)
-                        .aspectRatio(contentMode: .fit)
-                        .frame(width: 41, height: 41)
-                        .padding(.bottom, 5)
-                } else {
-                    Image("tab_audio_cover")
-                        .resizable()
-                        .interpolation(.high)
-                        .aspectRatio(contentMode: .fit)
-                        .frame(width: 36, height: 36)
-                        .clipShape(Circle())
-                        .padding(.bottom, 7)
-                }
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(audio.playing ? "暂停听日历" : "听日历")
-        .accessibilityIdentifier("tab.audio")
-    }
 }

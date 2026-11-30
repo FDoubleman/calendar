@@ -47,14 +47,7 @@ struct FestivalListView: View {
                     .font(.system(size: 20))
                     .foregroundStyle(.white)
                 HStack {
-                    Button { dismiss() } label: {
-                        Image(systemName: "chevron.left")
-                            .font(.system(size: 18, weight: .medium))
-                            .foregroundStyle(.white)
-                            .frame(width: 46, height: 46)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
+                    BackButton { dismiss() }
                     Spacer()
                 }
             }

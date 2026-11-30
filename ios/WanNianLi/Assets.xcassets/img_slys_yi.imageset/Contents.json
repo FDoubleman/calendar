@@ -1,0 +1,13 @@
+{
+  "images": [
+    {
+      "filename": "img_slys_yi.png",
+      "idiom": "universal",
+      "scale": "3x"
+    }
+  ],
+  "info": {
+    "author": "xcode",
+    "version": 1
+  }
+}
