@@ -28,6 +28,7 @@ struct WeatherDaily: Identifiable, Hashable {
     let textDay: String
     let iconDay: String
     let textNight: String
+    let iconNight: String
     let windDir: String
     let windScale: String
     let sunrise: String
@@ -37,6 +38,31 @@ struct WeatherDaily: Identifiable, Hashable {
     let moonPhase: String
     let uvIndex: Int
     let humidity: Int
+    /// 降水量（mm），生活提示/异常统计用。
+    var precip: Double = 0
+    var windDirNight: String = ""
+    var windScaleNight: String = ""
+    /// 当天 AQI（和风 `air/5d` 补前 5 天；-1 表示无数据，徽标隐藏）。
+    var aqi: Int = -1
+
+    var aqiLevel: Int {
+        guard aqi >= 0 else { return -1 }
+        switch aqi {
+        case ...50: return 0
+        case ...100: return 1
+        case ...150: return 2
+        case ...200: return 3
+        case ...300: return 4
+        default: return 5
+        }
+    }
+
+    /// 原版徽标短名称：优/良/轻度/中度/重度/严重。
+    var aqiLabel: String {
+        let labels = ["优", "良", "轻度", "中度", "重度", "严重"]
+        guard aqiLevel >= 0, aqiLevel < labels.count else { return "" }
+        return labels[aqiLevel]
+    }
 }
 
 struct WeatherIndex: Identifiable, Hashable {
@@ -44,6 +70,8 @@ struct WeatherIndex: Identifiable, Hashable {
     let type: Int
     let name: String
     let category: String
+    var text: String = ""
+    var level: String = ""
 }
 
 struct WeatherAir: Hashable {
@@ -51,6 +79,7 @@ struct WeatherAir: Hashable {
     let category: String
     let pm25: Int
     let pm10: Int
+    let primary: String
     var level: Int {
         switch aqi {
         case ..<51: return 0
@@ -67,6 +96,9 @@ struct WeatherWarning: Identifiable, Hashable {
     let id = UUID()
     let title: String
     let text: String
+    var typeName: String = ""
+    var level: String = ""
+    var severity: String = ""
 }
 
 struct WeatherFull {
@@ -79,6 +111,16 @@ struct WeatherFull {
     let warnings: [WeatherWarning]
     /// 未来 30 日（趋势卡）。
     let daily30: [WeatherDaily]
+    /// 昨天实况（15 日卡首列「昨天」；原版 forecast15 首条是昨天）。
+    var yesterday: WeatherDaily?
+    /// 穿衣 / 雨具两条生活提示。
+    var lifeTips: [LifeIndexItem] = []
+    /// 生活服务 16 项。
+    var lifeIndexes: [LifeIndexItem] = []
+    /// 未来 40 日趋势摘要（用 30 日预报推导）。
+    var trend40: FortyDayTrend?
+    var moreIndexUrl: String = ""
+    var updateTime: Date = Date()
 }
 
 enum WeatherIconMap {
@@ -146,25 +188,48 @@ final class WeatherClient {
     }
 
     func load(city: WeatherCity) async throws -> WeatherFull {
+        let historyDate: String = {
+            let d = SolarDate.today.plusDays(-1)
+            return String(format: "%04d%02d%02d", d.year, d.month, d.day)
+        }()
         async let nowJson = get("/v7/weather/now", ["location": city.id])
         async let hourlyJson = get("/v7/weather/24h", ["location": city.id])
         async let dailyJson = get("/v7/weather/15d", ["location": city.id])
         async let daily30Json = try? get("/v7/weather/30d", ["location": city.id])
         async let indicesJson = get("/v7/indices/1d", ["location": city.id, "type": "0"])
         async let airJson = try? get("/v7/air/now", ["location": city.id])
+        async let airDailyJson = try? get("/v7/air/5d", ["location": city.id])
         async let warnJson = try? get("/v7/warning/now", ["location": city.id])
+        async let historyJson = try? get("/v7/historical/weather", ["location": city.id, "date": historyDate])
 
         let now = parseNow(try await nowJson)
         let hourly = parseHourly(try await hourlyJson)
-        let daily = parseDaily(try await dailyJson)
-        let daily30 = (try await daily30Json).map(parseDaily) ?? []
+        let aqiByDate = parseAirDaily((try await airDailyJson) ?? [:])
+        func withAqi(_ list: [WeatherDaily]) -> [WeatherDaily] {
+            guard !aqiByDate.isEmpty else { return list }
+            return list.map { day in
+                guard let aqi = aqiByDate[day.date.description] else { return day }
+                var copy = day
+                copy.aqi = aqi
+                return copy
+            }
+        }
+        let daily = withAqi(parseDaily(try await dailyJson))
+        let rawDaily30 = (try await daily30Json).map(parseDaily) ?? []
+        let daily30 = rawDaily30.isEmpty ? daily : withAqi(rawDaily30)
         let indices = parseIndices(try await indicesJson)
         let air = (try await airJson).flatMap(parseAir)
         let warnings = (try await warnJson).map(parseWarnings) ?? []
+        let yesterday = (try await historyJson).flatMap(parseHistorical)
 
         return WeatherFull(
             city: city, now: now, hourly: hourly, daily: daily, indices: indices,
-            air: air, warnings: warnings, daily30: daily30
+            air: air, warnings: warnings, daily30: daily30,
+            yesterday: yesterday,
+            lifeTips: WeatherFactory.lifeTips(indices: indices, daily: daily, hourly: hourly),
+            lifeIndexes: WeatherFactory.lifeIndexes(from: indices),
+            trend40: FortyDayTrend.derive(from: daily30),
+            updateTime: Date()
         )
     }
 
@@ -206,6 +271,7 @@ final class WeatherClient {
                 textDay: item["textDay"] as? String ?? "",
                 iconDay: item["iconDay"] as? String ?? "",
                 textNight: item["textNight"] as? String ?? "",
+                iconNight: item["iconNight"] as? String ?? "",
                 windDir: item["windDirDay"] as? String ?? "",
                 windScale: item["windScaleDay"] as? String ?? "",
                 sunrise: item["sunrise"] as? String ?? "",
@@ -214,7 +280,10 @@ final class WeatherClient {
                 moonset: item["moonset"] as? String ?? "",
                 moonPhase: item["moonPhase"] as? String ?? "",
                 uvIndex: Int(item["uvIndex"] as? String ?? "") ?? 0,
-                humidity: Int(item["humidity"] as? String ?? "") ?? 0
+                humidity: Int(item["humidity"] as? String ?? "") ?? 0,
+                precip: Double(item["precip"] as? String ?? "") ?? 0,
+                windDirNight: item["windDirNight"] as? String ?? "",
+                windScaleNight: item["windScaleNight"] as? String ?? ""
             )
         }
     }
@@ -225,9 +294,73 @@ final class WeatherClient {
             return WeatherIndex(
                 type: Int(item["type"] as? String ?? "") ?? 0,
                 name: name,
-                category: item["category"] as? String ?? ""
+                category: item["category"] as? String ?? "",
+                text: item["text"] as? String ?? "",
+                level: item["level"] as? String ?? ""
             )
         }
+    }
+
+    private func parseAirDaily(_ json: [String: Any]) -> [String: Int] {
+        guard json["code"] as? String == "200" else { return [:] }
+        var result: [String: Int] = [:]
+        for item in (json["daily"] as? [[String: Any]] ?? []) {
+            guard let fx = item["fxDate"] as? String,
+                  let aqi = Int(item["aqi"] as? String ?? "-1"), aqi >= 0 else { continue }
+            result[fx] = aqi
+        }
+        return result
+    }
+
+    /// 昨天的实况日汇总（`/v7/historical/weather`），用于 15 日卡「昨天」列。
+    private func parseHistorical(_ json: [String: Any]) -> WeatherDaily? {
+        guard json["code"] as? String == "200",
+              let day = json["weatherDaily"] as? [String: Any],
+              let fx = day["date"] as? String else { return nil }
+        let parts = fx.split(separator: "-").compactMap { Int($0) }
+        guard parts.count == 3 else { return nil }
+        let textDay = day["textDay"] as? String ?? ""
+        let textNight = day["textNight"] as? String ?? ""
+        let iconDay = numericIcon(day["iconDay"] as? String) ?? inferIcon(textDay)
+        let iconNight = numericIcon(day["iconNight"] as? String) ?? inferIcon(textNight)
+        return WeatherDaily(
+            date: SolarDate(parts[0], parts[1], parts[2]),
+            tempMax: Int(day["tempMax"] as? String ?? "") ?? 0,
+            tempMin: Int(day["tempMin"] as? String ?? "") ?? 0,
+            textDay: textDay,
+            iconDay: iconDay,
+            textNight: textNight,
+            iconNight: iconNight,
+            windDir: day["windDirDay"] as? String ?? "",
+            windScale: day["windScaleDay"] as? String ?? "",
+            sunrise: day["sunrise"] as? String ?? "",
+            sunset: day["sunset"] as? String ?? "",
+            moonrise: day["moonrise"] as? String ?? "",
+            moonset: day["moonset"] as? String ?? "",
+            moonPhase: day["moonPhase"] as? String ?? "",
+            uvIndex: Int(day["uvIndex"] as? String ?? "") ?? 0,
+            humidity: Int(day["humidity"] as? String ?? "") ?? 0,
+            precip: Double(day["precip"] as? String ?? "") ?? 0,
+            windDirNight: day["windDirNight"] as? String ?? "",
+            windScaleNight: day["windScaleNight"] as? String ?? ""
+        )
+    }
+
+    /// 历史接口在免费套餐下可能返回 `N/A`；只有纯数字才是有效图标码。
+    private func numericIcon(_ raw: String?) -> String? {
+        guard let raw, !raw.isEmpty, raw.allSatisfy(\.isNumber) else { return nil }
+        return raw
+    }
+
+    private func inferIcon(_ text: String) -> String {
+        if text.contains("雷") { return "302" }
+        if text.contains("雪") { return "400" }
+        if text.contains("雨") { return "305" }
+        if text.contains("雾") || text.contains("霾") { return "501" }
+        if text.contains("沙") { return "503" }
+        if text.contains("阴") { return "104" }
+        if text.contains("云") { return "101" }
+        return "100"
     }
 
     private func parseAir(_ json: [String: Any]) -> WeatherAir? {
@@ -236,13 +369,20 @@ final class WeatherClient {
             aqi: Int(now["aqi"] as? String ?? "") ?? -1,
             category: now["category"] as? String ?? "",
             pm25: Int(now["pm2p5"] as? String ?? "") ?? -1,
-            pm10: Int(now["pm10"] as? String ?? "") ?? -1
+            pm10: Int(now["pm10"] as? String ?? "") ?? -1,
+            primary: now["primary"] as? String ?? ""
         )
     }
 
     private func parseWarnings(_ json: [String: Any]) -> [WeatherWarning] {
         (json["warning"] as? [[String: Any]] ?? []).map {
-            WeatherWarning(title: $0["title"] as? String ?? "", text: $0["text"] as? String ?? "")
+            WeatherWarning(
+                title: $0["title"] as? String ?? "",
+                text: $0["text"] as? String ?? "",
+                typeName: $0["typeName"] as? String ?? "",
+                level: $0["level"] as? String ?? "",
+                severity: $0["severity"] as? String ?? ""
+            )
         }
     }
 

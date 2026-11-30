@@ -76,6 +76,7 @@ final class ScheduleStore: ObservableObject {
             list.append(item)
         }
         writeRaw(list)
+        ReminderScheduler.shared.schedule(item)
         if AccountStore.shared.isLoggedIn { await push(item) }
     }
 
@@ -85,6 +86,7 @@ final class ScheduleStore: ObservableObject {
             list[index].deleted = true
             list[index].updatedAt = Int(Date().timeIntervalSince1970 * 1000)
             writeRaw(list)
+            ReminderScheduler.shared.cancel(uid: uid)
         }
         guard let token = AccountStore.shared.token else { return }
         _ = try? await ApiClient.request("DELETE", "/api/v1/schedules/\(uid)", token: token)
@@ -131,6 +133,7 @@ final class ScheduleStore: ObservableObject {
                 }
             }
             writeRaw(Array(merged.values))
+            ReminderScheduler.shared.rescheduleAll()
         } catch {
             syncError = (error as? LocalizedError)?.errorDescription ?? "同步失败"
         }

@@ -4,29 +4,64 @@ import SwiftUI
 final class WeatherViewModel: ObservableObject {
     @Published var state = State()
     @Published var loading = false
+    @Published var locating = false
     @Published var error: String?
 
     struct State {
         var city: WeatherCity = .beijing
         var data: WeatherFull?
+        var cities: [WeatherCity] = [.beijing]
     }
 
+    private let store = WeatherCityStore.shared
+
+    init() {
+        state = State(city: store.current, data: nil, cities: store.cities)
+    }
+
+    /// 拉取天气。`force=false` 且当前城市已有数据时直接复用（与 Android 10 分钟缓存等价）。
     func load(city: WeatherCity? = nil, force: Bool = false) async {
-        if let city { state.city = city }
-        if !force, state.data != nil { return }
+        if let city {
+            store.select(city)
+            state.city = city
+            state.cities = store.cities
+        }
+        if !force, state.data != nil, state.data?.city.id == state.city.id { return }
         loading = true
         error = nil
         do {
             let data = try await WeatherClient.shared.load(city: state.city)
             state.data = data
-            WeatherCache.shared.put(WeatherSnapshot(
-                now: data.now,
-                city: data.city
-            ))
+            state.cities = store.cities
+            WeatherCache.shared.put(WeatherSnapshot(now: data.now, city: data.city))
         } catch {
-            self.error = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
+            self.error = friendly(error)
         }
         loading = false
+    }
+
+    func selectCity(_ city: WeatherCity) async {
+        guard city.id != state.city.id || state.data == nil else { return }
+        store.select(city)
+        state.city = city
+        state.cities = store.cities
+        state.data = nil
+        await load(force: true)
+    }
+
+    func pickNewCity(_ city: WeatherCity) async {
+        store.add(city)
+        await selectCity(city)
+    }
+
+    func removeCity(_ city: WeatherCity) {
+        store.remove(city)
+        state.cities = store.cities
+        if state.city.id != store.current.id {
+            state.city = store.current
+            state.data = nil
+            Task { await load(force: true) }
+        }
     }
 
     func search(_ keyword: String) async -> [WeatherCity] {
@@ -34,49 +69,117 @@ final class WeatherViewModel: ObservableObject {
     }
 
     func locate() async {
-        loading = true
+        locating = true
         error = nil
         do {
             let city = try await LocationProvider.shared.currentCity()
-            await load(city: city, force: true)
+            store.locate(city)
+            state.city = city
+            state.cities = store.cities
+            state.data = nil
+            await load(force: true)
         } catch {
             self.error = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
-            loading = false
         }
+        locating = false
+    }
+
+    private func friendly(_ error: Error) -> String {
+        let raw = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
+        if raw.contains("网络") || raw.contains("timeout") || raw.contains("timed out")
+            || raw.contains("offline") || raw.contains("Internet") {
+            return "网络问题,数据加载失败"
+        }
+        return raw
     }
 }
 
 struct WeatherScreen: View {
     @StateObject private var vm = WeatherViewModel()
-    @State private var showSearch = false
+    @State private var showCities = false
+    @State private var showRain = false
+    @State private var showVip = false
+    @State private var lifeTip: LifeIndexItem?
+    @State private var dayDetail: WeatherDaily?
+
+    private var data: WeatherFull? { vm.state.data }
+    private var night: Bool {
+        guard let data else { return false }
+        return WeatherArt.isNight(now: data.now, day: data.daily.first)
+    }
+    private var anomalies: [WeatherAnomaly] {
+        data.map(WeatherAnomalyBuilder.build) ?? []
+    }
 
     var body: some View {
         VStack(spacing: 0) {
             topBar
+            cityChips
             content
         }
-        .background(AppColor.pageBg)
+        .background(WeatherPalette.page)
         .task { await vm.load() }
-        .sheet(isPresented: $showSearch) {
-            CitySearchSheet { city in
-                showSearch = false
-                Task { await vm.load(city: city, force: true) }
-            }
+        .sheet(isPresented: $showCities) {
+            WeatherCitySheet(
+                cities: vm.state.cities,
+                current: vm.state.city,
+                locating: vm.locating,
+                onLocate: { Task { await vm.locate() } },
+                onSearch: { await vm.search($0) },
+                onPickNew: { city in
+                    showCities = false
+                    Task { await vm.pickNewCity(city) }
+                },
+                onPickSaved: { city in
+                    showCities = false
+                    Task { await vm.selectCity(city) }
+                },
+                onRemove: { vm.removeCity($0) },
+                onDismiss: { showCities = false }
+            )
+        }
+        .sheet(item: $lifeTip) { item in
+            WeatherLifeDetailSheet(item: item)
+                .presentationDetents([.height(360)])
+                .presentationDragIndicator(.visible)
+        }
+        .sheet(item: $dayDetail) { day in
+            WeatherDayDetailSheet(day: day)
+                .presentationDetents([.height(430)])
+                .presentationDragIndicator(.visible)
+        }
+        .sheet(isPresented: $showRain) {
+            WeatherRainDetailSheet(
+                hourly: data?.hourly ?? [],
+                summary: rainCardText(data)
+            )
+            .presentationDetents([.height(330)])
+            .presentationDragIndicator(.visible)
+        }
+        .alert("会员专享", isPresented: $showVip) {
+            Button("知道了", role: .cancel) {}
+        } message: {
+            Text("台风灾害预警、天气周报为官方会员功能。")
         }
     }
+
+    // MARK: - 顶栏
 
     private var topBar: some View {
         RedTopBar(height: Metrics.titleBarHeight) {
             HStack {
-                Button { showSearch = true } label: {
+                Button { showCities = true } label: {
                     HStack(spacing: 4) {
-                        Image(systemName: "location.fill").font(.system(size: 11))
-                        Text(vm.state.city.fullName).font(.system(size: 15, weight: .medium))
-                        ApkIconView(.chevronDown)
+                        Image(systemName: "mappin.and.ellipse").font(.system(size: 11))
+                        Text(vm.state.city.fullName)
+                            .font(.system(size: 15, weight: .medium))
+                            .lineLimit(1)
+                        ApkIconView(.chevronDown, size: 12)
                     }
                     .foregroundStyle(.white)
                 }
                 .buttonStyle(.plain)
+                .accessibilityIdentifier("weather.city")
 
                 Spacer()
 
@@ -88,7 +191,7 @@ struct WeatherScreen: View {
                 } label: {
                     HStack(spacing: 3) {
                         Image(systemName: "location.fill").font(.system(size: 10))
-                        Text("定位").font(.system(size: 11))
+                        Text(vm.locating ? "定位中" : "定位").font(.system(size: 11))
                     }
                     .foregroundStyle(.white)
                     .padding(.horizontal, 8).padding(.vertical, 3)
@@ -96,12 +199,12 @@ struct WeatherScreen: View {
                     .clipShape(Capsule())
                 }
                 .buttonStyle(.plain)
+                .disabled(vm.locating)
 
-                if let data = vm.state.data {
-                    // 官方 ivWeatherShare：ic_home_weather_share 30dp +「分享」15sp。
+                if let data {
                     ShareLink(item: shareWeatherText(data)) {
                         HStack(spacing: 4) {
-                            ApkIconView(.share)
+                            ApkIconView(.share, size: 24)
                             Text("分享").font(.system(size: 15)).foregroundStyle(.white)
                         }
                     }
@@ -111,7 +214,7 @@ struct WeatherScreen: View {
                 Button {
                     Task { await vm.load(force: true) }
                 } label: {
-                    ApkIconView(.refresh)
+                    ApkIconView(.refresh, size: 26)
                 }
                 .buttonStyle(.plain)
             }
@@ -119,103 +222,113 @@ struct WeatherScreen: View {
     }
 
     @ViewBuilder
-    private var content: some View {
-        if let data = vm.state.data {
-            ScrollView(showsIndicators: false) {
-                VStack(spacing: 10) {
-                    hero(data)
-                    if !data.warnings.isEmpty { warningCard(data.warnings) }
-                    todayTomorrow(data)
-                    hourlyCard(data.hourly, air: data.air)
-                    dailyCard(data.daily)
-                    if !data.daily30.isEmpty { trendCard(data.daily30) }
-                    if !data.indices.isEmpty { indexCard(data.indices) }
-                    if let air = data.air { airCard(air) }
-                    if let today = data.daily.first { sunMoonCard(today) }
+    private var cityChips: some View {
+        if vm.state.cities.count > 1 {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    ForEach(vm.state.cities, id: \.id) { city in
+                        Button {
+                            Task { await vm.selectCity(city) }
+                        } label: {
+                            Text(city.name)
+                                .font(.system(size: 12, weight: city.id == vm.state.city.id ? .medium : .regular))
+                                .foregroundStyle(city.id == vm.state.city.id ? .white : AppColor.textPrimary)
+                                .padding(.horizontal, 12)
+                                .padding(.vertical, 5)
+                                .background(city.id == vm.state.city.id ? AppColor.primary : AppColor.cardBg)
+                                .clipShape(Capsule())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityIdentifier("weather.chip.\(city.id)")
+                    }
                 }
                 .padding(.horizontal, 12)
-                .padding(.top, 10)
-                .padding(.bottom, 90)
+                .padding(.vertical, 8)
+            }
+            .background(WeatherPalette.page)
+        }
+    }
+
+    // MARK: - 内容
+
+    @ViewBuilder
+    private var content: some View {
+        if let data {
+            ScrollView(showsIndicators: false) {
+                VStack(spacing: 0) {
+                    WeatherHeroView(data: data, anomalies: anomalies, night: night)
+
+                    VStack(spacing: 10) {
+                        WeatherRainCard(text: rainCardText(data)) { showRain = true }
+                            .accessibilityIdentifier("weather.rain")
+                        WeatherLifeTipsView(tips: data.lifeTips) { lifeTip = $0 }
+                        todayTomorrow(data)
+                        hourlyCard(data.hourly, air: data.air)
+                        daily15Card(data)
+                        WeatherFortyDayCard(trend: data.trend40) { showVip = true }
+                        WeatherSeniorCard { showVip = true }
+                        WeatherLifeServiceCard(items: data.lifeIndexes, moreUrl: data.moreIndexUrl) {
+                            lifeTip = $0
+                        }
+                        .accessibilityIdentifier("weather.lifeService")
+                        sunMoonCard(data.daily.first)
+                        airCard(data.air)
+                        WeatherSourceFooter()
+                    }
+                    .padding(.horizontal, 12)
+                    .padding(.top, 10)
+                    .padding(.bottom, 20)
+                }
+            }
+            .refreshable { await vm.load(force: true) }
+            .overlay(alignment: .top) {
+                if let error = vm.error {
+                    Button {
+                        Task { await vm.load(force: true) }
+                    } label: {
+                        Text("\(error)，点击重试")
+                            .font(.system(size: 12))
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 6)
+                            .background(Color(hex: 0x333333).opacity(0.8))
+                            .clipShape(Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .padding(.top, 8)
+                }
             }
         } else if let error = vm.error {
             VStack(spacing: 12) {
-                Text("☁️").font(.system(size: 40))
-                Text(error).font(.system(size: 14)).foregroundStyle(AppColor.textSecondary)
-                Button("重新加载") { Task { await vm.load(force: true) } }
-                    .padding(.horizontal, 22).padding(.vertical, 8)
-                    .background(AppColor.primary).foregroundStyle(.white)
-                    .clipShape(Capsule())
+                Image("img_weather_empty")
+                    .resizable()
+                    .interpolation(.high)
+                    .aspectRatio(contentMode: .fit)
+                    .frame(width: 102, height: 58)
+                Text(error).font(.system(size: 16)).foregroundStyle(Color(hex: 0x999999))
+                Button {
+                    Task { await vm.load(force: true) }
+                } label: {
+                    Text("重新加载")
+                        .font(.system(size: 17))
+                        .foregroundStyle(.white)
+                        .frame(width: 120, height: 40)
+                        .background(AppColor.primary)
+                        .clipShape(Capsule())
+                }
+                .buttonStyle(.plain)
             }
-            .frame(maxHeight: .infinity)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(Color(hex: 0xF4F5F7))
         } else {
-            ProgressView("正在获取天气…").frame(maxHeight: .infinity)
-        }
-    }
-
-    // MARK: - 主卡
-
-    private func hero(_ data: WeatherFull) -> some View {
-        let night = WeatherIconMap.isNight(data.now.icon)
-        let colors: [Color] = night
-            ? [Color(hex: 0x2C3E70), Color(hex: 0x1B2447)]
-            : [Color(hex: 0x4E9DE6), Color(hex: 0x77BEF0)]
-        return VStack(alignment: .leading, spacing: 10) {
-            HStack {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(data.city.fullName).font(.system(size: 15, weight: .medium))
-                    Text("更新于 \(data.now.obsTimeLabel)").font(.system(size: 11)).opacity(0.7)
-                }
-                Spacer()
-                WeatherIconView(code: data.now.icon, night: night, size: 40)
+            VStack(spacing: 12) {
+                ProgressView()
+                Text("正在获取天气…")
+                    .font(.system(size: 13))
+                    .foregroundStyle(AppColor.textSecondary)
             }
-            HStack(alignment: .bottom, spacing: 12) {
-                HStack(alignment: .top, spacing: 0) {
-                    Text("\(data.now.temp)").font(.system(size: 64, weight: .light))
-                    Text("°").font(.system(size: 30)).padding(.top, 6)
-                }
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(data.now.text).font(.system(size: 18))
-                    Text("体感 \(data.now.feelsLike)°").font(.system(size: 12)).opacity(0.8)
-                }
-                .padding(.bottom, 10)
-            }
-            HStack {
-                miniMetric("风向", data.now.windDir)
-                miniMetric("风力", "\(data.now.windScale)级")
-                miniMetric("湿度", "\(data.now.humidity)%")
-                miniMetric("能见度", "\(data.now.visibility)km")
-            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .foregroundStyle(.white)
-        .padding(16)
-        .background(LinearGradient(colors: colors, startPoint: .top, endPoint: .bottom))
-        .clipShape(RoundedRectangle(cornerRadius: Metrics.cardRadius, style: .continuous))
-    }
-
-    private func miniMetric(_ key: String, _ value: String) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(key).font(.system(size: 10)).opacity(0.65)
-            Text(value).font(.system(size: 12))
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    private func warningCard(_ warnings: [WeatherWarning]) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            ForEach(warnings) { w in
-                HStack(spacing: 6) {
-                    Text("⚠️").font(.system(size: 13))
-                    Text(w.title).font(.system(size: 13, weight: .medium)).foregroundStyle(AppColor.jiRed)
-                }
-                if !w.text.isEmpty {
-                    Text(w.text).font(.system(size: 11)).foregroundStyle(AppColor.jiRed.opacity(0.85)).lineLimit(3)
-                }
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(14)
-        .background(Color(hex: 0xFDEBEA))
-        .clipShape(RoundedRectangle(cornerRadius: Metrics.cardRadius, style: .continuous))
     }
 
     // MARK: - 今明
@@ -229,14 +342,17 @@ struct WeatherScreen: View {
 
     private func dayCard(_ label: String, _ day: WeatherDaily) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            HStack {
+            HStack(spacing: 4) {
                 Text(label).font(.system(size: 13)).foregroundStyle(AppColor.textSecondary)
+                if day.aqi >= 0 {
+                    AqiBadgeView(level: day.aqiLevel, label: day.aqiLabel)
+                }
                 Spacer()
                 WeatherIconView(code: day.iconDay, size: 24)
             }
             Text("\(day.tempMax)° / \(day.tempMin)°")
                 .font(.system(size: 20, weight: .medium))
-            Text("\(day.textDay)转\(day.textNight)")
+            Text(weatherRangeText(day))
                 .font(.system(size: 12)).foregroundStyle(AppColor.textSecondary).lineLimit(1)
         }
         .padding(12)
@@ -245,10 +361,6 @@ struct WeatherScreen: View {
     }
 
     // MARK: - 24 小时
-
-    private func hourlyCard(_ hourly: [WeatherHourly]) -> some View {
-        hourlyCard(hourly, air: vm.state.data?.air)
-    }
 
     private func hourlyCard(_ hourly: [WeatherHourly], air: WeatherAir?) -> some View {
         let maxTemp = hourly.map(\.temp).max() ?? 0
@@ -347,10 +459,10 @@ struct WeatherScreen: View {
                     Text("空气").font(.system(size: 10)).foregroundStyle(AppColor.textSecondary)
                         .frame(width: 30, alignment: .leading)
                     VStack(alignment: .leading, spacing: 3) {
-                        Text(air.category).font(.system(size: 10)).foregroundStyle(aqiColor(air.level))
+                        Text(air.category).font(.system(size: 10)).foregroundStyle(aqiColor(level: air.level))
                         HStack(spacing: 0) {
                             ForEach(0..<10, id: \.self) { i in
-                                Rectangle().fill(aqiColor(air.level).opacity(0.28 + 0.06 * Double(i)))
+                                Rectangle().fill(aqiColor(level: air.level).opacity(0.28 + 0.06 * Double(i)))
                             }
                         }
                         .frame(height: 10)
@@ -367,9 +479,13 @@ struct WeatherScreen: View {
                     .frame(width: 30, alignment: .leading)
                 Text("\(currentWind)级").font(.system(size: 10)).foregroundStyle(AppColor.textSecondary)
                     .frame(width: 26, alignment: .leading)
-                RoundedRectangle(cornerRadius: 5, style: .continuous)
-                    .fill(Color(hex: 0xEDEDED))
-                    .frame(height: 10)
+                HStack(spacing: 2) {
+                    ForEach(Array(hourly.enumerated()), id: \.offset) { _, item in
+                        Capsule()
+                            .fill(Color(hex: 0x4FB6F7).opacity(0.25 + 0.15 * Double(min(item.windLevel, 5))))
+                            .frame(width: 8, height: 10)
+                    }
+                }
             }
             .padding(.horizontal, 12)
             .padding(.top, 8)
@@ -381,324 +497,219 @@ struct WeatherScreen: View {
 
     // MARK: - 15 日
 
-    private func dailyCard(_ daily: [WeatherDaily]) -> some View {
-        let globalMin = daily.map(\.tempMin).min() ?? 0
-        let globalMax = daily.map(\.tempMax).max() ?? 1
-        let span = max(globalMax - globalMin, 1)
-        let columnWidth: CGFloat = 58
-        let chartHeight: CGFloat = 196
-        return VStack(alignment: .leading, spacing: 8) {
-            Text("15日预报").font(.system(size: 14, weight: .medium)).padding(.horizontal, 14)
+    private func daily15Card(_ data: WeatherFull) -> some View {
+        let days = ([data.yesterday].compactMap { $0 } + data.daily)
+        let today = SolarDate.today
+        return VStack(alignment: .leading, spacing: 0) {
+            Text("15日预报")
+                .font(.system(size: 18, weight: .bold))
+                .foregroundStyle(AppColor.textPrimary)
+                .padding(.leading, 12)
+                .padding(.top, 12)
+                .padding(.bottom, 8)
             ScrollView(.horizontal, showsIndicators: false) {
-                ZStack(alignment: .topLeading) {
-                    Canvas { context, size in
-                        let colW = size.width / CGFloat(daily.count)
-                        let top: CGFloat = 64
-                        let bottom = size.height - 44
-                        func y(_ temp: Int) -> CGFloat {
-                            bottom - CGFloat(temp - globalMin) / CGFloat(span) * (bottom - top)
+                HStack(alignment: .top, spacing: 0) {
+                    ForEach(days) { day in
+                        Button { dayDetail = day } label: {
+                            dayColumn(day, today: today)
                         }
-                        var highPoints: [CGPoint] = []
-                        var lowPoints: [CGPoint] = []
-                        for (i, day) in daily.enumerated() {
-                            let x = (CGFloat(i) + 0.5) * colW
-                            highPoints.append(CGPoint(x: x, y: y(day.tempMax)))
-                            lowPoints.append(CGPoint(x: x, y: y(day.tempMin)))
-                        }
-                        func drawSeries(_ points: [CGPoint], _ color: Color) {
-                            var path = Path()
-                            path.move(to: points[0])
-                            for i in 1..<points.count {
-                                let prev = points[i - 1]
-                                let cur = points[i]
-                                let midX = (prev.x + cur.x) / 2
-                                path.addQuadCurve(to: CGPoint(x: midX, y: (prev.y + cur.y) / 2),
-                                                  control: CGPoint(x: prev.x, y: prev.y))
-                                path.addLine(to: cur)
-                            }
-                            context.stroke(path, with: .color(color), lineWidth: 1.8)
-                            for p in points {
-                                context.fill(Path(ellipseIn: CGRect(x: p.x - 2, y: p.y - 2, width: 4, height: 4)),
-                                             with: .color(color))
-                            }
-                        }
-                        drawSeries(highPoints, Color(hex: 0x44CBFF))
-                        drawSeries(lowPoints, Color(hex: 0xFF5454))
-
-                        for (i, day) in daily.enumerated() {
-                            context.draw(
-                                Text("\(day.tempMax)°").font(.system(size: 10)).foregroundStyle(Color(hex: 0x44CBFF)),
-                                at: CGPoint(x: highPoints[i].x, y: highPoints[i].y - 12)
-                            )
-                            context.draw(
-                                Text("\(day.tempMin)°").font(.system(size: 10)).foregroundStyle(Color(hex: 0xFF5454)),
-                                at: CGPoint(x: lowPoints[i].x, y: lowPoints[i].y + 12)
-                            )
-                        }
+                        .buttonStyle(.plain)
+                        .accessibilityIdentifier("weather.day.\(day.date.description)")
+                        .frame(width: 62)
                     }
-                    .frame(width: columnWidth * CGFloat(daily.count), height: chartHeight)
-
-                    HStack(spacing: 0) {
-                        ForEach(Array(daily.enumerated()), id: \.element.id) { index, day in
-                            VStack(spacing: 2) {
-                                Text(index == 0 ? "今天" : String(LunarEngine.weekNames[day.date.dayOfWeek % 7].dropFirst()))
-                                    .font(.system(size: 10))
-                                    .foregroundStyle(index == 0 ? AppColor.accent : AppColor.textSecondary)
-                                Text(String(format: "%02d/%02d", day.date.month, day.date.day))
-                                    .font(.system(size: 9)).foregroundStyle(AppColor.textTertiary)
-                                WeatherIconView(code: day.iconDay, size: 16)
-                                Spacer()
-                            }
-                            .frame(width: columnWidth)
-                        }
-                    }
-                    .frame(height: chartHeight)
                 }
+                .padding(.horizontal, 4)
             }
+            .padding(.bottom, 12)
         }
-        .padding(.vertical, 12)
         .frame(maxWidth: .infinity, alignment: .leading)
         .cardStyle()
     }
 
-    // MARK: - 趋势
-
-    /// 未来 30 日趋势（对应 Android `TrendCard`）。
-    private func trendCard(_ daily: [WeatherDaily]) -> some View {
-        var warmUp = 0, coolDown = 0, wet = 0
-        for i in 1..<daily.count {
-            let delta = daily[i].tempMax - daily[i - 1].tempMax
-            if delta >= 3 { warmUp += 1 }
-            if delta <= -3 { coolDown += 1 }
+    private func dayColumn(_ day: WeatherDaily, today: SolarDate) -> some View {
+        let diff = day.date.epochDay - today.epochDay
+        let label: String
+        switch diff {
+        case -1: label = "昨天"
+        case 0: label = "今天"
+        case 1: label = "明天"
+        default: label = String(LunarEngine.weekNames[day.date.dayOfWeek % 7].dropFirst())
         }
-        for d in daily where d.textDay.contains("雨") || d.textDay.contains("雪") { wet += 1 }
-        let summary = (warmUp == 0 && coolDown == 0)
-            ? "未来 \(daily.count) 天温度平稳"
-            : "未来 \(daily.count) 天有 \(warmUp) 次升温、\(coolDown) 次降温"
-        let globalMin = daily.map(\.tempMin).min() ?? 0
-        let globalMax = daily.map(\.tempMax).max() ?? 1
-        let span = max(globalMax - globalMin, 1)
-
-        return VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                Text("未来 \(daily.count) 日天气").font(.system(size: 14, weight: .medium))
-                Spacer()
-                Text("开启提醒").font(.system(size: 11)).foregroundStyle(AppColor.accent)
-                    .padding(.horizontal, 12).padding(.vertical, 5)
-                    .background(AppColor.accent.opacity(0.12)).clipShape(Capsule())
-            }
-            Text(summary + (wet == 0 ? "，无降水" : "，\(wet) 天有降水"))
-                .font(.system(size: 12)).foregroundStyle(AppColor.textSecondary)
-            HStack(spacing: 16) {
-                statBlock("升温", "\(warmUp) 天")
-                statBlock("降温", "\(coolDown) 天")
-                statBlock("降水", "\(wet) 天")
-            }
-            Canvas { context, size in
-                let slot = size.width / CGFloat(daily.count)
-                for (i, day) in daily.enumerated() {
-                    let yTop = size.height * (1 - CGFloat(day.tempMax - globalMin) / CGFloat(span))
-                    let yBot = size.height * (1 - CGFloat(day.tempMin - globalMin) / CGFloat(span))
-                    let rect = CGRect(x: slot * CGFloat(i) + 0.5, y: yTop,
-                                      width: max(slot - 1.5, 1), height: max(yBot - yTop, 2))
-                    context.fill(Path(roundedRect: rect, cornerRadius: 1),
-                                 with: .color(Color(hex: 0x5AA9E6).opacity(0.55)))
+        let isToday = diff == 0
+        let holiday = FestivalRepository.shared.holidayStatusOf(day.date)
+        let lunar = LunarEngine.dayOf(day.date).lunarDisplay
+        return VStack(spacing: 3) {
+            Text(label)
+                .font(.system(size: 11, weight: isToday ? .medium : .regular))
+                .foregroundStyle(isToday ? AppColor.primary : (diff < 0 ? AppColor.textTertiary : AppColor.textSecondary))
+            Text(lunar)
+                .font(.system(size: 9))
+                .foregroundStyle(AppColor.textTertiary)
+                .lineLimit(1)
+            HStack(spacing: 2) {
+                Text(String(format: "%02d/%02d", day.date.month, day.date.day))
+                    .font(.system(size: 9))
+                    .foregroundStyle(AppColor.textTertiary)
+                if let holiday {
+                    Text(holiday == .rest ? "休" : "班")
+                        .font(.system(size: 7))
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 1.5)
+                        .background(holiday == .rest ? Color(hex: 0x24A44F) : AppColor.primary)
+                        .clipShape(RoundedRectangle(cornerRadius: 2))
                 }
             }
-            .frame(height: 26)
-            .background(Color(hex: 0xF7F7F7))
-            .clipShape(RoundedRectangle(cornerRadius: 6))
+            WeatherIconView(code: day.iconDay, size: 20)
+                .padding(.vertical, 2)
+            Text("\(day.tempMax)°")
+                .font(.system(size: 12, weight: .medium))
+                .foregroundStyle(Color(hex: 0x44CBFF))
+            Text("\(day.tempMin)°")
+                .font(.system(size: 12))
+                .foregroundStyle(Color(hex: 0xFF5454))
+            if day.aqi >= 0 {
+                AqiBadgeView(level: day.aqiLevel, label: day.aqiLabel)
+            }
+            Text(day.windScale.isEmpty ? "--" : "\(day.windDir)\(day.windScale)级")
+                .font(.system(size: 8))
+                .foregroundStyle(AppColor.textTertiary)
+                .lineLimit(1)
+                .frame(height: 12)
         }
-        .padding(14)
-        .cardStyle()
+        .padding(.vertical, 8)
+        .frame(maxWidth: .infinity)
+        .background {
+            if isToday {
+                LinearGradient(
+                    colors: [Color(hex: 0xEAF9FF), Color(hex: 0xF4FCFF), AppColor.cardBg],
+                    startPoint: .top, endPoint: .bottom
+                )
+                .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+            }
+        }
+        .contentShape(Rectangle())
     }
 
-    private func statBlock(_ key: String, _ value: String) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(key).font(.system(size: 10)).foregroundStyle(AppColor.textTertiary)
-            Text(value).font(.system(size: 13))
-        }
-    }
+    // MARK: - 日月
 
-    // MARK: - 生活指数 / 空气 / 日月
-
-    private func indexCard(_ indices: [WeatherIndex]) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text("生活指数").font(.system(size: 14, weight: .medium)).padding(.horizontal, 14)
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 4), spacing: 10) {
-                ForEach(indices.prefix(16)) { item in
-                    VStack(spacing: 4) {
-                        Text(indexEmoji(item.type))
-                            .font(.system(size: 17))
-                            .frame(width: 38, height: 38)
-                            .background(indexColor(item.type).opacity(0.16))
-                            .clipShape(Circle())
-                        Text(indexShort(item)).font(.system(size: 11)).foregroundStyle(AppColor.textSecondary)
-                        Text(item.category).font(.system(size: 11)).lineLimit(1)
-                    }
+    private func sunMoonCard(_ day: WeatherDaily?) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text("日出日落·月相")
+                .font(.system(size: 18, weight: .bold))
+                .foregroundStyle(AppColor.textPrimary)
+                .padding(.leading, 12)
+                .padding(.top, 12)
+            if let day {
+                HStack(spacing: 0) {
+                    astroCell("日出", day.sunrise, icon: "home_icon_richu")
+                    astroCell("日落", day.sunset, icon: "home_icon_riluo")
+                    astroCell("昼长", dayLength(day.sunrise, day.sunset), icon: "home_icon_zouchang")
                 }
-            }
-            .padding(.horizontal, 10)
-        }
-        .padding(.vertical, 12)
-        .cardStyle()
-    }
-
-    private func indexEmoji(_ t: Int) -> String {
-        switch t {
-        case 1: return "🏃"; case 2: return "🚗"; case 3: return "🧥"; case 4: return "🎣"
-        case 5: return "🧴"; case 6: return "🧳"; case 7: return "🌿"; case 8: return "😊"
-        case 9: return "🤧"; case 10: return "🌬️"; case 11: return "❄️"; case 12: return "🕶️"
-        case 13: return "💄"; case 14: return "👕"; case 15: return "🚦"; case 16: return "🧢"
-        default: return "📌"
-        }
-    }
-
-    private func indexColor(_ type: Int) -> Color {
-        switch type {
-        case 1, 4: return Color(hex: 0x4CAF50)
-        case 2: return Color(hex: 0x42A5F5)
-        case 3: return Color(hex: 0xEF6C00)
-        case 5, 16: return Color(hex: 0xF9A825)
-        case 6: return Color(hex: 0x8E24AA)
-        case 7, 9: return Color(hex: 0xE53935)
-        case 8: return Color(hex: 0xFF7043)
-        case 10: return Color(hex: 0x6D4C41)
-        case 11, 12, 13: return Color(hex: 0x00ACC1)
-        case 14, 15: return Color(hex: 0x5E35B1)
-        default: return AppColor.primary
-        }
-    }
-
-    private func indexShort(_ item: WeatherIndex) -> String {
-        switch item.type {
-        case 1: return "运动"; case 2: return "洗车"; case 3: return "穿衣"; case 4: return "钓鱼"
-        case 5: return "紫外线"; case 6: return "旅游"; case 7: return "过敏"; case 8: return "舒适度"
-        case 9: return "感冒"; case 10: return "污染扩散"; case 11: return "空调"; case 12: return "太阳镜"
-        case 13: return "化妆"; case 14: return "晾晒"; case 15: return "交通"; case 16: return "防晒"
-        default: return item.name.replacingOccurrences(of: "指数", with: "")
-        }
-    }
-
-    private func airCard(_ air: WeatherAir) -> some View {
-        let color: Color = [Color(hex: 0x4CAF50), Color(hex: 0xCDBB35), Color(hex: 0xE68A2E),
-                            Color(hex: 0xD9534F), Color(hex: 0x9B59B6), Color(hex: 0x7B241C)][min(air.level, 5)]
-        return VStack(alignment: .leading, spacing: 10) {
-            Text("空气质量").font(.system(size: 14, weight: .medium))
-            HStack(spacing: 14) {
-                Text("\(air.aqi)").font(.system(size: 18, weight: .medium)).foregroundStyle(color)
-                    .frame(width: 52, height: 52)
-                    .background(color.opacity(0.14))
-                    .clipShape(Circle())
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(air.category).font(.system(size: 15, weight: .medium)).foregroundStyle(color)
-                    Text("PM2.5 \(air.pm25)　PM10 \(air.pm10)")
-                        .font(.system(size: 11)).foregroundStyle(AppColor.textSecondary)
+                .padding(.horizontal, 12)
+                .padding(.top, 12)
+                HStack(spacing: 0) {
+                    astroCell("月出", day.moonrise, icon: "home_icon_yuechu")
+                    astroCell("月落", day.moonset, icon: "home_icon_yueluo")
+                    astroCell("月相", day.moonPhase, icon: "home_icon_yuexiang")
                 }
-                Spacer()
+                .padding(.horizontal, 12)
+                .padding(.top, 12)
+                HStack(spacing: 12) {
+                    Text("紫外线 \(day.uvIndex)").font(.system(size: 11))
+                    Text("湿度 \(day.humidity)%").font(.system(size: 11))
+                    Spacer()
+                }
+                .foregroundStyle(AppColor.textSecondary)
+                .padding(.horizontal, 14)
+                .padding(.top, 8)
             }
+            Spacer().frame(height: 12)
         }
-        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
         .cardStyle()
     }
 
-    private func sunMoonCard(_ day: WeatherDaily) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text("日出日落 · 月相").font(.system(size: 14, weight: .medium))
-            HStack {
-                astro("日出", day.sunrise, .sunrise)
-                astro("日落", day.sunset, .sunset)
-                astro("月升", day.moonrise, .moon)
-                astro("月落", day.moonset, .moon)
+    private func astroCell(_ label: String, _ value: String, icon: String) -> some View {
+        HStack(spacing: 6) {
+            Image(icon)
+                .resizable()
+                .interpolation(.high)
+                .aspectRatio(contentMode: .fit)
+                .frame(width: 28, height: 28)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(label).font(.system(size: 11)).foregroundStyle(AppColor.textSecondary)
+                Text(value.isEmpty ? "--:--" : value)
+                    .font(.system(size: 13))
+                    .foregroundStyle(AppColor.textPrimary)
+                    .lineLimit(1)
             }
-            HStack(spacing: 12) {
-                Text("月相 \(day.moonPhase)").font(.system(size: 12)).foregroundStyle(AppColor.textSecondary)
-                Spacer()
-                Text("紫外线 \(day.uvIndex)").font(.system(size: 11)).foregroundStyle(AppColor.textSecondary)
-                Text("湿度 \(day.humidity)%").font(.system(size: 11)).foregroundStyle(AppColor.textSecondary)
-            }
-        }
-        .padding(14)
-        .cardStyle()
-    }
-
-    private func astro(_ label: String, _ value: String, _ icon: ApkIcon) -> some View {
-        VStack(spacing: 3) {
-            ApkIconView(icon)
-            Text(label).font(.system(size: 11)).foregroundStyle(AppColor.textSecondary)
-            Text(value.isEmpty ? "--:--" : value).font(.system(size: 13))
+            Spacer(minLength: 0)
         }
         .frame(maxWidth: .infinity)
     }
-}
 
-struct CitySearchSheet: View {
-    let onPick: (WeatherCity) -> Void
-    @Environment(\.dismiss) private var dismiss
-    @State private var keyword = ""
-    @State private var results: [WeatherCity] = []
-    @State private var loading = false
+    private func dayLength(_ sunrise: String, _ sunset: String) -> String {
+        func minutes(_ t: String) -> Int? {
+            let p = t.split(separator: ":").compactMap { Int($0) }
+            guard p.count == 2 else { return nil }
+            return p[0] * 60 + p[1]
+        }
+        guard let rise = minutes(sunrise), let set = minutes(sunset), set > rise else { return "--" }
+        let diff = set - rise
+        return "\(diff / 60)时\(diff % 60)分"
+    }
 
-    var body: some View {
-        NavigationStack {
-            VStack {
-                TextField("输入城市名，如「海淀」「上海」", text: $keyword)
-                    .textFieldStyle(.roundedBorder)
-                    .padding(.horizontal)
-                    .onSubmit { Task { await search() } }
-                    .onChange(of: keyword) { _, newValue in
-                        Task {
-                            try? await Task.sleep(nanoseconds: 300_000_000)
-                            await search()
+    private func airCard(_ air: WeatherAir?) -> some View {
+        Group {
+            if let air {
+                let color = aqiColor(level: air.level)
+                VStack(alignment: .leading, spacing: 10) {
+                    Text("空气质量").font(.system(size: 18, weight: .bold))
+                        .foregroundStyle(AppColor.textPrimary)
+                    HStack(spacing: 14) {
+                        Text("\(air.aqi)").font(.system(size: 18, weight: .medium)).foregroundStyle(color)
+                            .frame(width: 52, height: 52)
+                            .background(color.opacity(0.14))
+                            .clipShape(Circle())
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(air.category).font(.system(size: 15, weight: .medium)).foregroundStyle(color)
+                            Text("PM2.5 \(air.pm25)　PM10 \(air.pm10)")
+                                .font(.system(size: 11)).foregroundStyle(AppColor.textSecondary)
+                            if !air.primary.isEmpty {
+                                Text("首要污染物 \(air.primary)")
+                                    .font(.system(size: 11)).foregroundStyle(AppColor.textSecondary)
+                            }
                         }
-                    }
-                List(results, id: \.id) { city in
-                    Button {
-                        onPick(city)
-                    } label: {
-                        HStack {
-                            Text(city.name)
-                            Text(city.adm1).font(.system(size: 11)).foregroundStyle(AppColor.textTertiary)
-                            Spacer()
-                        }
+                        Spacer()
                     }
                 }
-                .listStyle(.plain)
-                .overlay {
-                    if loading { ProgressView() }
-                }
-            }
-            .navigationTitle("选择城市")
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("关闭") { dismiss() }
-                }
+                .padding(14)
+                .cardStyle()
             }
         }
     }
-
-    private func search() async {
-        guard keyword.count >= 2 else { results = []; return }
-        loading = true
-        results = await WeatherViewModel().search(keyword)
-        loading = false
-    }
 }
 
+// MARK: - 工具
 
-/// AQI 等级配色（与 Android 版一致）。
-private func aqiColor(_ level: Int) -> Color {
-    switch level {
-    case 0: return Color(hex: 0x4CAF50)
-    case 1: return Color(hex: 0xCDBB35)
-    case 2: return Color(hex: 0xE68A2E)
-    case 3: return Color(hex: 0xD9534F)
-    case 4: return Color(hex: 0x9B59B6)
-    default: return Color(hex: 0x7B241C)
-    }
+func weatherRangeText(_ day: WeatherDaily) -> String {
+    if day.textDay == day.textNight { return day.textDay }
+    return day.textDay + "转" + day.textNight
 }
 
-private func shareWeatherText(_ data: WeatherFull) -> String {
+func rainCardText(_ data: WeatherFull?) -> String {
+    guard let data else { return "暂无降水数据" }
+    let next = data.hourly.prefix(2)
+    if next.contains(where: { $0.text.contains("雪") }) {
+        return "未来两小时有雪，出门注意防滑"
+    }
+    if next.contains(where: { $0.text.contains("雨") || $0.pop >= 40 }) {
+        return "未来两小时可能下雨，出门记得带伞"
+    }
+    return "未来两小时不会下雨，放心出门吧"
+}
+
+func shareWeatherText(_ data: WeatherFull) -> String {
     var s = "【\(data.city.fullName)】\(data.now.temp)° \(data.now.text)\n"
     s += "\(data.now.windDir)\(data.now.windScale)级　湿度\(data.now.humidity)%　能见度\(data.now.visibility)km\n"
     if let today = data.daily.first {

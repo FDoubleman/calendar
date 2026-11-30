@@ -8,12 +8,16 @@ struct AddEntryView: View {
     @State private var typeIndex = 0
     @State private var title = ""
     @State private var content = ""
-    @State private var date = AddEntryView.todayText()
+    @State private var date: String
     @State private var time = ""
     @State private var note = ""
     @State private var remind = false
     @State private var error: String?
     @State private var saving = false
+
+    init(initialDate: String? = nil) {
+        _date = State(initialValue: initialDate ?? AddEntryView.todayText())
+    }
 
     private var type: String { types[typeIndex] }
     private var supported: Bool { ["记事", "日程", "生日", "纪念日"].contains(type) }

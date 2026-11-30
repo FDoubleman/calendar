@@ -31,6 +31,19 @@ extension View {
     }
 }
 
+extension Color {
+    /// 解析 `#RRGGBB` / `RRGGBB`（原版生活指数配色是这种字符串）。
+    init(hexString: String, fallback: UInt32 = 0xE1FFEA) {
+        var text = hexString.trimmingCharacters(in: .whitespacesAndNewlines)
+        if text.hasPrefix("#") { text.removeFirst() }
+        guard text.count == 6, let value = UInt32(text, radix: 16) else {
+            self.init(hex: fallback)
+            return
+        }
+        self.init(hex: value)
+    }
+}
+
 /// 顶部红条（沉浸式：红色背景一直铺到状态栏下沿，内容仍排在安全区内）。
 struct RedTopBar<Content: View>: View {
     let height: CGFloat

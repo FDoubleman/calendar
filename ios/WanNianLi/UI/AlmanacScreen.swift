@@ -15,6 +15,7 @@ struct AlmanacScreen: View {
     @State private var showDayPicker = false
     @State private var expandedMore = false
     @State private var infoAlert: String?
+    @ObservedObject private var appSelection = AppSelection.shared
 
     private var detail: AlmanacDetail { AlmanacRepository.shared.detailOf(date) }
     private var fortune: FortuneDay { FortuneEngine.of(detail) }
@@ -50,8 +51,15 @@ struct AlmanacScreen: View {
         .sheet(isPresented: $showDayPicker) {
             DayPickerSheet(initial: date) { picked in
                 date = picked
+                appSelection.select(picked)
                 showDayPicker = false
             }
+        }
+        .onAppear {
+            if appSelection.date != date { date = appSelection.date }
+        }
+        .onChange(of: appSelection.date) { _, newValue in
+            if newValue != date { date = newValue }
         }
     }
 
@@ -153,6 +161,7 @@ struct AlmanacScreen: View {
                 if d.day.date != .today {
                     Button {
                         date = .today
+                        appSelection.select(.today)
                     } label: {
                         Text("今")
                             .font(.system(size: 13))
@@ -211,6 +220,7 @@ struct AlmanacScreen: View {
     private func shiftDay(_ n: Int) {
         let next = date.plusDays(n)
         date = min(max(next, LunarEngine.minDate), LunarEngine.maxDate)
+        appSelection.select(date)
     }
 
     // MARK: - 宜忌

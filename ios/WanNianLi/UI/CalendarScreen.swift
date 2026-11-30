@@ -5,6 +5,7 @@ struct CalendarScreen: View {
     @State private var selectedDate: SolarDate = CalendarScreen.initialDate
     @State private var currentMonthID: Int? = CalendarScreen.monthID(for: CalendarScreen.initialDate)
     @State private var showMonthPicker = false
+    @ObservedObject private var appSelection = AppSelection.shared
 
     private static let baseYear = 1901
     private static let monthCount = 200 * 12
@@ -103,6 +104,7 @@ struct CalendarScreen: View {
             cardSlideForward = newDate.epochDay > selectedDate.epochDay
         }
         selectedDate = newDate
+        appSelection.select(newDate)
     }
 
     /// 官方翻月到站后的选中日（`h0.java:118-190`，`MyFlowViewHorizontal.a` 回调）：
@@ -201,6 +203,12 @@ struct CalendarScreen: View {
                     currentMonthID = id
                 }
             }
+        }
+        .onChange(of: appSelection.date) { _, newValue in
+            // 黄历 Tab / 「听日历」改日期后同步回日历：选中该日并翻到所在月。
+            guard newValue != selectedDate else { return }
+            selectedDate = newValue
+            currentMonthID = Self.monthID(for: newValue)
         }
         .onChange(of: currentMonthID) { _, newValue in
             guard let newValue else { return }
@@ -525,6 +533,7 @@ private struct DayCellView: View {
             }
         }
         .buttonStyle(.plain)
+        .accessibilityIdentifier("calendar.cell.\(cell.info.date.description)")
     }
 
     @ViewBuilder

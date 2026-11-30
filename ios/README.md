@@ -1,18 +1,30 @@
 # 万年历 iOS（SwiftUI）
 
-按 Android 版（`../android/`）的功能与视觉复刻的 iOS 版本。核心历法与黄历引擎用 Swift 重写，
-数据与 Android 版**同源同格式**，四页视觉按抖音/官方截图对齐。
+按 Android 版（`../android/`，v0.8.46）的**全部已实现功能**复刻的 iOS 版本。核心历法与黄历引擎用 Swift 重写，
+数据与 Android 版同源同格式；页面结构、入口与交互按 Android 源码逐项对齐，视觉复用反编译 APK 原图。
 
 - 工程：`WanNianLi.xcodeproj`（`project.rb` 用 `xcodeproj` gem 生成，可重复再生）
 - 目标：iOS 17.0+ / Swift 5 语言模式 / Xcode 26.5
-- Bundle ID：`app.wannianli.ios`
-- 天气：和风天气（与 Android 同 key、同接口）
+- Bundle ID：`app.wannianli.ios`；版本 **1.1.0 (2)**
+- 天气：和风天气（与 Android 同 key、同接口机制）
+- 本轮对齐记录：[docs/28-iOS全功能对齐-R52](../docs/28-iOS全功能对齐-R52.md)
 
 | 日历 | 黄历 | 天气 | 我的 |
 |---|---|---|---|
 | ![日历](screenshots/tab0.png) | ![黄历](screenshots/tab1.png) | ![天气](screenshots/tab2.png) | ![我的](screenshots/tab3.png) |
 
 ## 一、已完成
+
+### 外壳
+- **底部 5 槽**（对齐官方 `main_tab_layout.xml`）：日历 / 黄历 / **听日历** / 天气 / 我的；
+  60pt = 10pt 透明 + 1 物理像素 `#E6E6E6` 线 + 50pt 白底；选中 53×30 红胶囊 + 官方 `tab_button_*` 位图。
+- **中间「听日历」**：官方封面 / 41pt 暂停图标两态；`AVSpeechSynthesizer` 朗读当前选中日期的
+  农历 + 宜 + 忌（对应 Android `TabAudio`）。天气页右上「语音播报」复用同一引擎。
+- **四栈路由**（`AppRouter`）：每个 Tab 独立 `NavigationPath`，二级页返回后保持 Tab 状态；
+  当前栈非空时自动隐藏底栏（与 Android 一致）。
+- **跨 Tab 共享日期**（`AppSelection`）：日历选中 11/26 后切黄历，黄历即显示 11/26；黄历翻日也会同步回日历。
+- **主题三态**：跟随系统 / 浅色 / 深色，设置页切换后立即生效并持久化（`UserDefaults`）。
+- 红顶栏沉浸式；底部安全区沿用 iOS 系统手势区。
 
 ### 核心层（纯 Swift，XCTest 覆盖）
 | 文件 | 对应 Android |
@@ -24,156 +36,154 @@
 | `Core/AlmanacEngine.swift` | `AlmanacEngine.kt`（建除/值神/纳音/星宿/冲煞/彭祖/胎神/方位/时辰） |
 | `Core/AlmanacRepository.swift` | `AlmanacRepository.kt`（解析 `almanac.tsv`） |
 | `Core/FestivalRepository.swift` | 节日 / 调休 / 月格标签 / 节日详情 |
-| `Core/WeatherClient.swift` | `QWeatherClient` + `WeatherRepository`（async/await 版） |
+| `Core/FortuneEngine.swift` | 「好运」页心情指数（FNV-1a 锚点与 Android 同分） |
+| `Core/WeatherClient.swift` | `QWeatherClient` + `WeatherRepository`（async/await 版；补逐日 AQI、昨天实况） |
+| `Core/WeatherModels.swift` | 生活指数、异常天气 Builder、40 日趋势、天气工厂 |
+| `Core/WeatherCityStore.swift` | 多城市（≤6）持久化 |
+| `Core/SettingsStore.swift` | `data/SettingsStore.kt`（主题 / 提醒总开关） |
+| `Core/NotificationScheduler.swift` | `notify/ReminderScheduler.kt`（UNCalendarNotification） |
+| `Core/AppSelection.swift` | 根容器跨 Tab `date` |
+| `Core/AppRouter.swift` | 根容器 `route` / `tab` |
+| `Core/TabAudio.swift` | `ui/TabAudio.kt`（TTS 播放/暂停） |
+| `Core/SearchEngine.swift` | `ui/search/SearchScreen.kt` 匹配逻辑 |
+| `Core/ChooseDayEngine.swift` | `ui/tools/ChooseDayScreen.kt` 查询/校验 |
+| `Core/AccountClient.swift` | `ApiClient` + `AuthStore` |
+| `Core/ScheduleStore.swift` | `ScheduleRepository`（本地 JSON + 云同步 + 提醒排程） |
 
 数据文件（`WanNianLi/Data/`）直接复用 Android 侧导出的 `almanac.tsv`、`festivals.tsv`、
 `holidays.tsv`、`festival_details.json` —— 一套数据两端一致。
 
-### 界面
-- **日历**：自绘四 Tab（白底文字 + 选中红胶囊）、养生头图 / 年月选择 / **今** / ＋、**顶栏固定 + 其下整页纵向滚动**（顶栏红 `#D03D3D`；「今」选中今天时隐藏、点击归位今天并回顶部，docs/11 R23）
-  （星期行与月历随内容上滑整块收起，对齐官方 `VerticalPagerView`；卡片区至少一屏高，月历可 100% 滚出）、
-  横向翻月（LazyHStack + 分页滚动，1901–2100）、
-  每格公历 + 农历/节日/节气/数九三伏、日期四态（今日实心红块 + 白字 / 今日未选中 50% 透明 / 选中非今日红描边 / 普通）、
-  休班角标、书法摘要卡（干支 + 周次 + 宜忌）、三小卡（实时天气 / 查吉日 / 当前时辰）、实用工具宫格、时历养生卡、近期节日卡；
-  小字优先级同官方：重要节日/节日（绿）> 节气（红）> 数九三伏（仅交九/交伏当天，二九写作冬二九）> 初一月名（红）> 农历日
-  长节日名按官方短名表缩写（南京大屠杀…→公祭日、消费者权益日→消费者日），表外名称硬截断到 4 字（澳门回归纪念日→澳门回归）
-  格子排版对齐官方：日号 Avenir-Medium **25pt/#000**、小字 **12pt/#000**，基线 33/47pt，行高 320pt/行数，高亮块 49×51pt，非本月同色 15% alpha，星期行 11pt/#333（docs/11 R21）
-  月历格左右各 **2pt** 外边距（官方 `marginLeftAndRigh=2dp`）；星期行仍整宽 7 等分（docs/11 R22）
-  翻月动效对齐官方（docs/11 R25）：**红框在翻页动画开始前就画好**（相邻月页预置 1 号 / 今天；点补位先选中再翻页、到站不跳变），
-  翻月全程按官方 `MyFlowViewHorizontal` 公式做整页 alpha 渐变（`max(0.1, 1-|页偏移|)`，星期行/顶栏不动；`.scrollTransition(.interactive)`）
-  摘要卡（书法农历 + 日程查询）日期切换 = 官方 ViewFlipper 式 **360ms 左右平移**（按新旧日期方向，旧卡滑出/新卡滑入，纯平移无淡入淡出）
-- **新建**：右上「＋」进入 6 Tab 多类型新建（记事/日程/记账/生日/纪念日/记上班），前四类可保存
-- **今日一览**：点选中日期进入，亭台头图 + 日历卡 + 书法农历/宜忌 + 今日天气 + 今日美好 + 分享今日
-- **时历养生**：12 时辰表盘（APK 四层素材）+ 当前时辰宜忌 + 养生建议
-- **黄历**：「黄历 好运」双标题、大字农历、干支、宜忌 chips（点词弹白话）、日程/问问、橙色收听条
-  （**AVSpeechSynthesizer 真朗读**）、黄帝纪元 + 四宫格 + 罗盘（24 刻度 + 12 地支 + 五神方位）、
-  胎神/建除/彭祖/吉凶神、十二时辰
-- **天气**：和风实时（大温度 + 体感 + 风向风力湿度能见度）、预警、今明双卡、24h 横滑、15 日温度带、
-  生活指数 4×4、空气质量、日出日落月相、城市搜索（GeoAPI）
-- **我的**：红渐变头部、立即登录、VIP 金卡、数据卡、敲木鱼 Banner、常用工具 8 宫格、关于
+### 四页
+- **日历**：自绘四页同款结构；月历 320pt 固定区高、5/6 行自适应、补位日期、左右翻月、整页上滑收起月历；
+  日期四态、休班角标、书法摘要卡（360ms 平移切换）、三小卡、时历养生卡、实用工具、近期节日。
+- **黄历**：「黄历 | 好运」双页；日期行选择器 + 今；大字农历翻日；宜忌 chips（点词弹白话）；
+  收听条（TTS 真朗读）；黄帝纪元/四宫格/罗盘方位/胎神/彭祖/建除/吉凶神/十二时辰；
+  查看白话文、每日黄历指南；好运页心情指数 + 幸运指引 + 快速咨询。
+- **天气**：固定插画 + 右侧人物 + 语音气泡；多城市 chips + 城市搜索/定位/删除；预警胶囊→异常天气详情；
+  降水卡/分钟级降水；穿衣/雨具生活提示 + 弹窗；今明卡；24h 曲线 + 空气/风力；15 日列
+  （昨天/今天/明天、假班、AQI、单日详情弹窗）；40 日趋势 + 高级功能（会员提示）；生活服务 16 宫格 + 指数弹窗；
+  日出日落月相；空气质量；来源页脚；下拉刷新、失败保留旧数据 + 重试条、空态页。
+- **我的**：搜索 / 消息（角标）/ 设置入口；未登录 + 登录态头像/手机号；VIP 卡；数据卡；敲木鱼 Banner；
+  常用工具 8 宫格（含日程安排）；登录/退出、设置、罗盘、关于。
+
+### 设置 / 搜索 / 提醒 / 择吉
+- **设置**：10 行分组列表 + 系统设置子页（皮肤、应用图标、桌面插件、通知栏、日历、提醒、天气、检查更新、
+  清除缓存、隐私）；提醒设置弹窗含开关、10 秒测试提醒、权限状态与跳系统设置。
+- **搜索**：日程 / 节日 / 节气 / 日期（`2026-12-01`、`12-01`、`12月1日`）；日期结果置顶，自动聚焦键盘。
+- **提醒**：日程保存/编辑/删除与启动时幂等重建；全天日程 09:00、定时日程到点触发；
+  通知中心前台的横幅/声音/列表展示由 `UNUserNotificationCenterDelegate` 处理。
+- **消息中心**：我的消息/评论点赞双 Tab；列出设置了提醒的日程及「将于 MM-dd HH:mm / 已过期」；空态可跳日程。
+- **查吉日**：`QueryYiJiActivity` 同构的宜/忌双 Tab + 热门/婚姻/生活/工商/建筑/祭祀 6 组事项；
+  点格子进入**择吉结果三级页**：开始/结束日期（默认 3 个月、上限 180 天）、只看周末、词条解释、
+  命中天数、结果卡（分享/跳黄历/加日程）。
+
+### 二级页面
+日页（今日一览）、十二时辰、白话解读、节日·节气列表/详情、日期计算、罗盘、时历养生、
+日程列表/编辑/新建、多类型新建、登录/注册、设置、搜索、消息中心、择吉三级页、异常天气详情。
 
 ## 二、构建与验证
 
 ```bash
 cd ios
-python3 scripts/import_apk_icons.py  # 从 APK 反编译资源重导图标（可选）
-ruby project.rb                      # 重新生成工程（可选）
+python3 scripts/import_apk_icons.py  # 从 APK 反编译资源重导图标（可选，当前 126 个）
+ruby project.rb                      # 重新生成工程（新增文件后必须执行）
 xcodebuild -project WanNianLi.xcodeproj -scheme WanNianLi \
   -sdk iphonesimulator -destination 'platform=iOS Simulator,name=iPhone 17 Pro' \
   -derivedDataPath build build
 
-# 单元测试（CoreTests 9 个：8 个黄历黄金用例 + 数九/三伏交九首日制）+ UI 手势测试（日历整页滚动 2 个）
+# 全量测试（单测 + UI）
 xcodebuild -project WanNianLi.xcodeproj -scheme WanNianLi \
   -sdk iphonesimulator -destination 'platform=iOS Simulator,name=iPhone 17 Pro' \
   -derivedDataPath build test
 
-# 安装到模拟器并截图（-tab N 可直接落到指定 Tab，便于自动化截图）
+# 安装到模拟器并截图（-tab N 直接落到指定 Tab）
 xcrun simctl boot "iPhone 17 Pro"
 xcrun simctl install booted build/Build/Products/Debug-iphonesimulator/WanNianLi.app
-xcrun simctl launch booted app.wannianli.ios -tab 0
+xcrun simctl launch booted app.wannianli.ios -tab 2
 xcrun simctl io booted screenshot shot.png
 ```
 
-测试结果：`CoreTests` 9/9、`LiveApiTests` 2/2、`CalendarScrollUITests` 2/2 全绿。
-`CoreTests` 覆盖 2026-11-27 黄历全字段、2027-03-15、1900/2000/2024/2020 闰月/2033 闰冬月、
-1901–2100 农历⇄公历往返、2025 三伏、2027 春节调休；`CalendarScrollUITests` 用真实手势验证
-「月历随页上滑整块收起 / 下滑恢复 / 横向翻月仍可用」。
+测试结果（2026-11-30）：
+
+| 套件 | 结果 |
+|---|---|
+| CoreTests | 9/9 |
+| FeatureParityTests（本轮新增） | 12/12 |
+| FortuneEngineTests | 5/5 |
+| LiveApiTests（真服务端） | 2/2 |
+| **单测合计** | **28/28** |
+| AlmanacShotsUITests / CalendarScrollUITests / TodayButtonUITests | 1+2+2 |
+| FeatureParityUITests（本轮新增） | 7/7 |
+| **UI 合计** | **12/12** |
+
+新增用例覆盖：搜索日期/节日/节气/日程、择吉 180 天与周末过滤、提醒触发时刻/过期/文案、
+逐日 AQI、异常天气 Builder、40 日趋势、生活提示/生活服务、城市全名、TTS 文案；
+UI 覆盖天气下半屏、设置+深色、提醒设置、消息中心、搜索、择吉+加日程、
+多城市+15 日单日详情+生活指数弹窗+语音播报、日历↔黄历共享日期。
+
+本轮截图：`screenshots/feature_*.png`（设置/搜索/消息/择吉/天气各卡/异常天气/共享日期）。
 
 ## 三、与 Android 版的功能对照
 
 | 能力 | Android | iOS |
 |---|---|---|
-| 日历（翻月/标签/休班/摘要卡/三小卡/工具格） | ✅ | ✅ |
-| 黄历（全字段 + 白话 + 收听 + 罗盘 + 时辰） | ✅ | ✅ |
-| 天气（和风：实时/24h/15d/指数/AQI/月相/搜索） | ✅ | ✅ |
-| 我的（未登录态完整版式） | ✅ | ✅ |
-| 日期详情页 / 节日列表 / 节日详情 / 白话解读页 | ✅ | ✅ |
-| 日期计算 / 吉日查询 / 罗盘页 | ✅ | ✅ |
-| 深色模式 | ✅ | ✅ |
+| 5 槽底栏 + 中间「听日历」TTS | ✅ | ✅ |
+| 跨 Tab 共享日期 / 四栈路由 | ✅ | ✅ |
+| 主题三态 + 持久化 | ✅ | ✅ |
+| 日历（翻月/标签/休班/摘要卡/三小卡/工具格/养生/节日） | ✅ | ✅ |
+| 黄历（全字段 + 白话 + 收听 + 罗盘 + 时辰 + 好运） | ✅ | ✅ |
+| 天气（和风：实时/24h/15d/40d/指数/AQI/月相/搜索/多城市/预警/降水/生活提示/单日详情） | ✅ | ✅ |
+| 我的（未登录/登录态、搜索/消息/设置、工具格、关于） | ✅ | ✅ |
+| 设置 / 系统设置 / 提醒设置 | ✅ | ✅ |
+| 全局搜索 | ✅ | ✅ |
+| 日程 CRUD + 云同步 + 本地通知提醒 + 提醒中心 | ✅ | ✅ |
+| 查吉日 6 组 + 择吉三级页 | ✅ | ✅ |
+| 异常天气详情页 | ✅ | ✅ |
+| 日期详情/节日列表/节日详情/白话/日期计算/吉日/罗盘 | ✅ | ✅ |
 | 定位（CoreLocation + GeoAPI 反查） | ✅ | ✅ |
-| 天气页版式（AQI 色带 / 风力条 / 15 日双折线 / 30 日趋势 / 指数配色） | ✅ | ✅ |
-| 我的页细节（图标 / 数据卡 / Banner / 宫格） | ✅ | ✅ |
-| 日程安排（本地 + 云同步） | ✅ | ✅ |
-| 账号（手机号 + 密码注册登录） | ✅ | ✅ |
-| 日程本地通知提醒 | ⬜ | ⬜ |
+| 深色模式（跟随系统 + 手动三态） | ✅ | ✅ |
+| 日程本地通知提醒 | ✅ | ✅ |
 | 桌面小组件 | ⬜ | ⬜ |
 
-## 四、二级页面（已补齐）
-
-| 页面 | 文件 | 入口 |
-|---|---|---|
-| 日期详情 | `UI/DayDetailView.swift` | 日历摘要卡 / 吉日结果 |
-| 十二时辰 | `UI/DayDetailView.swift`（`ShichenView`） | 日页「查看详情 ›」、黄历快捷入口 |
-| 白话解读 | `UI/Tools/FestivalViews.swift`（`BaihuaView`） | 日页按钮、黄历快捷入口 |
-| 节日 · 节气列表 | `UI/Tools/FestivalViews.swift` | 日历工具格、我的工具格 |
-| 节日/节气详情 | `UI/Tools/FestivalViews.swift` | 节日列表、日页 chips |
-| 日期计算 | `UI/Tools/DateCalcView.swift` | 日历/我的工具格 |
-| 吉日查询 | `UI/Tools/DateCalcView.swift`（`AuspiciousView`） | 日历「查吉日」、我的工具格 |
-| 罗盘 | `UI/Tools/CompassRoseView.swift`（CoreLocation 磁力计） | 日历工具格、我的「罗盘」、黄历快捷入口 |
-
-深色模式：`AppColor` 全部改为 `UIColor` 动态色，跟随系统外观（截图见 `screenshots/dark_calendar.png`）。
-
-调试启动参数（自动化截图用）：
+## 四、调试启动参数
 
 ```bash
 xcrun simctl launch booted app.wannianli.ios -tab 1 -route baihua
 xcrun simctl launch booted app.wannianli.ios -tab 0 -month 2027-01      # 直接落到指定年月
-xcrun simctl launch booted app.wannianli.ios -tab 0 -select 2026-11-20  # 预选某天（截"今日未选中"状态）
-xcrun simctl launch booted app.wannianli.ios -tab 0 -scroll cards       # 把卡片区滚到顶（月历整块收起）
+xcrun simctl launch booted app.wannianli.ios -tab 0 -select 2026-11-20  # 预选某天
+xcrun simctl launch booted app.wannianli.ios -tab 0 -scroll cards       # 卡片区滚到顶
+xcrun simctl launch booted app.wannianli.ios -tab 3 -route settings     # 设置页
+xcrun simctl launch booted app.wannianli.ios -tab 3 -route search       # 搜索页
+xcrun simctl launch booted app.wannianli.ios -tab 3 -route reminders    # 消息中心
+xcrun simctl launch booted app.wannianli.ios -tab 0 -route chooseDay    # 择吉结果（宜嫁娶）
+xcrun simctl launch booted app.wannianli.ios -tab 2 -route anomaly      # 异常天气样例
 ```
 
-## 五、已与 Android 对齐的细节（第 3 轮）
-
-- **底部 Tab 栏顶线**：1 物理像素 `#E6E6E6`（官方 `layout_main_tab.xml` 的 `tab_line_view`，`1px` + `@color/color_e6e6e6`），深色模式 `#2C2C2C`
-- 24h 卡下方：**AQI 色带**（按等级配色）+ **逐时风力条**（用每小时 windScale 归一化）
-- 15 日预报：**横向双折线图**（高温 `#44CBFF` / 低温 `#FF5454`），温度数字用 `Canvas` 的 `context.draw(Text…)` 随曲线绘制
-- **未来 30 日**趋势卡：升温/降温/降水天数 + 30 日温度区间条（和风免费套餐最长 30 天）
-- 生活指数：彩色圆底 + 名称/值两行，16 项各自配色
-- 我的页：顶部图标 21pt 无圆底、数据卡 24/13pt、Banner 100pt、宫格渐变圆角方块
-- 顶栏：定位（CoreLocation → GeoAPI `lon,lat` 反查）+ 分享（系统分享面板）
-
-## 六、剩余
-
-- 桌面小组件（两端都未做，非核心）
-- iOS 模拟器无 GPS，「定位」只能验证到权限流程与失败提示；真机可用
-
-## 七、图标：直接使用反编译 APK 原图
-
-> 以前 iOS 用 emoji / SF Symbols / 文字字形（▾、＋、›）临摹图标，尺寸散落在各个视图里，
-> 导致「日历页标题的下拉按钮」等位置与官方不一致。现在统一改为 APK 原图。
-
-### 1. 资源管线
+## 五、图标与资源：直接使用反编译 APK 原图
 
 ```bash
-python3 scripts/import_apk_icons.py   # jadx_out/resources/res/drawable-xxhdpi → Assets.xcassets
-ruby project.rb                       # 工程已自动引用 Assets.xcassets
+python3 scripts/import_apk_icons.py   # 126 个图集
+ruby project.rb
 ```
 
-- 源：`../jadx_out/resources/res/drawable-xxhdpi/`（xxhdpi = 3x）
-- 目标：`WanNianLi/Assets.xcassets/<原名>.imageset`，`Contents.json` 标为 **3x**
-- 效果：`UIImage` 的 `pointSize` 自动等于设计稿 dp（px ÷ 3），**代码不再手写图标 size**
-- 当前导入 53 个：顶栏、我的宫格、天气、黄历、列表箭头等
+- 源目录（按优先级）：`android/app/src/main/res/drawable-xxhdpi`、`drawable-nodpi`、
+  `jadx_out/resources/res/drawable-xxhdpi`、`drawable-nodpi`。
+- xxhdpi（3x）图集让 `UIImage` 的 pointSize 自动等于设计稿 dp；插画/人物按显式 frame 渲染。
+- 本轮新增：5 槽底栏 label 位图、`tab_audio_cover`、暂停/播放、天气插画 10 张、右侧人物、
+  语音气泡/声音、白色预警图标 8 张、生活指数 `zs_*` 19 张、择吉组头/金框、返回/复选/加日程、
+  日月四图标、40 日温度/降水图标、台风/周报配图、空态图。
 
-### 2. 代码约定
+代码约定：`ApkIcon`（名称 + 官方 dp + 无障碍标签）、`ApkIconView`（原样渲染）、
+`WeatherAsset.icon(code:night:)`（和风天气码 → `icon_weather_calendar_*`，20dp）。
 
-| 类型 | 用途 |
-|---|---|
-| `ApkIcon` | 图标名 + 官方 dp 尺寸 + 无障碍标签，一处定义 |
-| `ApkIconView` | 从 Assets 原样渲染（默认按 `ApkIcon.size`） |
-| `WeatherAsset.icon(code:night:)` | 和风天气码 → `icon_weather_calendar_*`（20dp） |
+## 六、已知差异
 
-关键尺寸（均取自反编译布局 / 资源）：
+完整清单见 [docs/28 §5](../docs/28-iOS全功能对齐-R52.md)：
 
-| 位置 | 资源 | 尺寸 |
-|---|---|---|
-| 日历顶栏下拉 | `ic_home_calendar_more` | 14dp 位图；按官方 iOS 观感渲染 **20pt**（`CalendarScreen.monthDropDiameter`） |
-| 日历顶栏「今」/「＋」 | `icon_home_jin` / `icon_home_notehub` | 30dp |
-| 顶栏标题 | — | 18sp，栏高 46dp |
-| 我的搜索/消息/设置 | `mine_icon_*` / `ic_mine_team_msg` | 30dp |
-| 常用工具宫格 | `tool_*` / `tools_*` | 48dp |
-| 天气图标 | `icon_weather_calendar_*` | 20dp |
-| 列表行箭头 | `arrow_gray` | 13dp |
-| 黄历宜/忌 | `huangli_img_yi` / `huangli_img_ji` | 24dp |
-
-> 还没有本地原图的：底部 Tab 图标（官方当前为纯文字 + 红胶囊，需自绘 TabBar）、
-> 生活指数 16 项（官方从服务端下发素材包）。详见 `../docs/11-UI走查与优化.md` R10。
+- iOS 天气统一用和风，Android 实时/24h 优先彩云 → 同刻数值可能不同；
+- iOS 未接逐小时 AQI 轴，24h 风力条以圆点近似；逐日 AQI 仅前 5 天；
+- 生活服务来自和风 indices，无「限行 / 更多指数」；
+- 40 日趋势由 30 日预报推导；
+- 未做 iOS 像素级 MAE 对照；状态栏图标在红/蓝页仍为系统深色；底栏保留系统 Home Indicator 区；
+- 通知需用户授权；TTS 依赖系统中文语音包；
+- 两端均未做桌面小组件；好运页为本地确定性生成而非官方服务端市集。

@@ -90,23 +90,116 @@ ICONS: list[tuple[str, str]] = [
     ("icon_weather_calendar_no", "天气图标 20dp"),
 ]
 
+# 第二批：与 Android 版功能补齐相关的资源（原版 Material 位图）
+EXTRA_ICONS: list[tuple[str, str]] = [
+    # 通用导航 / 复选 / 加日程
+    ("icon_back", "返回箭头 30dp"),
+    ("check_true", "「只看周末」选中位图 56×32dp"),
+    ("check_false", "「只看周末」未选中位图 56×32dp"),
+    ("icon_yiji_add", "黄历/择吉「加日程」18dp"),
+    # 底部 Tab（官方 label 位图 105×57px@xxhdpi → 36×19dp；中间音频入口）
+    ("tab_button_calendar", "底部 Tab 日历"),
+    ("tab_button_calendar_selected", "底部 Tab 日历选中"),
+    ("tab_button_huangli", "底部 Tab 黄历"),
+    ("tab_button_huangli_selected", "底部 Tab 黄历选中"),
+    ("tab_button_tianqi", "底部 Tab 天气"),
+    ("tab_button_tianqi_selected", "底部 Tab 天气选中"),
+    ("tab_button_mine", "底部 Tab 我的"),
+    ("tab_button_mine_selected", "底部 Tab 我的选中"),
+    ("tab_audio_cover", "中间「听日历」封面 126px"),
+    ("ic_tabbar_btn_pause", "中间「听日历」暂停 41dp"),
+    ("ic_tabbar_btn_play", "中间「听日历」播放 41dp"),
+    # 天气插画 / 人物 / 语音
+    ("weather_bg_sunny_day", "天气插画·晴（日）"),
+    ("weather_bg_sunny_night", "天气插画·晴（夜）"),
+    ("weather_bg_cloudy_day", "天气插画·多云（日）"),
+    ("weather_bg_cloudy_night", "天气插画·多云（夜）"),
+    ("weather_bg_overcast_day", "天气插画·阴（日）"),
+    ("weather_bg_overcast_night", "天气插画·阴（夜）"),
+    ("weather_bg_dust_day", "天气插画·沙尘（日）"),
+    ("weather_bg_dust_night", "天气插画·沙尘（夜）"),
+    ("weather_bg_haze_day", "天气插画·雾霾（日）"),
+    ("weather_bg_haze_night", "天气插画·雾霾（夜）"),
+    ("default_weather_bg", "天气插画·默认（雨雪）"),
+    ("weather_character_xl", "天气页右侧人物"),
+    ("weather_icon_qipao", "天气语音气泡"),
+    ("weather_icon_sound", "天气语音图标"),
+    # 天气卡片
+    ("weather_img_tem", "40日卡温度图标"),
+    ("weather_img_umb", "40日卡降水图标"),
+    ("weather_typhoon_vip_icon", "高级功能 VIP 角标"),
+    ("home_img_tyhphoon", "台风灾害预警配图"),
+    ("home_img_weekly_weather", "天气周报配图"),
+    ("img_weather_empty", "天气失败空态 102×58dp"),
+    ("home_icon_yuechu", "月出 29dp"),
+    ("home_icon_yueluo", "月落 29dp"),
+    ("home_icon_yuexiang", "月相 29dp"),
+    ("home_icon_zouchang", "昼长 29dp"),
+    # 异常天气白色图标（顶部 20dp）
+    ("icon_weather_calendar_white_storm", "异常天气·台风/雷暴"),
+    ("icon_weather_calendar_white_cloudy", "异常天气·大风"),
+    ("icon_weather_calendar_white_rain", "异常天气·暴雨"),
+    ("icon_weather_calendar_white_snow", "异常天气·暴雪/寒潮"),
+    ("icon_weather_calendar_white_chancesnow", "异常天气·冰雹"),
+    ("icon_weather_calendar_white_sunny", "异常天气·高温"),
+    ("icon_weather_calendar_white_dust", "异常天气·沙尘"),
+    ("icon_weather_calendar_white_fog", "异常天气·雾霾"),
+    # 生活指数图标 36dp
+    ("zs_dress", "生活指数·穿衣"),
+    ("zs_raingear", "生活指数·雨具"),
+    ("zs_road", "生活指数·路况"),
+    ("zs_date", "生活指数·约会"),
+    ("zs_sport", "生活指数·运动"),
+    ("zs_cycling", "生活指数·骑行"),
+    ("zs_fishing", "生活指数·钓鱼"),
+    ("zs_uv", "生活指数·紫外线"),
+    ("zs_drying", "生活指数·晾晒"),
+    ("zs_mood", "生活指数·心情"),
+    ("zs_comfort", "生活指数·舒适度"),
+    ("zs_travel", "生活指数·旅游"),
+    ("zs_carwash", "生活指数·洗车"),
+    ("zs_morning", "生活指数·晨练"),
+    ("zs_cold", "生活指数·感冒"),
+    ("zs_allergy", "生活指数·过敏"),
+    ("zs_pollution", "生活指数·污染"),
+    ("zs_heat", "生活指数·中暑"),
+    ("zs_ic_unknown", "生活指数·缺省"),
+    # 查吉日·事项分组头 + 金色格底
+    ("icon_remen", "查吉日·热门"),
+    ("icon_hunyin", "查吉日·婚姻"),
+    ("icon_shenghuo", "查吉日·生活"),
+    ("icon_gongshang", "查吉日·工商"),
+    ("icon_jianzhu", "查吉日·建筑"),
+    ("icon_jisi", "查吉日·祭祀"),
+    ("yiji_img_kuang", "查吉日·格子金框 315×123px"),
+]
+
+SOURCE_DIRS = [
+    ROOT / "android/app/src/main/res/drawable-xxhdpi",
+    ROOT / "android/app/src/main/res/drawable-nodpi",
+    ROOT / "jadx_out/resources/res/drawable-xxhdpi",
+    ROOT / "jadx_out/resources/res/drawable-nodpi",
+]
+
 CONTENTS = {"info": {"author": "xcode", "version": 1}}
 
 
 def source_for(name: str) -> Path:
-    for suffix in (".png", ".webp"):
-        p = SRC / f"{name}{suffix}"
-        if p.exists():
-            return p
-    raise FileNotFoundError(f"{name} not found in {SRC}")
+    for directory in SOURCE_DIRS:
+        for suffix in (".png", ".webp"):
+            p = directory / f"{name}{suffix}"
+            if p.exists():
+                return p
+    raise FileNotFoundError(f"{name} not found in {SOURCE_DIRS}")
 
 
 def main() -> None:
     ASSETS.mkdir(parents=True, exist_ok=True)
     (ASSETS / "Contents.json").write_text(json.dumps(CONTENTS, indent=2) + "\n")
 
+    icons = ICONS + EXTRA_ICONS
     missing = []
-    for name, _note in ICONS:
+    for name, _note in icons:
         try:
             src = source_for(name)
         except FileNotFoundError:
@@ -132,7 +225,7 @@ def main() -> None:
 
     if missing:
         raise SystemExit(f"缺少资源: {', '.join(missing)}")
-    print(f"\n完成：{len(ICONS)} 个图标 -> {ASSETS}")
+    print(f"\n完成：{len(icons)} 个图标 -> {ASSETS}")
 
 
 if __name__ == "__main__":

@@ -152,91 +152,144 @@ struct DateCalcView: View {
     }
 }
 
-/// 吉日查询（对应 Android `AuspiciousScreen`）。
+/// 查吉日（对应 Android `AuspiciousScreen` / 原版 `QueryYiJiActivity`）。
+///
+/// 红底顶栏「宜 | 忌」双 Tab → 6 组事项（热门/婚姻/生活/工商/建筑/祭祀）→ 点格子进三级择吉结果页。
 struct AuspiciousView: View {
-    private let matters = ["嫁娶", "开市", "搬家", "出行", "动土", "安床", "祭祀", "祈福",
-                           "入宅", "交易", "理发", "安葬", "起基", "修造", "纳财", "求医"]
-    @State private var selected = "嫁娶"
-    @State private var range = 60
+    @Environment(\.dismiss) private var dismiss
+    @State private var isYi = true
 
-    private var results: [(SolarDate, AlmanacDetail)] {
-        let today = SolarDate.today
-        return (0..<range).compactMap { offset in
-            let date = today.plusDays(offset)
-            let detail = AlmanacRepository.shared.detailOf(date)
-            return detail.yi.contains(selected) ? (date, detail) : nil
+    private struct Group {
+        let title: String
+        let icon: String
+        let items: [String]
+    }
+
+    private let groups: [Group] = [
+        Group(title: "热门", icon: "icon_remen",
+              items: ["嫁娶", "入宅", "会亲友", "开市", "出行", "订盟", "置产", "盖屋", "祈福"]),
+        Group(title: "婚姻", icon: "icon_hunyin",
+              items: ["嫁娶", "纳采", "纳婿", "安床", "问名", "合帐"]),
+        Group(title: "生活", icon: "icon_shenghuo",
+              items: ["会亲友", "出行", "扫舍", "入学", "理发", "习艺", "伐木", "栽种",
+                      "求医", "探病", "针灸", "移徙"]),
+        Group(title: "工商", icon: "icon_gongshang",
+              items: ["开市", "开仓", "出货财", "赴任", "订盟", "纳财", "立券", "交易", "置产"]),
+        Group(title: "建筑", icon: "icon_jianzhu",
+              items: ["入宅", "盖屋", "开渠", "动土", "作灶", "造仓", "作梁", "上梁", "掘井"]),
+        Group(title: "祭祀", icon: "icon_jisi",
+              items: ["祭祀", "求嗣", "开光", "祈福", "入殓", "安葬", "安香", "修坟", "行丧"]),
+    ]
+
+    private let gold = Color(hex: 0x9B6A31)
+
+    var body: some View {
+        VStack(spacing: 0) {
+            topBar
+            ScrollView(showsIndicators: false) {
+                VStack(alignment: .leading, spacing: 0) {
+                    ForEach(groups, id: \.title) { group in
+                        HStack(spacing: 8) {
+                            Image(group.icon)
+                                .resizable()
+                                .interpolation(.high)
+                                .aspectRatio(contentMode: .fit)
+                                .frame(width: 17, height: 17)
+                            Text(group.title)
+                                .font(.system(size: 20, weight: .bold))
+                                .foregroundStyle(gold)
+                                .offset(y: -2)
+                        }
+                        .padding(.leading, 15)
+                        .padding(.trailing, 15)
+                        .padding(.top, 15)
+                        .padding(.bottom, 9.7)
+
+                        ForEach(Array(stride(from: 0, to: group.items.count, by: 3)), id: \.self) { start in
+                            HStack(spacing: 15) {
+                                ForEach(Array(group.items[start..<min(start + 3, group.items.count)]), id: \.self) { item in
+                                    NavigationLink(value: AppRoute.chooseDay(item, isYi)) {
+                                        cell(item)
+                                    }
+                                    .buttonStyle(.plain)
+                                    .frame(maxWidth: .infinity)
+                                }
+                                if start + 3 > group.items.count {
+                                    ForEach(0..<(3 - (group.items.count - start)), id: \.self) { _ in
+                                        Spacer().frame(maxWidth: .infinity)
+                                    }
+                                }
+                            }
+                            .padding(.horizontal, 15)
+                            .frame(height: 41)
+                            Spacer().frame(height: 10)
+                        }
+                    }
+                    Spacer().frame(height: 10)
+                }
+                .padding(.bottom, 80)
+            }
+        }
+        .background(Color(hex: 0xF7F5EF))
+        .navigationBarBackButtonHidden(true)
+        .toolbar(.hidden, for: .navigationBar)
+        .toolbar(.hidden, for: .tabBar)
+    }
+
+    private var topBar: some View {
+        RedTopBar(height: Metrics.titleBarHeight) {
+            ZStack {
+                HStack(spacing: 0) {
+                    tab("宜", selected: isYi) { isYi = true }
+                    tab("忌", selected: !isYi) { isYi = false }
+                }
+                HStack {
+                    Button { dismiss() } label: {
+                        Image(systemName: "chevron.left")
+                            .font(.system(size: 18, weight: .medium))
+                            .foregroundStyle(.white)
+                            .frame(width: 46, height: 46)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    Spacer()
+                }
+            }
         }
     }
 
-    var body: some View {
-        ScrollView(showsIndicators: false) {
-            VStack(spacing: 10) {
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("选择事项").font(.system(size: 13)).foregroundStyle(AppColor.textSecondary)
-                    FlowLayout(spacing: 6) {
-                        ForEach(matters, id: \.self) { matter in
-                            Button { selected = matter } label: {
-                                Text(matter)
-                                    .font(.system(size: 12))
-                                    .foregroundStyle(matter == selected ? .white : AppColor.textPrimary)
-                                    .padding(.horizontal, 10).padding(.vertical, 5)
-                                    .background(matter == selected ? AppColor.primary : AppColor.pageBg)
-                                    .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
-                            }
-                            .buttonStyle(.plain)
-                        }
-                    }
-                    HStack(spacing: 8) {
-                        Text("范围").font(.system(size: 12)).foregroundStyle(AppColor.textSecondary)
-                        ForEach([30, 60, 120], id: \.self) { days in
-                            Button { range = days } label: {
-                                Text("未来 \(days) 天")
-                                    .font(.system(size: 11))
-                                    .foregroundStyle(range == days ? AppColor.accent : AppColor.textSecondary)
-                                    .padding(.horizontal, 10).padding(.vertical, 4)
-                                    .background(range == days ? AppColor.accent.opacity(0.12) : AppColor.pageBg)
-                                    .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
-                            }
-                            .buttonStyle(.plain)
-                        }
-                    }
-                    Text("「\(selected)」的吉日共 \(results.count) 天（未来 \(range) 天）")
-                        .font(.system(size: 12)).foregroundStyle(AppColor.yiGreen)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(14)
-                .cardStyle()
-
-                ForEach(Array(results.enumerated()), id: \.offset) { _, item in
-                    NavigationLink(value: AppRoute.day(item.0)) {
-                        HStack(spacing: 10) {
-                            VStack(alignment: .leading, spacing: 1) {
-                                Text("\(item.0.month)/\(item.0.day)")
-                                    .font(.system(size: 15, weight: .medium))
-                                Text("\(item.1.day.weekName) \(item.1.day.lunar.dayName)")
-                                    .font(.system(size: 10)).foregroundStyle(AppColor.textTertiary)
-                            }
-                            .frame(width: 74, alignment: .leading)
-                            VStack(alignment: .leading, spacing: 3) {
-                                Text("宜 " + item.1.yi.prefix(5).joined(separator: " "))
-                                    .font(.system(size: 11)).foregroundStyle(AppColor.yiGreen).lineLimit(1)
-                                Text("忌 " + item.1.ji.prefix(5).joined(separator: " "))
-                                    .font(.system(size: 11)).foregroundStyle(AppColor.jiRed).lineLimit(1)
-                            }
-                            Spacer()
-                            ApkIconView(.rowArrow)
-                        }
-                        .padding(12)
-                        .cardStyle()
-                    }
-                    .buttonStyle(.plain)
-                }
+    private func tab(_ text: String, selected: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            VStack {
+                Spacer()
+                Text(text)
+                    .font(.system(size: selected ? 18 : 16))
+                    .foregroundStyle(selected ? .white : .white.opacity(0.8))
+                Spacer()
+                Rectangle()
+                    .fill(selected ? Color.white : .clear)
+                    .frame(width: 15, height: 2)
+                    .padding(.bottom, 4)
             }
-            .padding(12)
-            .padding(.bottom, 80)
+            .frame(width: 45, height: 46)
+            .contentShape(Rectangle())
         }
-        .background(AppColor.pageBg)
-        .navigationTitle("吉日查询")
-        .navigationBarTitleDisplayMode(.inline)
+        .buttonStyle(.plain)
+    }
+
+    private func cell(_ item: String) -> some View {
+        ZStack {
+            Image("yiji_img_kuang")
+                .resizable()
+                .interpolation(.high)
+                .aspectRatio(contentMode: .fill)
+            Text(item)
+                .font(.system(size: 18))
+                .foregroundStyle(gold)
+                .offset(x: -0.57, y: -1.1)
+        }
+        .frame(maxWidth: .infinity)
+        .frame(height: 41)
+        .contentShape(Rectangle())
     }
 }

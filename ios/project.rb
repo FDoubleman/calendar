@@ -67,8 +67,8 @@ app.build_configurations.each do |config|
     'INFOPLIST_KEY_NSLocationWhenInUseUsageDescription' => '用于定位并获取当地天气',
     'ASSETCATALOG_COMPILER_APPICON_NAME' => '',
     'TARGETED_DEVICE_FAMILY' => '1,2',
-    'MARKETING_VERSION' => '1.0.0',
-    'CURRENT_PROJECT_VERSION' => '1',
+    'MARKETING_VERSION' => '1.1.0',
+    'CURRENT_PROJECT_VERSION' => '2',
   })
 end
 

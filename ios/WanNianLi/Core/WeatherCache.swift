@@ -29,7 +29,7 @@ struct WeatherNow: Hashable {
     }
 }
 
-struct WeatherCity: Hashable {
+struct WeatherCity: Hashable, Codable {
     let id: String
     let name: String
     let adm1: String

@@ -15,6 +15,11 @@ enum AppRoute: Hashable {
     case wellness
     case fullAlmanac(SolarDate)
     case add
+    case settings
+    case search
+    case reminderCenter
+    case chooseDay(String, Bool)
+    case weatherAnomaly(WeatherAnomaly)
 }
 
 extension View {
@@ -31,12 +36,25 @@ extension View {
             case .auspicious: AuspiciousView()
             case .compass(let date): CompassRoseView(date: date)
             case .schedule(let date): ScheduleListView(filterDate: date)
-            case .login: LoginView(onSuccess: {})
+            case .login: LoginDestinationView()
             case .wellness: WellnessScreen()
             case .fullAlmanac(let date): DayDetailView(date: date)
             case .add: AddEntryView()
+            case .settings: SettingsView()
+            case .search: SearchView()
+            case .reminderCenter: ReminderCenterView()
+            case .chooseDay(let term, let isYi): ChooseDayView(term: term, isYi: isYi)
+            case .weatherAnomaly(let anomaly): WeatherAnomalyView(anomaly: anomaly)
             }
         }
+    }
+}
+
+/// 登录页路由包装：成功后自动返回上一页（Android `onSuccess` 回 Tabs）。
+private struct LoginDestinationView: View {
+    @Environment(\.dismiss) private var dismiss
+    var body: some View {
+        LoginView(onSuccess: { dismiss() })
     }
 }
 
