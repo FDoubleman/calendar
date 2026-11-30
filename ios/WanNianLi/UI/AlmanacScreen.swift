@@ -16,6 +16,7 @@ struct AlmanacScreen: View {
     @State private var expandedMore = false
     @State private var infoAlert: String?
     @ObservedObject private var appSelection = AppSelection.shared
+    @Environment(\.colorScheme) private var colorScheme
 
     private var detail: AlmanacDetail { AlmanacRepository.shared.detailOf(date) }
     private var fortune: FortuneDay { FortuneEngine.of(detail) }
@@ -128,17 +129,30 @@ struct AlmanacScreen: View {
     private func almanacPage(_ d: AlmanacDetail) -> some View {
         ScrollView(showsIndicators: false) {
             VStack(spacing: 8) {
-                dateTitleRow(d)
-                bigLunarRow(d)
-                yiJiCard(d)
-                listenBar(d)
-                huangDiCard(d)
-                expandMoreCard(d)
+                headerBlock(d)
+                listenBar(d).padding(.horizontal, 10)
+                huangDiCard(d).padding(.horizontal, 10)
+                expandMoreCard(d).padding(.horizontal, 10)
             }
-            .padding(.horizontal, 12)
-            .padding(.top, 10)
             .padding(.bottom, 90)
         }
+    }
+
+    /// 顶部白底区（对应 Android 的白色 Column，底角 12dp）：日期行 + 大字农历 + 宜忌。
+    private func headerBlock(_ d: AlmanacDetail) -> some View {
+        VStack(spacing: 8) {
+            dateTitleRow(d)
+            bigLunarRow(d)
+            yiJiCard(d)
+        }
+        .padding(.horizontal, 10)
+        .padding(.top, 10)
+        .padding(.bottom, 10)
+        .background(
+            UnevenRoundedRectangle(bottomLeadingRadius: 12, bottomTrailingRadius: 12,
+                                   style: .continuous)
+                .fill(AppColor.cardBg)
+        )
     }
 
     /// 日期行：「2026年11月28日 ⌄」居中 + 右侧「今」（非今日才显示，对齐官方 btn_jin）。
@@ -147,11 +161,14 @@ struct AlmanacScreen: View {
             Button {
                 showDayPicker = true
             } label: {
-                HStack(spacing: 2) {
+                HStack(spacing: 3) {
                     Text(String(format: "%d年%02d月%02d日", d.day.date.year, d.day.date.month, d.day.date.day))
-                        .font(.system(size: 15, weight: .medium))
-                        .foregroundStyle(AppColor.textPrimary)
-                    Text("⌄").font(.system(size: 12)).foregroundStyle(AppColor.textTertiary)
+                        .font(.system(size: 14))
+                        .foregroundStyle(Color(hex: 0x666666))
+                    Image("huangli_time_arrow_down")
+                        .resizable()
+                        .interpolation(.high)
+                        .frame(width: 7, height: 4)
                 }
             }
             .buttonStyle(.plain)
@@ -163,40 +180,44 @@ struct AlmanacScreen: View {
                         date = .today
                         appSelection.select(.today)
                     } label: {
-                        Text("今")
-                            .font(.system(size: 13))
-                            .foregroundStyle(AppColor.primary)
-                            .frame(width: 26, height: 26)
-                            .overlay(Circle().stroke(AppColor.primary, lineWidth: 1))
+                        Image("huangli_time_backtoday")
+                            .resizable()
+                            .interpolation(.high)
+                            .frame(width: 15, height: 15)
                     }
                     .buttonStyle(.plain)
+                    .accessibilityLabel("回到今天")
                     .padding(.trailing, 10)
                 }
             }
         }
-        .padding(.top, 4)
+        .frame(height: 25)
+        .padding(.top, 6)
     }
 
     /// 大字农历 + 左右翻日箭头（官方 img_pre_date / img_next_date）+ 节气角标。
     private func bigLunarRow(_ d: AlmanacDetail) -> some View {
         VStack(spacing: 4) {
-            HStack(spacing: 14) {
-                dayArrow("‹") { shiftDay(-1) }
-                VStack(spacing: 2) {
+            HStack(spacing: 20) {
+                dayArrowImage("btn_huangli_left") { shiftDay(-1) }
+                HStack(alignment: .top, spacing: 0) {
                     Text(Calligraphy.text(d.day.lunarDisplay))
-                        .font(Calligraphy.font(40))
+                        .font(Calligraphy.font(41))
                         .foregroundStyle(AppColor.accentSoft)
                     if let term = d.day.solarTerm {
                         Text(term)
-                            .font(.system(size: 11))
-                            .foregroundStyle(AppColor.solarTermRed)
-                            .padding(.horizontal, 8)
-                            .padding(.vertical, 1)
-                            .background(AppColor.solarTermRed.opacity(0.1))
-                            .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                            .font(.system(size: 10))
+                            .foregroundStyle(.white)
+                            .frame(width: 17, height: 30)
+                            .background(
+                                Image("jieqi_bg")
+                                    .resizable()
+                                    .aspectRatio(contentMode: .fill)
+                            )
+                            .offset(y: 2)
                     }
                 }
-                dayArrow("›") { shiftDay(1) }
+                dayArrowImage("btn_huangli_right") { shiftDay(1) }
             }
             Text(String(format: "%@年 %@月 %@日［属%@］ %@ 第%d周",
                         d.day.ganzhi.year, d.day.ganzhi.month, d.day.ganzhi.day,
@@ -207,14 +228,16 @@ struct AlmanacScreen: View {
         .padding(.vertical, 2)
     }
 
-    private func dayArrow(_ text: String, action: @escaping () -> Void) -> some View {
+    private func dayArrowImage(_ name: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Text(text)
-                .font(.system(size: 22))
-                .foregroundStyle(AppColor.accentSoft.opacity(0.6))
-                .frame(width: 34, height: 34)
+            Image(name)
+                .resizable()
+                .interpolation(.high)
+                .aspectRatio(contentMode: .fit)
+                .frame(width: 32, height: 40)
         }
         .buttonStyle(.plain)
+        .accessibilityLabel(name == "btn_huangli_left" ? "前一天" : "后一天")
     }
 
     private func shiftDay(_ n: Int) {
@@ -226,65 +249,79 @@ struct AlmanacScreen: View {
     // MARK: - 宜忌
 
     private func yiJiCard(_ d: AlmanacDetail) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(alignment: .top) {
-                ApkIconView(.yiBadge)
-                chips(d.yi, color: AppColor.yiGreen, bg: AppColor.yiBg)
-                Spacer(minLength: 8)
-                // 官方 ll_jiri_search：日程（select_day_query）+ 问问（almanac_test_jiXon）
-                VStack(spacing: 8) {
-                    NavigationLink(value: AppRoute.schedule(isoDate(d.day.date))) {
-                        pillLabel("日程", color: AppColor.jiRed, bg: AppColor.jiBg)
-                    }
-                    .buttonStyle(.plain)
-                    Button {
-                        page = 1
-                    } label: {
-                        pillLabel("问问", color: Color(hex: 0x8A6D3B), bg: AppColor.warmCardBg)
-                    }
-                    .buttonStyle(.plain)
+        HStack(alignment: .center, spacing: 11) {
+            VStack(alignment: .leading, spacing: 3.14) {
+                HStack(alignment: .top, spacing: 5) {
+                    ApkIconView(.yiBadge, size: 21)
+                    chips(d.yi, color: AppColor.yiGreen, bg: AppColor.yiBg)
+                    Spacer(minLength: 0)
+                }
+                .padding(.top, 4.13)
+                .padding(.bottom, 6.4)
+
+                HStack(alignment: .top, spacing: 5) {
+                    ApkIconView(.jiBadge, size: 21)
+                    chips(d.ji, color: AppColor.jiRed, bg: AppColor.jiBg)
+                    Spacer(minLength: 0)
                 }
             }
-            HStack(alignment: .top) {
-                ApkIconView(.jiBadge)
-                chips(d.ji, color: AppColor.jiRed, bg: AppColor.jiBg)
+            .frame(maxWidth: .infinity, alignment: .leading)
+
+            // 官方 ll_jiri_search：日程（select_day_query）+ 问问（almanac_test_jiXon）
+            VStack(spacing: 7) {
+                NavigationLink(value: AppRoute.schedule(isoDate(d.day.date))) {
+                    actionButton("日程", color: Color(hex: 0xE0433A), asset: "huangli_btn_ze")
+                }
+                .buttonStyle(.plain)
+                Button {
+                    page = 1
+                } label: {
+                    actionButton("问问", color: Color(hex: 0xA34E1D), asset: "huangli_btn_ce")
+                }
+                .buttonStyle(.plain)
             }
         }
-        .padding(14)
-        .cardStyle()
+        .padding(.horizontal, 10)
+        .padding(.top, 5)
+        .padding(.bottom, 5.86)
+        .background(almanacCardBackground)
     }
 
     private func isoDate(_ d: SolarDate) -> String {
         String(format: "%04d-%02d-%02d", d.year, d.month, d.day)
     }
 
-    private func pillLabel(_ title: String, color: Color, bg: Color) -> some View {
-        Text(title)
-            .font(.system(size: 12))
-            .foregroundStyle(color)
-            .frame(width: 56)
-            .padding(.vertical, 5)
-            .background(bg)
-            .clipShape(Capsule())
-            .overlay(Capsule().stroke(color.opacity(0.5), lineWidth: 0.8))
+    private func actionButton(_ title: String, color: Color, asset: String) -> some View {
+        ZStack {
+            Image(asset)
+                .resizable()
+                .interpolation(.high)
+                .frame(width: 56, height: 28)
+            Text(title)
+                .font(.system(size: 14))
+                .foregroundStyle(color)
+                .offset(y: -0.86)
+        }
+        .frame(width: 56, height: 28)
     }
 
     private func chips(_ terms: [String], color: Color, bg: Color) -> some View {
-        FlowLayout(spacing: 6) {
+        FlowLayout(spacing: 8, lineSpacing: 4.85) {
             ForEach(terms, id: \.self) { term in
                 Button {
                     explaining = term
                 } label: {
                     Text(term)
-                        .font(.system(size: 14))
+                        .font(.system(size: 13))
                         .foregroundStyle(color)
-                        .padding(.horizontal, 11)
-                        .padding(.vertical, 6)
-                        .background(bg)
-                        .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+                        .lineLimit(1)
+                        .padding(.horizontal, 4)
+                        .frame(height: 18.57)
+                        .background(bg.opacity(0.55))
+                        .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
                         .overlay(
-                            RoundedRectangle(cornerRadius: 6, style: .continuous)
-                                .stroke(color.opacity(0.45), lineWidth: 0.8)
+                            RoundedRectangle(cornerRadius: 4, style: .continuous)
+                                .stroke(color.opacity(0.65), lineWidth: 1 / 3)
                         )
                 }
                 .buttonStyle(.plain)
@@ -296,61 +333,100 @@ struct AlmanacScreen: View {
         Button {
             speak(d)
         } label: {
-            HStack(spacing: 8) {
+            HStack(spacing: 6) {
                 ApkIconView(.play)
                 Text("今日宜忌，点击收听")
                     .font(.system(size: 14))
                     .foregroundStyle(.white)
             }
             .frame(maxWidth: .infinity)
-            .padding(.vertical, 11)
+            .frame(height: 40)
             .background(
-                LinearGradient(colors: [Color(hex: 0xE8863C), Color(hex: 0xE0702E)],
-                               startPoint: .leading, endPoint: .trailing)
+                Image("huangli_img_btn")
+                    .resizable(capInsets: EdgeInsets(top: 12, leading: 32, bottom: 12, trailing: 32),
+                               resizingMode: .stretch)
             )
-            .clipShape(Capsule())
         }
         .buttonStyle(.plain)
     }
 
     // MARK: - 黄历大卡（官方 huangli_guide）
 
+    /// 官方 `huangli_img_kuang` 九宫格金框（四角有花口）。深色下换成暖黑卡片，
+    /// 否则深色文字会落在暖白底上（保持与其它页一致的深色可读性）。
+    @ViewBuilder
+    private var almanacCardBackground: some View {
+        if colorScheme == .dark {
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .fill(AppColor.cardBg)
+                .overlay(
+                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                        .stroke(AppColor.warmCardBorder, lineWidth: 1)
+                )
+        } else {
+            Image("huangli_img_kuang")
+                .resizable(capInsets: EdgeInsets(top: 12, leading: 12, bottom: 12, trailing: 12),
+                           resizingMode: .stretch)
+        }
+    }
+
+    private var goldRule: some View {
+        Rectangle().fill(Color(hex: 0x985F1C)).frame(height: 0.5)
+    }
+
+    private var goldRuleSoft: some View {
+        Rectangle().fill(Color(hex: 0xC28237).opacity(0.5)).frame(height: 2).padding(.top, 2)
+    }
+
+    private var goldHairline: some View {
+        Rectangle().fill(Color(hex: 0xC28237).opacity(0.7)).frame(height: 0.5)
+    }
+
     private func huangDiCard(_ d: AlmanacDetail) -> some View {
-        VStack(spacing: 10) {
+        VStack(spacing: 0) {
             Text("黄帝纪元" + chineseNumber(d.huangDiYear) + "年")
-                .font(.system(size: 16, weight: .medium))
+                .font(.system(size: 16))
                 .foregroundStyle(AppColor.textPrimary)
+                .padding(.top, 8.86)
+                .padding(.bottom, 7.71)
 
-            HStack(alignment: .top, spacing: 0) {
+            goldRule
+            goldRuleSoft
+
+            HStack(spacing: 0) {
                 quad("五行", d.wuxing)
+                goldVLine(14)
                 quad("值神", d.zhiShen)
-                quad("冲煞", d.chongSha)
-                quad("星宿", d.xingXiu)
+                goldVLine(14)
+                quad("冲煞", chongShaShort(d.chongSha))
+                goldVLine(14)
+                quad("星宿", String(d.xingXiu.prefix(3)))
             }
+            .frame(height: 58)
 
-            divider
+            goldHairline
             compassSection(d)
-            divider
+            goldHairline
             detailColumns(d)
-            divider
+            goldHairline
             shichenSection(d)
-            divider
+            goldHairline
 
-            // 官方 ll_almanac_fanyi：📖 查看白话文
+            // 官方 ll_almanac_fanyi：📖 查看白话文（35dp 行）
             NavigationLink(value: AppRoute.baihua(d.day.date)) {
-                HStack(spacing: 6) {
+                HStack(spacing: 5) {
                     ApkIconView(.baihuaBook)
                     Text("查看白话文")
-                        .font(.system(size: 14, weight: .medium))
-                        .foregroundStyle(AppColor.accentSoft)
+                        .font(.system(size: 15))
+                        .foregroundStyle(Color(hex: 0xA34E1D))
                 }
                 .frame(maxWidth: .infinity)
-                .padding(.vertical, 4)
+                .frame(height: 35)
             }
             .buttonStyle(.plain)
         }
-        .padding(14)
-        .cardStyle()
+        .padding(.horizontal, 15)
+        .background(almanacCardBackground)
     }
 
     private var divider: some View {
@@ -358,14 +434,25 @@ struct AlmanacScreen: View {
     }
 
     private func quad(_ title: String, _ value: String) -> some View {
-        VStack(spacing: 5) {
-            Text(title).font(.system(size: 14)).foregroundStyle(AppColor.accent)
-            Text(value).font(.system(size: 13)).foregroundStyle(AppColor.textPrimary).lineLimit(2)
-                .minimumScaleFactor(0.85).multilineTextAlignment(.center)
+        VStack(spacing: 1) {
+            Text(title)
+                .font(.system(size: 16))
+                .foregroundStyle(AppColor.accent)
+                .lineLimit(1)
+            Text(value)
+                .font(.system(size: 15))
+                .foregroundStyle(AppColor.textPrimary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.75)
+                .frame(height: 20.3)
         }
         .frame(maxWidth: .infinity)
-        .frame(height: 58)
-        .frame(maxHeight: .infinity)
+    }
+
+    private func goldVLine(_ height: CGFloat) -> some View {
+        Rectangle()
+            .fill(Color(hex: 0xC28237).opacity(0.7))
+            .frame(width: 0.5, height: height)
     }
 
     /// 方位区：财神/喜神 | 罗盘图 | 福神/阳贵（对齐 Android `AlmanacOfficialPage` 的 74dp 三列）。
@@ -373,7 +460,7 @@ struct AlmanacScreen: View {
         HStack(spacing: 0) {
             VStack(spacing: 0) {
                 dirItem("财神", d.directions.caiShen)
-                hairline
+                goldHairline
                 dirItem("喜神", d.directions.xiShen)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -394,7 +481,7 @@ struct AlmanacScreen: View {
 
             VStack(spacing: 0) {
                 dirItem("福神", d.directions.fuShen)
-                hairline
+                goldHairline
                 dirItem("阳贵", d.directions.yangGui)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -403,15 +490,11 @@ struct AlmanacScreen: View {
     }
 
     private func dirItem(_ name: String, _ value: String) -> some View {
-        HStack(spacing: 5) {
-            Text(name).font(.system(size: 12)).foregroundStyle(Color(hex: 0xC28237))
-            Text(value).font(.system(size: 13, weight: .medium)).foregroundStyle(AppColor.accentSoft)
+        HStack(spacing: 2.5) {
+            Text(name).font(.system(size: 16)).foregroundStyle(Color(hex: 0xC28237)).lineLimit(1)
+            Text(value).font(.system(size: 15)).foregroundStyle(AppColor.textPrimary).lineLimit(1)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-    }
-
-    private var hairline: some View {
-        Rectangle().fill(AppColor.divider).frame(height: 0.5)
     }
 
     /// 三列明细：胎神+吉神宜趋 | 彭祖百忌 | 建除十二神+凶神宜忌（Android 163dp，列内 59/104 配比）。
@@ -420,14 +503,14 @@ struct AlmanacScreen: View {
             VStack(spacing: 0) {
                 detailBlock("今日胎神", d.taiShen, lines: 1)
                     .frame(maxHeight: .infinity)
-                hairline
-                detailBlock("吉神宜趋", d.jiShen.joined(separator: " "), lines: 2)
+                goldHairline
+                detailBlock("吉神宜趋", wrapPairs(d.jiShen, maxLines: 2), lines: 2)
                     .frame(maxHeight: .infinity)
             }
             .frame(maxWidth: .infinity)
             vLineFull
             VStack(spacing: 0) {
-                detailBlock("彭祖百忌", d.pengZu.split(separator: " ").joined(separator: "\n"), lines: 4)
+                detailBlock("彭祖百忌", pengZuLines(d.pengZu), lines: 4)
                     .frame(maxHeight: .infinity)
             }
             .frame(maxWidth: .infinity)
@@ -435,8 +518,8 @@ struct AlmanacScreen: View {
             VStack(spacing: 0) {
                 detailBlock("建除十二神", d.jianChuDay, lines: 1)
                     .frame(maxHeight: .infinity)
-                hairline
-                detailBlock("凶神宜忌", d.xiongShen.joined(separator: " "), lines: 2)
+                goldHairline
+                detailBlock("凶神宜忌", wrapPairs(d.xiongShen, maxLines: 2), lines: 2)
                     .frame(maxHeight: .infinity)
             }
             .frame(maxWidth: .infinity)
@@ -446,70 +529,93 @@ struct AlmanacScreen: View {
     }
 
     private var vLine: some View {
-        Rectangle().fill(AppColor.divider).frame(width: 0.5).frame(maxHeight: .infinity)
+        Rectangle().fill(Color(hex: 0xC28237).opacity(0.7)).frame(width: 0.5).frame(maxHeight: .infinity)
     }
 
     private var vLineFull: some View {
-        Rectangle().fill(AppColor.divider).frame(width: 0.5)
+        Rectangle().fill(Color(hex: 0xC28237).opacity(0.7)).frame(width: 0.5)
     }
 
     private func detailBlock(_ title: String, _ value: String, lines: Int = 1) -> some View {
-        VStack(spacing: 4) {
-            Text(title).font(.system(size: 12)).foregroundStyle(AppColor.accent)
+        VStack(spacing: 1) {
+            Text(title).font(.system(size: 16)).foregroundStyle(AppColor.accent).lineLimit(1)
             Text(value)
-                .font(.system(size: 12))
+                .font(.system(size: 15))
                 .foregroundStyle(AppColor.textPrimary)
                 .multilineTextAlignment(.center)
-                .lineSpacing(4)
+                .lineSpacing(2.5)
                 .lineLimit(lines)
         }
         .frame(maxWidth: .infinity)
-        .padding(.horizontal, 4)
+        .padding(.horizontal, 3)
     }
 
-    /// 时辰宜忌：官方三段式 12 列（干 / 支 / 吉凶）。
+    /// 时辰宜忌：官方三段式 12 列（干 / 支 / 吉凶），整行可点进时辰详情。
     private func shichenSection(_ d: AlmanacDetail) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(alignment: .top, spacing: 8) {
-                VStack(alignment: .leading, spacing: 0) {
-                    Text("时辰").font(.system(size: 13)).foregroundStyle(AppColor.accent)
-                    Text("宜忌").font(.system(size: 13)).foregroundStyle(AppColor.accent)
+        NavigationLink(value: AppRoute.shichen(d.day.date)) {
+            HStack(alignment: .center, spacing: 0) {
+                VStack(spacing: 0) {
+                    Text("时辰")
+                    Text("宜忌")
                 }
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 4) {
-                        ForEach(d.shichen) { row in
-                            shichenColumn(row)
-                        }
+                .font(.system(size: 16))
+                .foregroundStyle(AppColor.accent)
+                .padding(.horizontal, 2)
+
+                ForEach(Array(d.shichen.prefix(12).enumerated()), id: \.element.index) { index, row in
+                    let highlight = index == currentShichenIndex
+                    VStack(spacing: 0) {
+                        Text(String(row.ganzhi.prefix(1))).font(.system(size: 13))
+                        Text(String(row.ganzhi.suffix(1))).font(.system(size: 13))
+                        Text(row.lucky ? "吉" : "凶").font(.system(size: 13))
                     }
+                    .foregroundStyle(highlight ? AppColor.accent : AppColor.textPrimary)
+                    .frame(maxWidth: .infinity)
                 }
             }
-            NavigationLink(value: AppRoute.shichen(d.day.date)) {
-                HStack {
-                    Spacer()
-                    Text("点击查看十二时辰详情 ›")
-                        .font(.system(size: 10))
-                        .foregroundStyle(AppColor.textTertiary)
-                }
-            }
-            .buttonStyle(.plain)
+            .padding(.top, 5)
+            .padding(.bottom, 5)
+            .padding(.trailing, 5)
+            .contentShape(Rectangle())
         }
-        .padding(.vertical, 2)
+        .buttonStyle(.plain)
     }
 
-    private func shichenColumn(_ row: ShichenRow) -> some View {
-        let gan = String(row.ganzhi.prefix(1))
-        let zhi = String(row.ganzhi.suffix(1))
-        return VStack(spacing: 2) {
-            Text(gan).font(.system(size: 12)).foregroundStyle(AppColor.textSecondary)
-            Text(zhi).font(.system(size: 14, weight: .medium)).foregroundStyle(AppColor.textPrimary)
-            Text(row.lucky ? "吉" : "凶")
-                .font(.system(size: 11))
-                .foregroundStyle(row.lucky ? AppColor.yiGreen : AppColor.jiRed)
+    private var currentShichenIndex: Int? {
+        guard date == .today else { return nil }
+        let hour = Calendar.current.component(.hour, from: Date())
+        return ((hour + 1) / 2) % 12
+    }
+
+    /// 冲煞简写：去掉括号干支，并在「煞」前补空格（Android `chongShaShort`）。
+    private func chongShaShort(_ full: String) -> String {
+        let noParen = full.replacingOccurrences(
+            of: "\\([^)]*\\)", with: "", options: .regularExpression
+        )
+        if noParen.contains("煞") && !noParen.contains(" 煞") {
+            return noParen.replacingOccurrences(of: "煞", with: " 煞")
         }
-        .frame(width: 40)
-        .padding(.vertical, 6)
-        .background(row.lucky ? AppColor.yiBg : Color.clear)
-        .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+        return noParen
+    }
+
+    /// 吉神/凶神：每行 2 词，最多 maxLines 行（Android `wrapPairs`）。
+    private func wrapPairs(_ words: [String], maxLines: Int) -> String {
+        guard !words.isEmpty else { return "暂无" }
+        let take = Array(words.prefix(maxLines * 2))
+        return stride(from: 0, to: take.count, by: 2).map { start in
+            take[start..<min(start + 2, take.count)].joined(separator: " ")
+        }.joined(separator: "\n")
+    }
+
+    /// 彭祖百忌：两句各对半劈开，拼成 4 行（Android `pengZuLines`）。
+    private func pengZuLines(_ pengZu: String) -> String {
+        let parts = pengZu.split(separator: " ").map(String.init).filter { !$0.isEmpty }
+        guard parts.count >= 2, !parts[0].isEmpty, !parts[1].isEmpty else { return pengZu }
+        let a = parts[0], b = parts[1]
+        let ai = a.count / 2, bi = b.count / 2
+        let a1 = String(a.prefix(ai)), a2 = String(a.dropFirst(ai))
+        let b1 = String(b.prefix(bi)), b2 = String(b.dropFirst(bi))
+        return [a1, a2, b1, b2].joined(separator: "\n")
     }
 
     /// 「点击查看更多 / 收起更多」→ 每日黄历指南（收听 / 挑日子 / 查吉日）。
@@ -518,24 +624,26 @@ struct AlmanacScreen: View {
             Button {
                 withAnimation(.easeInOut(duration: 0.2)) { expandedMore.toggle() }
             } label: {
-                HStack(spacing: 6) {
+                HStack(spacing: 5) {
                     Text(expandedMore ? "收起更多" : "点击查看更多")
-                        .font(.system(size: 13))
-                        .foregroundStyle(AppColor.textSecondary)
-                    Text(expandedMore ? "⌃" : "⌄")
-                        .font(.system(size: 12))
-                        .foregroundStyle(AppColor.textTertiary)
+                        .font(.system(size: 15))
+                        .foregroundStyle(Color(hex: 0xA34E1D))
+                    Image(expandedMore ? "arrow_red_up" : "arrow_red_down")
+                        .resizable()
+                        .interpolation(.high)
+                        .frame(width: 8.67, height: 4)
                 }
                 .frame(maxWidth: .infinity)
-                .padding(.vertical, 2)
+                .frame(height: 39)
+                .background(AppColor.expandBarBg)
+                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
             }
             .buttonStyle(.plain)
 
             if expandedMore {
-                divider
                 VStack(alignment: .leading, spacing: 10) {
                     Text("每日黄历指南")
-                        .font(.system(size: 14, weight: .medium))
+                        .font(.system(size: 17, weight: .bold))
                         .foregroundStyle(AppColor.textPrimary)
                     HStack(spacing: 12) {
                         VStack(spacing: 1) {
@@ -557,10 +665,12 @@ struct AlmanacScreen: View {
                         }
                     }
                 }
+                .padding(.bottom, 12)
+                .padding(.horizontal, 12)
+                .background(AppColor.cardBg)
+                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
             }
         }
-        .padding(14)
-        .cardStyle()
     }
 
     private func guideButton(_ icon: String, _ label: String, action: @escaping () -> Void) -> some View {
@@ -931,6 +1041,7 @@ struct DayPickerSheet: View {
 /// 简易流式布局（SwiftUI 没有内置 FlowLayout）。
 struct FlowLayout: Layout {
     var spacing: CGFloat = 6
+    var lineSpacing: CGFloat? = nil
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         let maxWidth = proposal.width ?? .infinity
@@ -939,7 +1050,7 @@ struct FlowLayout: Layout {
             let size = view.sizeThatFits(.unspecified)
             if x + size.width > maxWidth, x > 0 {
                 x = 0
-                y += rowHeight + spacing
+                y += rowHeight + (lineSpacing ?? spacing)
                 rowHeight = 0
             }
             x += size.width + spacing
@@ -954,7 +1065,7 @@ struct FlowLayout: Layout {
             let size = view.sizeThatFits(.unspecified)
             if x + size.width > bounds.maxX, x > bounds.minX {
                 x = bounds.minX
-                y += rowHeight + spacing
+                y += rowHeight + (lineSpacing ?? spacing)
                 rowHeight = 0
             }
             view.place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(size))

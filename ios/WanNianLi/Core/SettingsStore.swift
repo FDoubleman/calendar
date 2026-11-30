@@ -42,7 +42,14 @@ final class SettingsStore: ObservableObject {
     private let keyRemind = "wnl.settings.remind"
 
     private init() {
-        let saved = defaults.string(forKey: keyTheme).flatMap(ThemeMode.init(rawValue:))
+        var saved = defaults.string(forKey: keyTheme).flatMap(ThemeMode.init(rawValue:))
+        // 调试/截图：`-theme light|dark|system` 可临时覆盖并写回，便于 UI 测试固定外观。
+        let args = ProcessInfo.processInfo.arguments
+        if let idx = args.firstIndex(of: "-theme"), idx + 1 < args.count,
+           let override = ThemeMode(rawValue: args[idx + 1]) {
+            // 只影响本次进程，不回写用户设置。
+            saved = override
+        }
         theme = saved ?? .system
         remindEnabled = defaults.object(forKey: keyRemind) as? Bool ?? true
     }

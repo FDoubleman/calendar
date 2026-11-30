@@ -519,6 +519,7 @@ func dateIntervalText(_ a: SolarDate, _ b: SolarDate) -> String {
 /// 红底顶栏「宜 | 忌」双 Tab → 6 组事项（热门/婚姻/生活/工商/建筑/祭祀）→ 点格子进三级择吉结果页。
 struct AuspiciousView: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.colorScheme) private var colorScheme
     @State private var isYi = true
 
     private struct Group {
@@ -543,7 +544,7 @@ struct AuspiciousView: View {
               items: ["祭祀", "求嗣", "开光", "祈福", "入殓", "安葬", "安香", "修坟", "行丧"]),
     ]
 
-    private let gold = Color(hex: 0x9B6A31)
+    private var gold: Color { AppColor.auspiciousGold }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -592,7 +593,7 @@ struct AuspiciousView: View {
                 .padding(.bottom, 80)
             }
         }
-        .background(Color(hex: 0xF7F5EF))
+        .background(AppColor.auspiciousBg)
         .navigationBarBackButtonHidden(true)
         .toolbar(.hidden, for: .navigationBar)
         .toolbar(.hidden, for: .tabBar)
@@ -634,10 +635,20 @@ struct AuspiciousView: View {
 
     private func cell(_ item: String) -> some View {
         ZStack {
-            Image("yiji_img_kuang")
-                .resizable()
-                .interpolation(.high)
-                .aspectRatio(contentMode: .fill)
+            if colorScheme == .dark {
+                // 深色下米色位图会变成一块块亮斑，这里用同色系暖黑代替。
+                RoundedRectangle(cornerRadius: 4, style: .continuous)
+                    .fill(AppColor.auspiciousCellBg)
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 4, style: .continuous)
+                            .stroke(gold.opacity(0.45), lineWidth: 0.8)
+                    )
+            } else {
+                Image("yiji_img_kuang")
+                    .resizable()
+                    .interpolation(.high)
+                    .aspectRatio(contentMode: .fill)
+            }
             Text(item)
                 .font(.system(size: 18))
                 .foregroundStyle(gold)

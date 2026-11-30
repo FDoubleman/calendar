@@ -7,7 +7,8 @@
 - 目标：iOS 17.0+ / Swift 5 语言模式 / Xcode 26.5
 - Bundle ID：`app.wannianli.ios`；版本 **1.1.0 (2)**
 - 天气：和风天气（与 Android 同 key、同接口机制）
-- 本轮对齐记录：[docs/28-iOS全功能对齐-R52](../docs/28-iOS全功能对齐-R52.md)
+- 本轮对齐记录：[docs/31-iOS深色侧滑与像素对齐-R55](../docs/31-iOS深色侧滑与像素对齐-R55.md)
+- 上一轮：[docs/30-iOS七项反馈修正-R54](../docs/30-iOS七项反馈修正-R54.md)
 
 | 日历 | 黄历 | 天气 | 我的 |
 |---|---|---|---|
@@ -20,6 +21,8 @@
   选中 53×30 红胶囊 + 官方 `tab_button_*` 位图。
 - **语音播报**：天气页右上气泡按钮用 `AVSpeechSynthesizer` 朗读当前天气。
 - **返回按钮统一**：所有二级页使用 APK `icon_back.png`（30pt），见 `UI/Theme.swift` 的 `BackButton`。
+- **侧滑返回**：`AppRoute.appDestinations()` 统一挂 `enableSwipeBack()`，用透明 `UIViewControllerRepresentable`
+  恢复被 `navigationBarBackButtonHidden(true)` 关掉的 `interactivePopGestureRecognizer`；根页不响应。
 - **四栈路由**（`AppRouter`）：每个 Tab 独立 `NavigationPath`，二级页返回后保持 Tab 状态；
   当前栈非空时自动隐藏底栏（与 Android 一致）。
 - **跨 Tab 共享日期**（`AppSelection`）：日历选中 11/26 后切黄历，黄历即显示 11/26；黄历翻日也会同步回日历。

@@ -48,7 +48,7 @@ final class FeatureParityUITests: XCTestCase {
     }
 
     func testSettingsPagesAndTheme() throws {
-        launch(["-tab", "3", "-route", "settings"])
+        launch(["-theme", "light", "-tab", "3", "-route", "settings"])
         let system = app.buttons["系统设置"]
         XCTAssertTrue(system.waitForExistence(timeout: 15))
         saveShot("feature_settings_root")
@@ -249,6 +249,42 @@ final class FeatureParityUITests: XCTestCase {
         app.buttons["tab.1"].tap()
         XCTAssertTrue(app.staticTexts["2026年11月26日"].waitForExistence(timeout: 10))
         saveShot("feature_calendar_shared_almanac")
+    }
+
+    /// 深色主题下从「宜 / 忌」点「入宅」进入择吉结果页：页面文字必须可读（截图存档），
+    /// 并且自定义红顶栏不能吃掉系统边缘侧滑返回。
+    func testChooseDayDarkThemeAndSwipeBack() throws {
+        launch(["-theme", "dark", "-tab", "0", "-route", "auspicious"])
+        let entry = app.buttons["入宅"].firstMatch
+        XCTAssertTrue(entry.waitForExistence(timeout: 20))
+        saveShot("feature_auspicious_dark")
+        entry.tap()
+
+        XCTAssertTrue(app.staticTexts["宜入宅"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts.matching(
+            NSPredicate(format: "label CONTAINS %@", "近期宜入宅的日子共有")
+        ).firstMatch.waitForExistence(timeout: 8))
+        saveShot("feature_choose_day_dark")
+
+        // 左边缘向右滑：应回到「宜 / 忌」页，且页面仍可交互。
+        let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.005, dy: 0.5))
+        let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5))
+        start.press(forDuration: 0.08, thenDragTo: end)
+        XCTAssertTrue(entry.waitForExistence(timeout: 5), "侧滑返回未生效")
+        XCTAssertFalse(app.staticTexts["宜入宅"].exists)
+        saveShot("feature_auspicious_after_swipe")
+    }
+
+    /// 根页侧滑不应卡死或误退 Tab。
+    func testSwipeBackAtRootKeepsTab() throws {
+        launch(["-theme", "light", "-tab", "0"])
+        XCTAssertTrue(app.buttons["tab.0"].waitForExistence(timeout: 20))
+        let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.005, dy: 0.5))
+        let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5))
+        start.press(forDuration: 0.08, thenDragTo: end)
+        XCTAssertTrue(app.buttons["tab.1"].waitForExistence(timeout: 5))
+        app.buttons["tab.1"].tap()
+        XCTAssertTrue(app.buttons["almanac.title.黄历"].waitForExistence(timeout: 10))
     }
 
     // MARK: - Helpers

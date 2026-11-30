@@ -13,7 +13,7 @@ final class AlmanacShotsUITests: XCTestCase {
     override func setUpWithError() throws {
         continueAfterFailure = false
         app = XCUIApplication()
-        app.launchArguments = ["-tab", "1"]
+        app.launchArguments = ["-theme", "light", "-tab", "1"]
         app.launch()
         XCTAssertTrue(app.wait(for: .runningForeground, timeout: 20))
     }
@@ -32,7 +32,7 @@ final class AlmanacShotsUITests: XCTestCase {
         // 滚到大卡底部：时辰宜忌 + 查看白话文
         let baihua = app.staticTexts["查看白话文"]
         var tries = 0
-        while !(baihua.exists && baihua.isHittable) && tries < 6 {
+        while !(baihua.exists && baihua.isHittable) && tries < 12 {
             scrollUp()
             tries += 1
         }

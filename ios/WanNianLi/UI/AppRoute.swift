@@ -26,27 +26,35 @@ extension View {
     /// 统一注册二级页面（每个 NavigationStack 各挂一次）。
     func appDestinations() -> some View {
         self.navigationDestination(for: AppRoute.self) { route in
-            switch route {
-            case .day(let date): DayOverviewView(date: date)
-            case .shichen(let date): ShichenView(date: date)
-            case .baihua(let date): BaihuaView(date: date)
-            case .festivalList: FestivalListView()
-            case .festivalDetail(let name, let date): FestivalDetailView(name: name, date: date)
-            case .dateCalc: DateCalcView()
-            case .auspicious: AuspiciousView()
-            case .compass(let date): CompassRoseView(date: date)
-            case .schedule(let date): ScheduleListView(filterDate: date)
-            case .login: LoginDestinationView()
-            case .wellness: WellnessScreen()
-            case .fullAlmanac(let date): DayDetailView(date: date)
-            case .add: AddEntryView()
-            case .settings: SettingsView()
-            case .search: SearchView()
-            case .reminderCenter: ReminderCenterView()
-            case .chooseDay(let term, let isYi): ChooseDayView(term: term, isYi: isYi)
-            case .weatherAnomaly(let anomaly): WeatherAnomalyView(anomaly: anomaly)
-            }
+            destinationView(for: route)
+                // 自定义红顶栏隐藏了系统返回键，这里把边缘侧滑返回一并恢复。
+                .enableSwipeBack()
         }
+    }
+}
+
+/// 二级页目的地。独立成函数，便于统一挂 `enableSwipeBack()`。
+@ViewBuilder
+private func destinationView(for route: AppRoute) -> some View {
+    switch route {
+    case .day(let date): DayOverviewView(date: date)
+    case .shichen(let date): ShichenView(date: date)
+    case .baihua(let date): BaihuaView(date: date)
+    case .festivalList: FestivalListView()
+    case .festivalDetail(let name, let date): FestivalDetailView(name: name, date: date)
+    case .dateCalc: DateCalcView()
+    case .auspicious: AuspiciousView()
+    case .compass(let date): CompassRoseView(date: date)
+    case .schedule(let date): ScheduleListView(filterDate: date)
+    case .login: LoginDestinationView()
+    case .wellness: WellnessScreen()
+    case .fullAlmanac(let date): DayDetailView(date: date)
+    case .add: AddEntryView()
+    case .settings: SettingsView()
+    case .search: SearchView()
+    case .reminderCenter: ReminderCenterView()
+    case .chooseDay(let term, let isYi): ChooseDayView(term: term, isYi: isYi)
+    case .weatherAnomaly(let anomaly): WeatherAnomalyView(anomaly: anomaly)
     }
 }
 

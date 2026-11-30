@@ -36,9 +36,9 @@ struct ChooseDayView: View {
                     Spacer().frame(height: 12)
                 }
             }
-            .background(Color(hex: 0xF7F7F7))
+            .background(AppColor.choosePageBg)
         }
-        .background(Color(hex: 0xF7F7F7))
+        .background(AppColor.choosePageBg)
         .navigationBarBackButtonHidden(true)
         .toolbar(.hidden, for: .navigationBar)
         .toolbar(.hidden, for: .tabBar)
@@ -101,11 +101,11 @@ struct ChooseDayView: View {
             HStack(spacing: 0) {
                 VStack(spacing: 0) {
                     rangeRow(label: "开始", date: start) { picking = 0; showPicker = true }
-                    Rectangle().fill(Color(hex: 0xDEDEDE)).frame(height: 0.5)
+                    Rectangle().fill(AppColor.divider).frame(height: 0.5)
                         .padding(.leading, 15)
                     rangeRow(label: "结束", date: end) { picking = 1; showPicker = true }
                 }
-                Rectangle().fill(Color(hex: 0xDEDEDE)).frame(width: 0.5, height: 100)
+                Rectangle().fill(AppColor.divider).frame(width: 0.5, height: 100)
                 Button { weekendOnly.toggle() } label: {
                     VStack(spacing: 8) {
                         Image(weekendOnly ? "check_true" : "check_false")
@@ -113,7 +113,7 @@ struct ChooseDayView: View {
                             .interpolation(.high)
                             .aspectRatio(contentMode: .fit)
                             .frame(width: 56, height: 32)
-                        Text("只看周末").font(.system(size: 16)).foregroundStyle(Color(hex: 0x888888))
+                        Text("只看周末").font(.system(size: 16)).foregroundStyle(AppColor.textSecondary)
                     }
                     .frame(width: 110, height: 100)
                     .contentShape(Rectangle())
@@ -121,17 +121,17 @@ struct ChooseDayView: View {
                 .buttonStyle(.plain)
             }
             .background(AppColor.cardBg)
-            Rectangle().fill(Color(hex: 0xDEDEDE)).frame(height: 0.5)
+            Rectangle().fill(AppColor.divider).frame(height: 0.5)
         }
     }
 
     private func rangeRow(label: String, date: SolarDate, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack(spacing: 6) {
-                Text(label).font(.system(size: 16)).foregroundStyle(Color(hex: 0xF5521F))
+                Text(label).font(.system(size: 16)).foregroundStyle(AppColor.chooseAccent)
                 Text(rangeText(date))
                     .font(.system(size: 16))
-                    .foregroundStyle(Color(hex: 0x222222))
+                    .foregroundStyle(AppColor.textPrimary)
                     .lineLimit(2)
                 Spacer()
             }
@@ -148,7 +148,7 @@ struct ChooseDayView: View {
         VStack(spacing: 8) {
             Text("\(term)：\(AlmanacRepository.shared.explain(term) ?? "暂无解释")")
                 .font(.system(size: 16))
-                .foregroundStyle(Color(hex: 0x222222))
+                .foregroundStyle(AppColor.textPrimary)
                 .multilineTextAlignment(.center)
                 .frame(maxWidth: .infinity)
                 .padding(.horizontal, 15)
@@ -156,14 +156,14 @@ struct ChooseDayView: View {
             HStack(spacing: 4) {
                 Text(results.isEmpty ? "近期没有\(prefix)\(term)的日子" : "近期\(prefix)\(term)的日子共有")
                     .font(.system(size: 16))
-                    .foregroundStyle(Color(hex: 0x888888))
+                    .foregroundStyle(AppColor.textSecondary)
                 if !results.isEmpty {
                     Text("\(results.count)")
                         .font(.system(size: 24, design: .monospaced))
-                        .foregroundStyle(Color(hex: 0xF5521F))
+                        .foregroundStyle(AppColor.chooseAccent)
                     Text("天")
                         .font(.system(size: 16))
-                        .foregroundStyle(Color(hex: 0x888888))
+                        .foregroundStyle(AppColor.textSecondary)
                 }
             }
             .padding(.top, 8)
@@ -179,19 +179,19 @@ struct ChooseDayView: View {
         let date = result.date
         let detail = result.detail
         let weekend = date.dayOfWeek >= 6
-        let accent = Color(hex: 0xF5521F)
-        let dayColor = weekend ? accent : Color(hex: 0x222222)
+        let accent = AppColor.chooseAccent
+        let dayColor = weekend ? accent : AppColor.textPrimary
         return HStack(spacing: 0) {
             VStack(spacing: 2) {
                 Text(String(format: "%d.%02d", date.year, date.month))
                     .font(.system(size: 14))
-                    .foregroundStyle(weekend ? accent : Color(hex: 0x333333))
+                    .foregroundStyle(weekend ? accent : AppColor.textPrimary)
                 Text(String(format: "%02d", date.day))
                     .font(.system(size: 36))
                     .foregroundStyle(dayColor)
                 Text(detail.day.weekName)
                     .font(.system(size: 14))
-                    .foregroundStyle(weekend ? accent : Color(hex: 0x888888))
+                    .foregroundStyle(weekend ? accent : AppColor.textSecondary)
             }
             .frame(width: 62)
             Rectangle().fill(accent).frame(width: 0.5, height: 86)
@@ -200,20 +200,20 @@ struct ChooseDayView: View {
                 HStack(alignment: .top) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(detail.day.lunarDisplay)
-                            .font(.system(size: 15)).foregroundStyle(Color(hex: 0x222222))
+                            .font(.system(size: 15)).foregroundStyle(AppColor.textPrimary)
                         Text("\(detail.day.ganzhi.year)年 \(detail.day.ganzhi.month)月 \(detail.day.ganzhi.day)日[属\(detail.day.zodiac)]")
-                            .font(.system(size: 15)).foregroundStyle(Color(hex: 0x222222))
+                            .font(.system(size: 15)).foregroundStyle(AppColor.textPrimary)
                             .lineLimit(1)
                         Text("值神：\(detail.zhiShen)    十二神：\(detail.jianChuDay)")
-                            .font(.system(size: 15)).foregroundStyle(Color(hex: 0x666666))
+                            .font(.system(size: 15)).foregroundStyle(AppColor.textSecondary)
                             .padding(.top, 4)
                         Text("星宿：\(detail.xingXiu)")
-                            .font(.system(size: 15)).foregroundStyle(Color(hex: 0x666666))
+                            .font(.system(size: 15)).foregroundStyle(AppColor.textSecondary)
                     }
                     Spacer(minLength: 4)
                     Text(relativeDay(date))
                         .font(.system(size: 14))
-                        .foregroundStyle(Color(hex: 0x999999))
+                        .foregroundStyle(AppColor.textTertiary)
                 }
                 HStack {
                     Spacer()

@@ -40,6 +40,21 @@ enum AppColor {
     static let jiRed = Color.dynamic(light: 0xC94A3F, dark: 0xE9695F)
     static let yiBg = Color.dynamic(light: 0xEAF6EC, dark: 0x1B2B1F)
     static let jiBg = Color.dynamic(light: 0xFBEDEB, dark: 0x2E1C1A)
+
+    // MARK: - 择吉（宜 / 忌）与择吉结果
+
+    /// 择吉页原版米色底 `color_F7F5EF`；深色下换成同色系的暖黑，避免整页刺眼。
+    static let auspiciousBg = Color.dynamic(light: 0xF7F5EF, dark: 0x15120E)
+    /// 原版金色标题 `#9B6A31`；深色下提亮到仍可辨识的暖金。
+    static let auspiciousGold = Color.dynamic(light: 0x9B6A31, dark: 0xD2A768)
+    /// 深色下格子代替米色位图：暖黑填充 + 金色描边。
+    static let auspiciousCellBg = Color.dynamic(light: 0xF7F0E4, dark: 0x2A2118)
+    /// 择吉结果页强调色 `#F5521F`（深色下略提亮保证对比度）。
+    static let chooseAccent = Color.dynamic(light: 0xF5521F, dark: 0xFF7448)
+    /// 择吉结果页浅灰底 `#F7F7F7`。
+    static let choosePageBg = Color.dynamic(light: 0xF7F7F7, dark: 0x121212)
+    /// 黄历「收起更多」条：官方 `#FCD7A7` 80%。
+    static let expandBarBg = Color.dynamic(light: 0xFCD7A7, dark: 0x3A2A18)
 }
 
 extension Color {
