@@ -651,8 +651,10 @@ struct WeatherDayDetailSheet: View {
                     label: "白天",
                     code: day.iconDay,
                     night: false,
-                    text: "\(day.textDay) \(day.tempMax)℃",
-                    wind: day.windScale.isEmpty ? "--" : "\(day.windDir) \(day.windScale)级",
+                    text: "\(day.textDay.isEmpty ? Weather15Icon.text(day.iconDay) : day.textDay) \(day.tempMax)℃",
+                    wind: day.windScale.isEmpty
+                        ? "--"
+                        : [day.windDir, weatherWindLevelText(day.windScale)].filter { !$0.isEmpty }.joined(separator: " "),
                     astroLabel: "日出",
                     astroValue: day.sunrise
                 )
@@ -660,10 +662,10 @@ struct WeatherDayDetailSheet: View {
                     label: "晚上",
                     code: day.iconNight.isEmpty ? day.iconDay : day.iconNight,
                     night: true,
-                    text: "\(day.textNight) \(day.tempMin)℃",
+                    text: "\(day.textNight.isEmpty ? Weather15Icon.text(day.iconNight.isEmpty ? day.iconDay : day.iconNight, night: true) : day.textNight) \(day.tempMin)℃",
                     wind: day.windScaleNight.isEmpty
                         ? "--"
-                        : "\(day.windDirNight.isEmpty ? "" : day.windDirNight + " ")\(day.windScaleNight)级",
+                        : [day.windDirNight, weatherWindLevelText(day.windScaleNight)].filter { !$0.isEmpty }.joined(separator: " "),
                     astroLabel: "日落",
                     astroValue: day.sunset
                 )
@@ -704,7 +706,11 @@ struct WeatherDayDetailSheet: View {
         astroValue: String
     ) -> some View {
         VStack(spacing: 4) {
-            WeatherIconView(code: code, night: night, size: 64)
+            Image(Weather15Icon.name(code, night: night))
+                .resizable()
+                .interpolation(.high)
+                .aspectRatio(contentMode: .fit)
+                .frame(width: 64, height: 64)
                 .padding(.bottom, 8)
             Text(label).font(.system(size: 13)).foregroundStyle(Color(hex: 0x888888))
             Text(text)

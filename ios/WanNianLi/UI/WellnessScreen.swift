@@ -180,64 +180,89 @@ struct WellnessScreen: View {
     }
 }
 
-/// 表盘：APK 四层素材 + 时针/分针/秒针。
+/// 表盘：APK 四层素材 + 时针/分针/秒针位图。
+///
+/// 绘制顺序、比例、角度逐项照抄官方 `ShiliWellnessDialView.onDraw()`：
+/// - `outer` 铺满；`selected` / `body` 内缩 `0.07971015`、尺寸 `0.84057975`，
+///   `selected` 按当前时辰 ordinal × 30° 旋转；
+/// - `wuxing` 偏移 `0.2768116`、尺寸 `0.4463768`（在 144pt 盘面上即 64.3pt、居中）；
+/// - 三根指针位图尺寸 `0.3768116`，绕外圆中心旋转：分针 `m*6°`、秒针 `s*6°`。
+///
+/// 时针按页面区分：
+/// - 日历首页卡片：24 小时盘面 `(h + m/60)*15°`，与官方首页卡片截图一致（未时 13:58 指向左下）；
+/// - 时历养生详情页：12 小时盘面 `((h%12) + m/60)*30°`，与官方详情页截图一致
+///   （15:13 时针与分针都指向右上）。
+///
+/// 时间由外层 `TimelineView` 每秒注入一次，秒针每秒走 6°，指针持续走动。
 struct WellnessDialView: View {
     let date: Date
+    /// 首页卡片按 24 小时盘面走针；详情页按 12 小时盘面。
+    var uses24HourHand: Bool = false
 
     var body: some View {
         GeometryReader { geo in
             let side = min(geo.size.width, geo.size.height)
-            let hour = Calendar.current.component(.hour, from: date)
-            let minute = Calendar.current.component(.minute, from: date)
-            let second = Calendar.current.component(.second, from: date)
+            let calendar = Calendar.current
+            let hour = calendar.component(.hour, from: date)
+            let minute = calendar.component(.minute, from: date)
+            let second = calendar.component(.second, from: date)
+            let minuteF = Double(minute) + Double(second) / 60
+            let periodOrdinal = ((hour + 1) / 2) % 12
+            let hourAngle = uses24HourHand
+                ? (Double(hour) + minuteF / 60) * 15
+                : (Double(hour % 12) + minuteF / 60) * 30
+
             ZStack {
-                Image("wellness_dial_outer").resizable().frame(width: side, height: side)
-                Image("wellness_dial_selected")
-                    .resizable()
-                    .frame(width: side * 0.92, height: side * 0.92)
-                    .rotationEffect(.degrees(Double(hour) * 15))
-                Image("wellness_dial_body")
-                    .resizable()
-                    .frame(width: side * 0.92, height: side * 0.92)
-                Image("wellness_dial_wuxing")
-                    .resizable()
-                    .frame(width: side * 0.48, height: side * 0.48)
-                Canvas { ctx, size in
-                    let c = CGPoint(x: size.width / 2, y: size.height / 2)
-                    let r = min(size.width, size.height) / 2
-                    func hand(_ angle: Double, _ length: CGFloat, _ color: Color, _ width: CGFloat) {
-                        let a = (angle - 90) * .pi / 180
-                        var path = Path()
-                        path.move(to: c)
-                        path.addLine(to: CGPoint(x: c.x + cos(a) * r * length, y: c.y + sin(a) * r * length))
-                        ctx.stroke(path, with: .color(color), style: StrokeStyle(lineWidth: width, lineCap: .round))
-                    }
-                    let hourAngle = (Double(hour % 12) + Double(minute) / 60) * 30
-                    hand(hourAngle, 0.20, Color(hex: 0x4A2412), 7)
-                    hand(Double(minute) * 6, 0.30, Color(hex: 0x4A2412), 4)
-                    hand(Double(second) * 6, 0.34, Color(hex: 0xF26B21), 2)
-                    ctx.fill(Path(ellipseIn: CGRect(x: c.x - 5, y: c.y - 5, width: 10, height: 10)), with: .color(Color(hex: 0x4A2412)))
-                }
-                .frame(width: side, height: side)
+                dialImage("shili_wellness_dial_outer", side: side)
+                dialImage("shili_wellness_dial_selected", side: side * 0.84057975)
+                    .rotationEffect(.degrees(Double(periodOrdinal) * 30))
+                dialImage("shili_wellness_dial_body", side: side * 0.84057975)
+                dialImage("shili_wellness_dial_wuxing", side: side * 0.4463768)
+                dialImage("shili_wellness_dial_hour", side: side * 0.3768116)
+                    .rotationEffect(.degrees(hourAngle))
+                dialImage("shili_wellness_dial_minute", side: side * 0.3768116)
+                    .rotationEffect(.degrees(minuteF * 6))
+                dialImage("shili_wellness_dial_second", side: side * 0.3768116)
+                    .rotationEffect(.degrees(Double(second) * 6))
             }
             .frame(width: side, height: side)
         }
         .aspectRatio(1, contentMode: .fit)
+        .accessibilityLabel("时历养生实时时钟")
+    }
+
+    private func dialImage(_ name: String, side: CGFloat) -> some View {
+        Image(name)
+            .resizable()
+            .interpolation(.high)
+            .frame(width: side, height: side)
     }
 }
 
-/// 日历页的时历养生卡。
-/// 日历首页「时历养生」卡（逐项对齐 Android `WellnessCard` / `view_calendar_shili_wellness_card.xml`）。
+/// 日历首页「时历养生」卡（逐项对齐官方 `view_calendar_shili_wellness_card.xml`）。
 ///
-/// 卡高 211.4pt、竖向渐变 `#FFEFD5 → #FFE4C0`、12pt 圆角；底部装饰图 72.9pt；
-/// 表盘 144pt（left 15 / top 52）、时辰胶囊（left 179 / top 52、28pt 高、圆角 15）、
-/// 宜/忌两行（left 177 / top 95.4，徽章 27pt + 5pt 圆点 + 15pt 文案）。
+/// 卡宽 = 屏宽 - 20pt、卡高 211.4pt、竖向渐变 `#FFEFD5 → #FFE4C0`、12pt 圆角；
+/// 底部装饰图 72.9pt；表盘 144pt（left 20 / top 52）、时辰胶囊（left 184 / top 53、right 15、
+/// 28pt 高、圆角 15、8% #A1301F）、宜/忌两块（left 184 / top 97.4、right 15，
+/// 徽章 27pt + 9pt 间距 + 5pt 圆点 + 15pt 文案，文案 70% 不透明度）。
+///
+/// 每个自然秒重绘一次：表盘秒针每秒走 6°，分针/时针同步推进；跨时辰时胶囊与宜忌自动换。
 struct WellnessCard: View {
-    private var shichen: ShichenNow { .current() }
-    private var period: WellnessPeriod { WellnessData.period(for: shichen) }
+    /// 对齐到整秒的时间轴：`TimelineView(.periodic(from: .now, by: 1))` 的相位取决于视图创建时刻，
+    /// 会让秒针在「.37 秒」这种非整秒位置跳；取整到当前整秒作为起点，可保证与原版 ticker 一样整秒跳动。
+    private static let tickStart = Date(timeIntervalSince1970: Date().timeIntervalSince1970.rounded(.down))
 
     var body: some View {
-        ZStack(alignment: .topLeading) {
+        TimelineView(.periodic(from: Self.tickStart, by: 1)) { context in
+            card(at: context.date)
+        }
+    }
+
+    private func card(at date: Date) -> some View {
+        let shichen = ShichenNow.current(date)
+        let period = WellnessData.period(for: shichen)
+
+        return ZStack(alignment: .topLeading) {
             LinearGradient(colors: [Color(hex: 0xFFEFD5), Color(hex: 0xFFE4C0)],
                            startPoint: .top, endPoint: .bottom)
 
@@ -253,13 +278,15 @@ struct WellnessCard: View {
             Text("时历养生")
                 .font(.system(size: 18, weight: .bold))
                 .foregroundStyle(Color(hex: 0x222222))
+                // 先锁定 25pt 文案行盒，再补 12pt 外边距；顺序反过来会让 `.frame`
+                // 把上面 12pt padding 压扁，标题会贴到卡顶（与官方截图差 8pt）。
+                .frame(height: 25, alignment: .center)
                 .padding(.leading, 12)
                 .padding(.top, 12)
-                .frame(height: 25, alignment: .center)
 
             HStack(spacing: 1) {
                 Text("查看详情").font(.system(size: 14)).foregroundStyle(Color(hex: 0x222222))
-                Image("ic_home_card_more_gray")
+                Image("icon_home_card_more_gray")
                     .renderingMode(.template)
                     .resizable()
                     .frame(width: 11, height: 11)
@@ -268,36 +295,37 @@ struct WellnessCard: View {
             .opacity(0.5)
             .frame(maxWidth: .infinity, alignment: .trailing)
             .padding(.trailing, 10)
-            .offset(y: 2.6)
+            .offset(y: 3.3)
             .frame(height: 44, alignment: .center)
 
-            WellnessDialView(date: Date())
+            WellnessDialView(date: date, uses24HourHand: true)
                 .frame(width: 144, height: 144)
-                .offset(x: 15, y: 52)
+                .offset(x: 20, y: 52)
 
-            Text("\(shichen.name) \(period.range)")
-                .font(.system(size: 16, weight: .bold))
+            Text("\(shichen.name) \(period.homeRange)")
+                .font(.system(size: 17.5, weight: .bold))
                 .foregroundStyle(Color(hex: 0xA1301F))
                 .lineLimit(1)
                 .frame(maxWidth: .infinity, alignment: .center)
                 .frame(height: 28)
                 .background(Color(hex: 0xA1301F).opacity(0.08))
                 .clipShape(RoundedRectangle(cornerRadius: 15, style: .continuous))
-                .padding(.leading, 179)
-                .padding(.trailing, 12)
-                .offset(y: 52)
+                .padding(.leading, 184)
+                .padding(.trailing, 15)
+                .offset(y: 53)
 
-            VStack(alignment: .leading, spacing: 16.6) {
-                wellnessItems(badge: "img_slys_yi", dot: Color(hex: 0x09924D), items: period.yi)
-                wellnessItems(badge: "img_slys_ji", dot: Color(hex: 0xC81F16), items: period.ji)
+            VStack(alignment: .leading, spacing: 9.1) {
+                wellnessItems(badge: "wellness_badge_yi", dot: Color(hex: 0x09924D), items: period.homeYi)
+                wellnessItems(badge: "wellness_badge_ji", dot: Color(hex: 0xC81F16), items: period.homeJi)
             }
-            .padding(.leading, 177)
-            .padding(.trailing, 12)
-            .offset(y: 95.4)
+            .padding(.leading, 184)
+            .padding(.trailing, 15)
+            .offset(y: 97.4)
         }
         .frame(maxWidth: .infinity)
         .frame(height: 211.4)
         .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .padding(.horizontal, 10)
     }
 
     private func wellnessItems(badge: String, dot: Color, items: [String]) -> some View {
@@ -313,10 +341,10 @@ struct WellnessCard: View {
                         Circle().fill(dot).frame(width: 5, height: 5)
                         Text(item)
                             .font(.system(size: 15))
-                            .foregroundStyle(Color(hex: 0x53140A))
+                            .foregroundStyle(Color(hex: 0x53140A).opacity(0.7))
                             .lineLimit(1)
                     }
-                    .frame(height: 17.7)
+                    .frame(height: 21.3)
                 }
             }
             Spacer(minLength: 0)
@@ -335,9 +363,35 @@ struct WellnessPeriod {
     let tag: String
     let yi: [String]
     let ji: [String]
+    /// 首页卡片短句（官方首页卡片与详情页文案并不完全一致，例如未时卡片为
+    /// 「宜轻量运动 / 宜梳理思虑 / 忌午睡过长 / 忌剧烈运动」）。
+    let homeYi: [String]
+    let homeJi: [String]
+
+    init(name: String, range: String, detail: String, detailYi: String, detailJi: String,
+         tag: String, yi: [String], ji: [String],
+         homeYi: [String]? = nil, homeJi: [String]? = nil) {
+        self.name = name
+        self.range = range
+        self.detail = detail
+        self.detailYi = detailYi
+        self.detailJi = detailJi
+        self.tag = tag
+        self.yi = yi
+        self.ji = ji
+        self.homeYi = homeYi ?? yi
+        self.homeJi = homeJi ?? ji
+    }
 
     var start: String { String(range.prefix(2)) }
     var end: String { String(range.suffix(5).prefix(2)) }
+
+    /// 首页卡片的短区间，与官方 `ShiliWellnessPeriod.homeTimeRange` 同格式：`13点–15点`。
+    var homeRange: String {
+        let parts = range.split(separator: "-")
+        guard parts.count == 2 else { return range }
+        return "\(parts[0].prefix(2))点–\(parts[1].prefix(2))点"
+    }
 }
 
 private struct HealthTimeDTO: Decodable {
@@ -362,7 +416,7 @@ enum WellnessData {
         "辰时": .init(name: "辰时", range: "07:00-09:00", detail: "胃经当令，是吃早餐、营养吸收最快的时间。", detailYi: "宜按时吃温热早餐。", detailJi: "忌空腹、生冷。", tag: "胃经当令，五行属土", yi: ["宜吃早餐", "宜温热饮食"], ji: ["忌空腹", "忌生冷"]),
         "巳时": .init(name: "巳时", range: "09:00-11:00", detail: "脾经当令，宜慢慢喝水，让脾脏保持活跃。", detailYi: "宜多喝水、缓慢饮。", detailJi: "忌辛辣燥热。", tag: "脾经当令，五行属火", yi: ["宜多喝水", "宜缓慢饮"], ji: ["忌辛辣", "忌燥热"]),
         "午时": .init(name: "午时", range: "11:00-13:00", detail: "心经当令，适度午睡对养心大有好处。", detailYi: "宜适度午睡、静心养神。", detailJi: "忌剧烈运动、情绪激动。", tag: "心经当令，五行属火", yi: ["宜适度午睡", "宜静心"], ji: ["忌剧烈运动", "忌情绪激动"]),
-        "未时": .init(name: "未时", range: "13:00-15:00", detail: "未时为小肠经当令，小肠主受盛化物、分清泌浊。此时小肠正吸收午餐营养，宜静养、多喝水，帮助营养输布与代谢废物排出。", detailYi: "宜消化午餐、梳理思虑。", detailJi: "忌剧烈运动、油腻辛辣。", tag: "小肠经当令，五行属土", yi: ["宜消化午餐", "宜梳理思虑"], ji: ["忌剧烈运动", "忌油腻辛辣"]),
+        "未时": .init(name: "未时", range: "13:00-15:00", detail: "未时为小肠经当令，小肠主受盛化物、分清泌浊。此时小肠正吸收午餐营养，宜静养、多喝水，帮助营养输布与代谢废物排出。", detailYi: "宜消化午餐、梳理思虑。", detailJi: "忌剧烈运动、油腻辛辣。", tag: "小肠经当令，五行属土", yi: ["宜消化午餐", "宜梳理思虑"], ji: ["忌剧烈运动", "忌油腻辛辣"], homeYi: ["宜轻量运动", "宜梳理思虑"], homeJi: ["忌午睡过长", "忌剧烈运动"]),
         "申时": .init(name: "申时", range: "15:00-17:00", detail: "膀胱经当令，是身体排毒与补水的时段。", detailYi: "宜多喝水、适当活动。", detailJi: "忌憋尿、久坐。", tag: "膀胱经当令，五行属金", yi: ["宜多喝水", "宜适当活动"], ji: ["忌憋尿", "忌久坐"]),
         "酉时": .init(name: "酉时", range: "17:00-19:00", detail: "肾经当令，宜注意休息，不宜过劳。", detailYi: "宜休息、按摩肾经。", detailJi: "忌过劳、大量饮水。", tag: "肾经当令，五行属金", yi: ["宜休息", "宜按摩肾经"], ji: ["忌过劳", "忌大量饮水"]),
         "戌时": .init(name: "戌时", range: "19:00-21:00", detail: "心包经当令，晚饭后散步有助于消化与护心。", detailYi: "宜散步、保持心情舒畅。", detailJi: "忌晚餐过饱、情绪波动。", tag: "心包经当令，五行属土", yi: ["宜散步", "宜心情舒畅"], ji: ["忌晚餐过饱", "忌情绪波动"]),
@@ -381,7 +435,9 @@ enum WellnessData {
             detailJi: dto.health_ji,
             tag: "\(dto.health_part)经当令，五行属\(element(shichen.name))",
             yi: base.yi,
-            ji: base.ji
+            ji: base.ji,
+            homeYi: base.homeYi,
+            homeJi: base.homeJi
         )
     }
 

@@ -116,4 +116,45 @@ final class CoreTests: XCTestCase {
         XCTAssertEqual(FestivalRepository.shared.holidayStatusOf(SolarDate(2027, 2, 6)), .rest)
         XCTAssertEqual(FestivalRepository.shared.holidayStatusOf(SolarDate(2027, 2, 14)), .work)
     }
+
+    // MARK: - 历史上的今天
+
+    func testHistoryToday1201() {
+        let repo = HistoryTodayRepository.shared
+        let date = SolarDate(2026, 12, 1)
+        let card = repo.cardEvents(of: date)
+
+        // 原版 iOS 截图 12/01 的两条文案（可见部分逐字一致）。
+        XCTAssertEqual(card.count, 2)
+        XCTAssertEqual(card[0].year, "1878")
+        XCTAssertTrue(card[0].title.hasPrefix("美国白宫安装了第一部电话，由电话的发明人亚"))
+        XCTAssertEqual(card[1].year, "1948")
+        XCTAssertTrue(card[1].title.hasPrefix("我国第一版人民币的诞生，中国人民银行在石家庄"))
+
+        XCTAssertEqual(HistoryTodayRepository.title(of: date), "12月01日")
+
+        // 卡片两条必须包含在「更多」全量里，且全量按年份升序。
+        let all = repo.allEvents(of: date)
+        XCTAssertGreaterThanOrEqual(all.count, 2)
+        XCTAssertTrue(card.allSatisfy(all.contains))
+        let years = all.compactMap { Int($0.year) }
+        XCTAssertEqual(years, years.sorted())
+    }
+
+    func testHistoryTodayDataCoverage() {
+        let repo = HistoryTodayRepository.shared
+        var emptyDays: [String] = []
+        for month in 1...12 {
+            for day in 1...SolarDate.daysInMonth(2026, month) {
+                let date = SolarDate(2026, month, day)
+                let card = repo.cardEvents(of: date)
+                if card.isEmpty { emptyDays.append(String(format: "%02d%02d", month, day)) }
+                XCTAssertLessThanOrEqual(card.count, 2, "卡片最多两条")
+            }
+        }
+        // 2026 不是闰年，1–12 月每天都有两条；2/29 数据源为空（卡片隐藏）。
+        XCTAssertEqual(emptyDays, [])
+        XCTAssertTrue(repo.cardEvents(of: SolarDate(2024, 2, 29)).isEmpty)
+        XCTAssertTrue(repo.allEvents(of: SolarDate(2024, 2, 29)).isEmpty)
+    }
 }

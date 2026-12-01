@@ -67,13 +67,22 @@ struct CalendarScreen: View {
 
     /// 调试用：`-scroll cards` 启动后把卡片区滚到顶，等价于「用户把月历整块上滑出屏幕」，
     /// 用于自动化截图验证整页滚动（与 `-tab` / `-month` / `-select` 同一套调试入口）。
-    private static var debugScrollToCards: Bool {
+    private static var debugScrollAnchor: String? {
         let args = ProcessInfo.processInfo.arguments
-        guard let idx = args.firstIndex(of: "-scroll"), idx + 1 < args.count else { return false }
-        return args[idx + 1] == "cards"
+        guard let idx = args.firstIndex(of: "-scroll"), idx + 1 < args.count else { return nil }
+        switch args[idx + 1] {
+        case "cards": return cardsAnchor
+        case "festive": return festiveAnchor
+        case "history": return historyAnchor
+        default: return nil
+        }
     }
 
     private static let cardsAnchor = "calendar.cards"
+    /// 「节日节气」模块锚点（调试 `-scroll festive` 截图用）。
+    private static let festiveAnchor = "calendar.festive"
+    /// 「历史上的今天」卡锚点（`-scroll history` 截图用）。
+    private static let historyAnchor = "calendar.history.anchor"
     /// 顶栏「今」点击后滚回顶部的锚点（星期行）。
     private static let topAnchor = "calendar.top"
 
@@ -145,20 +154,37 @@ struct CalendarScreen: View {
                             weekHeader
                             monthPager
 
-                            // 间距对齐官方（真机 1260px@3.5x 实测）：
-                            // 月历区底 → 摘要卡 15dp（月历页底部留白 10dp + 卡片 marginTop 5dp）；
-                            // 摘要卡 → 三小卡 7dp（三小卡行 marginTop 5dp + 列表项间隔 2dp）；
-                            // 三小卡 → 实用工具 10dp（行自身 paddingBottom 10dp）。
+                            // 间距对齐官方（真机 1260px@3.5x + iPhone 原版截图像素量测）：
+                            // 月历区底 → 摘要卡 15pt（月历页底部留白 10 + 卡片 marginTop 5）；
+                            // 摘要卡 → 三小卡 5pt（三小卡行 marginTop 5）；
+                            // 三小卡底 → 通栏白底结束 10pt（白底 paddingBottom 10，底部圆角 12）；
+                            // 白底结束 → 实用工具卡 10pt 灰缝（layout_calendar_tools_card marginTop 10）。
                             VStack(spacing: 0) {
-                                NavigationLink(value: AppRoute.day(selectedDate)) {
-                                    // 官方摘要卡切换是 ViewFlipper 新旧两卡反向平移动画：
-                                    // 旧卡内容在动画期间保持旧日期，不能被原地换字。
-                                    // 方向 `cardSlideForward` 由 `selectDate(_:)` 统一算好。
-                                    SlidingAlmanacSummaryCard(date: selectedDate, forward: cardSlideForward)
+                                // 官方 `view_home_weather_function_card.xml`：摘要卡 + 三小卡同处
+                                // 一块通栏白底（底部圆角 12、卡底再留 10dp），下面才是 10dp 灰缝
+                                // + 实用工具卡。此前 iOS 只画了三小卡自身渐变，页面灰底直接露出，
+                                // 与 iPhone 原版整块白底的观感不一致。
+                                VStack(spacing: 0) {
+                                    NavigationLink(value: AppRoute.day(selectedDate)) {
+                                        // 官方摘要卡切换是 ViewFlipper 新旧两卡反向平移动画：
+                                        // 旧卡内容在动画期间保持旧日期，不能被原地换字。
+                                        // 方向 `cardSlideForward` 由 `selectDate(_:)` 统一算好。
+                                        SlidingAlmanacSummaryCard(date: selectedDate, forward: cardSlideForward)
+                                    }
+                                    .buttonStyle(.plain)
+                                    // 摘要卡 → 三小卡 5dp（官方三小卡行 marginTop 5dp）。
+                                    MiniCardsRow(date: selectedDate, selection: $selection, scrollProxy: proxy)
                                 }
-                                .buttonStyle(.plain)
-                                Spacer().frame(height: 2)
-                                MiniCardsRow(date: selectedDate, selection: $selection, scrollProxy: proxy)
+                                .padding(.top, 15)
+                                .background(AppColor.cardBg)
+                                .clipShape(
+                                    UnevenRoundedRectangle(
+                                        bottomLeadingRadius: 12,
+                                        bottomTrailingRadius: 12,
+                                        style: .continuous
+                                    )
+                                )
+                                Spacer().frame(height: 10)
                                 ToolsGrid()
                                 Spacer().frame(height: 10)
                                 NavigationLink(value: AppRoute.wellness) {
@@ -167,10 +193,20 @@ struct CalendarScreen: View {
                                 .buttonStyle(.plain)
                                 .id("calendar.wellness")
                                 Spacer().frame(height: 10)
-                                UpcomingFestivalsCard(date: selectedDate)
+                                // 「节日节气」模块（官方 CalendarFestiveHomeCard，R56）：
+                                // 时历养生卡之后、官方滚动流同位置；替代旧「近期节日」卡。
+                                // 官方卡片数据基准是「今天」（服务端 star_sign_day=今天），
+                                // 与日历选中日期无关 —— 这里固定传 .today。
+                                FestivalHomeCard(date: .today)
+                                    .id(Self.festiveAnchor)
+                                Spacer().frame(height: 10)
+                                HistoryTodayCard(date: selectedDate)
+                                    .id(Self.historyAnchor)
                             }
-                            .padding(.top, 15)
-                            .padding(.bottom, 90)
+                            .padding(.bottom, Self.debugScrollAnchor == Self.festiveAnchor ? 1200 : 90)
+                            // 官方卡片区（月历下方）是浅灰底 #F6F5F8，白卡才有圆角边界；
+                            // 月历区保持白色。
+                            .background(AppColor.pageBg)
                             .frame(minHeight: geo.size.height, alignment: .top)
                             .id(Self.cardsAnchor)
                         }
@@ -182,10 +218,10 @@ struct CalendarScreen: View {
                         }
                     }
                     .task {
-                        guard Self.debugScrollToCards else { return }
+                        guard let anchor = Self.debugScrollAnchor else { return }
                         // 等首帧布局完成再滚，否则 scrollTo 找不到锚点。
                         try? await Task.sleep(for: .milliseconds(400))
-                        proxy.scrollTo(Self.cardsAnchor, anchor: .top)
+                        proxy.scrollTo(anchor, anchor: .top)
                     }
                 }
             }

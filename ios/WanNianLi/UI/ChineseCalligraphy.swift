@@ -13,7 +13,22 @@ enum Calligraphy {
         return "iconfont"
     }()
 
+    /// 三小卡「时辰」用的毛笔行书字形。
+    ///
+    /// 原版该处是服务端下发的手写书法图片（APK `HomePunchBarBean.shichen[].icon`），
+    /// `iconfont.ttf` 只有楷书字形，无法还原。这里改用 OFL 授权的「马善政毛笔楷书」
+    /// 子集（仅 12 时辰 + 「时」共 13 字），字形更接近原版手写观感。
+    static let brushFamily: String = {
+        if let url = Bundle.main.url(forResource: "shichen_brush", withExtension: "ttf") {
+            CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil)
+        }
+        return "Ma Shan Zheng"
+    }()
+
     static func font(_ size: CGFloat) -> Font { .custom(family, size: size) }
+
+    /// 时辰书法字体（毛笔行书）。
+    static func brushFont(_ size: CGFloat) -> Font { .custom(brushFamily, size: size) }
 
     private static let glyphs: [Character: Character] = [
         "正": "\u{E687}", "一": "\u{E694}", "二": "\u{E69F}", "三": "\u{E69A}",

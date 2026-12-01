@@ -251,7 +251,7 @@ struct MineScreen: View {
         }
         switch item.1 {
         case "节日节气":
-            NavigationLink(value: AppRoute.festivalList) { content }.buttonStyle(.plain)
+            NavigationLink(value: AppRoute.festivalList(0)) { content }.buttonStyle(.plain)
         case "日期计算":
             NavigationLink(value: AppRoute.dateCalc) { content }.buttonStyle(.plain)
         case "吉日查询":
@@ -304,7 +304,7 @@ struct MineScreen: View {
 
     private func rowLabel(_ title: String) -> some View {
         HStack {
-            Text(title).font(.system(size: 13)).foregroundStyle(AppColor.textPrimary)
+            Text(title).font(.system(size: 17)).foregroundStyle(AppColor.textPrimary)
             Spacer()
             ApkIconView(.rowArrow)
         }

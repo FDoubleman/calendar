@@ -26,8 +26,9 @@ final class FeatureParityUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["24小时预报"].waitForExistence(timeout: 20))
         saveShot("feature_weather_24h")
 
-        // 24h 卡：横向滑动后气泡/空气轴应跟随（不崩溃、仍在原位）
-        let hourlyScroll = app.scrollViews.firstMatch
+        // 24h 卡：横向滑动后气泡/空气轴应跟随（不崩溃、仍在原位）。
+        // 卡片时间轴是 UIKit UIScrollView（R56 像素复刻），按标识符定位。
+        let hourlyScroll = app.scrollViews["weather.hourly.scroll"]
         if hourlyScroll.waitForExistence(timeout: 5) {
             hourlyScroll.swipeLeft()
             saveShot("feature_weather_24h_scrolled")
@@ -187,7 +188,9 @@ final class FeatureParityUITests: XCTestCase {
 
     /// 点日期后摘要卡必须立即更新（回归：月网格曾因重复计算整月数据而卡 5s+）。
     func testCalendarTapUpdatesSummary() throws {
-        launch(["-tab", "0"])
+        // 用 `-select` 固定落在 11 月：日期跨月后「今天所在月」变化，
+        // 靠 12 月页里的补位格取 11/26 会拿不到可点 frame。
+        launch(["-tab", "0", "-select", "2026-11-20"])
         let cell = app.buttons["calendar.cell.2026-11-26"].firstMatch
         XCTAssertTrue(cell.waitForExistence(timeout: 20))
         let lunar = app.staticTexts["calendar.summary.lunar"]
@@ -198,6 +201,25 @@ final class FeatureParityUITests: XCTestCase {
             object: lunar
         )
         XCTAssertEqual(XCTWaiter().wait(for: [changed], timeout: 5), .completed)
+    }
+
+    /// 日历摘要卡 R60：12/01 有节日 → 第二行显示「·艾滋病日」而非干支；
+    /// 右上角广告位（原版真机截图里的「日程查询」其实是服务端广告）留空；
+    /// 三小卡与摘要卡同处通栏白底（截图存档 `feature_calendar_top.png`）。
+    func testCalendarSummaryFestivalLine() throws {
+        launch(["-tab", "0", "-theme", "light", "-select", "2026-12-01"])
+        let lunar = app.staticTexts["calendar.summary.lunar"]
+        XCTAssertTrue(lunar.waitForExistence(timeout: 20))
+        XCTAssertEqual(lunar.label, "十月廿三")
+
+        // 节日行：与 Android `jieRi[]` 同口径（12/01 = 艾滋病日）。
+        XCTAssertTrue(app.staticTexts["艾滋病日"].waitForExistence(timeout: 5))
+        // 原版该位置是广告位，本工程不复刻广告 → 不再有「日程查询」胶囊。
+        XCTAssertFalse(app.staticTexts["日程查询"].exists)
+        // 三小卡仍在「实用工具」上方。
+        XCTAssertTrue(app.staticTexts["查吉日"].exists)
+        XCTAssertTrue(app.staticTexts["实用工具"].exists)
+        saveShot("feature_calendar_top")
     }
 
     func testFestivalListThreeTabs() throws {
@@ -285,6 +307,36 @@ final class FeatureParityUITests: XCTestCase {
         XCTAssertTrue(app.buttons["tab.1"].waitForExistence(timeout: 5))
         app.buttons["tab.1"].tap()
         XCTAssertTrue(app.buttons["almanac.title.黄历"].waitForExistence(timeout: 10))
+    }
+
+    /// 日历页「历史上的今天」卡：滚到卡片 → 截卡片 → 点「更多」进详情页。
+    func testHistoryTodayCardAndMore() throws {
+        launch(["-tab", "0", "-scroll", "history"])
+
+        let card = app.buttons["calendar.history"]
+        XCTAssertTrue(card.waitForExistence(timeout: 20), "历史上的今天卡未渲染")
+        // 卡片在页面最末：首帧数据（节日卡）加载后会再长高，可能还没完全进入可点区域，
+        // 再上滑几次把卡片完全带进视口。
+        var attempts = 0
+        while !card.isHittable && attempts < 3 {
+            app.swipeUp()
+            attempts += 1
+        }
+        XCTAssertTrue(card.isHittable, "历史上今天的今天卡应可点")
+        saveShot("feature_calendar_history")
+
+        // 整卡可点（原版 LitView 卡片点击 → 更多）；点卡片进详情页。
+        card.tap()
+
+        XCTAssertTrue(app.staticTexts["历史上的今天"].firstMatch.waitForExistence(timeout: 10))
+        XCTAssertTrue(
+            app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "共 ")).firstMatch
+                .waitForExistence(timeout: 10),
+            "详情页应显示当天词条总数"
+        )
+        // 12/01 全量第一条是 1135 年（按年份升序）。
+        XCTAssertTrue(app.staticTexts["1135年"].waitForExistence(timeout: 10))
+        saveShot("feature_calendar_history_detail")
     }
 
     // MARK: - Helpers

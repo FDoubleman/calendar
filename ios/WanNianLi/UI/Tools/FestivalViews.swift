@@ -3,7 +3,12 @@ import SwiftUI
 /// 节日 · 节气列表（对应 Android `FestivalListScreen`，三 Tab：公众节日/节气/节假日）。
 struct FestivalListView: View {
     @Environment(\.dismiss) private var dismiss
-    @State private var tab = 0
+    @State private var tab: Int
+
+    /// `initialTab`：0=公众节日 / 1=节气 / 2=节假日（日历页「节日节气」模块的三个入口）。
+    init(initialTab: Int = 0) {
+        _tab = State(initialValue: min(max(initialTab, 0), 2))
+    }
 
     private let today = SolarDate.today
     private let orange = Color(hex: 0xFF8600)

@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 @MainActor
 final class WeatherViewModel: ObservableObject {
@@ -28,7 +29,7 @@ final class WeatherViewModel: ObservableObject {
             state.city = city
             state.cities = store.cities
         }
-        if !force, let cached = state.data, cached.city.id == state.city.id {
+        if !force, let cached = state.data, cached.city.id == state.city.id, cached.isFresh() {
             // 命中缓存也要把快照发布给日历三小卡（否则冷启动首屏天气卡是「—°」）。
             WeatherCache.shared.put(WeatherSnapshot(now: cached.now, city: cached.city))
             return
@@ -105,6 +106,7 @@ final class WeatherViewModel: ObservableObject {
 }
 
 struct WeatherScreen: View {
+    @Environment(\.scenePhase) private var scenePhase
     @StateObject private var vm = WeatherViewModel()
     @State private var showCities = false
     @State private var showRain = false
@@ -113,9 +115,14 @@ struct WeatherScreen: View {
     @State private var dayDetail: WeatherDaily?
 
     private var data: WeatherFull? { vm.state.data }
+
+    /// 「日出日落·月相」只认本地今天那条（原版 `a1.g()` / `isToday()`）。
+    /// 跨零点后磁盘快照可能还是昨天；此时宁可留空，也不能把昨天的数据当成今天。
+    private var astroDay: WeatherDaily? { data?.todayDaily }
+
     private var night: Bool {
         guard let data else { return false }
-        return WeatherArt.isNight(now: data.now, day: data.daily.first)
+        return WeatherArt.isNight(now: data.now, day: astroDay ?? data.daily.first)
     }
     private var anomalies: [WeatherAnomaly] {
         data.map(WeatherAnomalyBuilder.build) ?? []
@@ -128,6 +135,14 @@ struct WeatherScreen: View {
         }
         .background(WeatherPalette.page)
         .task { await vm.load() }
+        // 跨零点/改时区后 `significantTimeChange` 会触发；回到前台也补一次。
+        // `load()` 内部有「今天 + 10 分钟」双条件，不会产生多余请求。
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification)) { _ in
+            Task { await vm.load(force: true) }
+        }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active { Task { await vm.load() } }
+        }
         .sheet(isPresented: $showCities) {
             WeatherCitySheet(
                 cities: vm.state.cities,
@@ -250,36 +265,59 @@ struct WeatherScreen: View {
     @ViewBuilder
     private var content: some View {
         if let data {
-            ScrollView(showsIndicators: false) {
-                VStack(spacing: 0) {
-                    WeatherHeroView(
-                        data: data,
-                        anomalies: anomalies,
-                        night: night,
-                        onRain: { showRain = true },
-                        onLifeTip: { lifeTip = $0 },
-                        onDayDetail: { dayDetail = $0 }
-                    )
+            ScrollViewReader { proxy in
+                ScrollView(showsIndicators: false) {
+                    VStack(spacing: 0) {
+                        WeatherHeroView(
+                            data: data,
+                            anomalies: anomalies,
+                            night: night,
+                            onRain: { showRain = true },
+                            onLifeTip: { lifeTip = $0 },
+                            onDayDetail: { dayDetail = $0 }
+                        )
 
-                    VStack(spacing: 10) {
-                        WeatherHourlyCard(snapshot: data)
-                        daily15Card(data)
-                        WeatherFortyDayCard(trend: data.trend40) { showVip = true }
-                        WeatherSeniorCard { showVip = true }
-                        WeatherLifeServiceCard(items: data.lifeIndexes, moreUrl: data.moreIndexUrl) {
-                            lifeTip = $0
+                        VStack(spacing: 10) {
+                            WeatherHourlyCard(snapshot: data)
+                                .id("weather.hourly.anchor")
+                            Weather15DayCard(data: data) { dayDetail = $0 }
+                                .id("weather.daily15.anchor")
+                            WeatherFortyDayCard(trend: data.trend40) { showVip = true }
+                            WeatherSeniorCard { showVip = true }
+                            WeatherLifeServiceCard(items: data.lifeIndexes, moreUrl: data.moreIndexUrl) {
+                                lifeTip = $0
+                            }
+                            .accessibilityIdentifier("weather.lifeService")
+                            WeatherSunMoonCard(day: astroDay, now: sunMoonNow)
+                                .id("weather.sunmoon.anchor")
+                            airCard(data.air)
+                            WeatherSourceFooter()
                         }
-                        .accessibilityIdentifier("weather.lifeService")
-                        sunMoonCard(data.daily.first)
-                        airCard(data.air)
-                        WeatherSourceFooter()
+                        .padding(.horizontal, 10)
+                        .padding(.top, 10)
+                        .padding(.bottom, 20)
                     }
-                    .padding(.horizontal, 10)
-                    .padding(.top, 10)
-                    .padding(.bottom, 20)
+                }
+                .refreshable { await vm.load(force: true) }
+                .task {
+                    // 调试用：`-focusHourly` / `-focus15` 启动后把对应卡片滚到屏幕中部，
+                    // 便于自动化截整卡。
+                    let args = ProcessInfo.processInfo.arguments
+                    if args.contains("-focusHourly") {
+                        // 数据/图片加载会改变卡片位置，多滚几次并留出布局时间。
+                        for _ in 0..<4 {
+                            try? await Task.sleep(for: .milliseconds(700))
+                            proxy.scrollTo("weather.hourly.anchor", anchor: .center)
+                        }
+                    } else if args.contains("-focus15") {
+                        try? await Task.sleep(for: .milliseconds(600))
+                        proxy.scrollTo("weather.daily15.anchor", anchor: .center)
+                    } else if args.contains("-focusSunMoon") {
+                        try? await Task.sleep(for: .milliseconds(600))
+                        proxy.scrollTo("weather.sunmoon.anchor", anchor: .center)
+                    }
                 }
             }
-            .refreshable { await vm.load(force: true) }
             .overlay(alignment: .top) {
                 if let error = vm.error {
                     Button {
@@ -331,167 +369,24 @@ struct WeatherScreen: View {
     }
 
     // MARK: - 15 日
-
-    private func daily15Card(_ data: WeatherFull) -> some View {
-        let days = ([data.yesterday].compactMap { $0 } + data.daily)
-        let today = SolarDate.today
-        return VStack(alignment: .leading, spacing: 0) {
-            Text("15日预报")
-                .font(.system(size: 18, weight: .bold))
-                .foregroundStyle(AppColor.textPrimary)
-                .padding(.leading, 12)
-                .padding(.top, 12)
-                .padding(.bottom, 8)
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(alignment: .top, spacing: 0) {
-                    ForEach(days) { day in
-                        Button { dayDetail = day } label: {
-                            dayColumn(day, today: today)
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityIdentifier("weather.day.\(day.date.description)")
-                        .frame(width: 62)
-                    }
-                }
-                .padding(.horizontal, 4)
-            }
-            .padding(.bottom, 12)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .cardStyle()
-    }
-
-    private func dayColumn(_ day: WeatherDaily, today: SolarDate) -> some View {
-        let diff = day.date.epochDay - today.epochDay
-        let label: String
-        switch diff {
-        case -1: label = "昨天"
-        case 0: label = "今天"
-        case 1: label = "明天"
-        default: label = String(LunarEngine.weekNames[day.date.dayOfWeek % 7].dropFirst())
-        }
-        let isToday = diff == 0
-        let holiday = FestivalRepository.shared.holidayStatusOf(day.date)
-        let lunar = LunarEngine.dayOf(day.date).lunarDisplay
-        return VStack(spacing: 3) {
-            Text(label)
-                .font(.system(size: 11, weight: isToday ? .medium : .regular))
-                .foregroundStyle(isToday ? AppColor.primary : (diff < 0 ? AppColor.textTertiary : AppColor.textSecondary))
-            Text(lunar)
-                .font(.system(size: 9))
-                .foregroundStyle(AppColor.textTertiary)
-                .lineLimit(1)
-            HStack(spacing: 2) {
-                Text(String(format: "%02d/%02d", day.date.month, day.date.day))
-                    .font(.system(size: 9))
-                    .foregroundStyle(AppColor.textTertiary)
-                if let holiday {
-                    Text(holiday == .rest ? "休" : "班")
-                        .font(.system(size: 7))
-                        .foregroundStyle(.white)
-                        .padding(.horizontal, 1.5)
-                        .background(holiday == .rest ? Color(hex: 0x24A44F) : AppColor.primary)
-                        .clipShape(RoundedRectangle(cornerRadius: 2))
-                }
-            }
-            WeatherIconView(code: day.iconDay, size: 20)
-                .padding(.vertical, 2)
-            Text("\(day.tempMax)°")
-                .font(.system(size: 12, weight: .medium))
-                .foregroundStyle(Color(hex: 0x44CBFF))
-            Text("\(day.tempMin)°")
-                .font(.system(size: 12))
-                .foregroundStyle(Color(hex: 0xFF5454))
-            if day.aqi >= 0 {
-                AqiBadgeView(level: day.aqiLevel, label: day.aqiLabel)
-            }
-            Text(day.windScale.isEmpty ? "--" : "\(day.windDir)\(day.windScale)级")
-                .font(.system(size: 8))
-                .foregroundStyle(AppColor.textTertiary)
-                .lineLimit(1)
-                .frame(height: 12)
-        }
-        .padding(.vertical, 8)
-        .frame(maxWidth: .infinity)
-        .background {
-            if isToday {
-                LinearGradient(
-                    colors: [Color(hex: 0xEAF9FF), Color(hex: 0xF4FCFF), AppColor.cardBg],
-                    startPoint: .top, endPoint: .bottom
-                )
-                .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
-            }
-        }
-        .contentShape(Rectangle())
-    }
+    //
+    // 15 日卡的完整布局与曲线绘制见 `UI/Weather15Day.swift`（按 iPhone 原版逐像素复刻）。
 
     // MARK: - 日月
+    //
+    // 「日出日落·月相」卡的像素复刻实现见 `UI/WeatherSunMoon.swift`。
 
-    private func sunMoonCard(_ day: WeatherDaily?) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Text("日出日落·月相")
-                .font(.system(size: 18, weight: .bold))
-                .foregroundStyle(AppColor.textPrimary)
-                .padding(.leading, 12)
-                .padding(.top, 12)
-            if let day {
-                HStack(spacing: 0) {
-                    astroCell("日出", day.sunrise, icon: "home_icon_richu")
-                    astroCell("日落", day.sunset, icon: "home_icon_riluo")
-                    astroCell("昼长", dayLength(day.sunrise, day.sunset), icon: "home_icon_zouchang")
-                }
-                .padding(.horizontal, 12)
-                .padding(.top, 12)
-                HStack(spacing: 0) {
-                    astroCell("月出", day.moonrise, icon: "home_icon_yuechu")
-                    astroCell("月落", day.moonset, icon: "home_icon_yueluo")
-                    astroCell("月相", day.moonPhase, icon: "home_icon_yuexiang")
-                }
-                .padding(.horizontal, 12)
-                .padding(.top, 12)
-                HStack(spacing: 12) {
-                    Text("紫外线 \(day.uvIndex)").font(.system(size: 11))
-                    Text("湿度 \(day.humidity)%").font(.system(size: 11))
-                    Spacer()
-                }
-                .foregroundStyle(AppColor.textSecondary)
-                .padding(.horizontal, 14)
-                .padding(.top, 8)
-            }
-            Spacer().frame(height: 12)
+    /// 弧线进度用的当前时间；`-sunMoonAt HH:mm` 可在截图/测试时固定，保证可复现。
+    private var sunMoonNow: Date {
+        let args = ProcessInfo.processInfo.arguments
+        if let i = args.firstIndex(of: "-sunMoonAt"), i + 1 < args.count,
+           let minutes = SunMoonWindow.minutes(args[i + 1]) {
+            var comps = Calendar.current.dateComponents([.year, .month, .day], from: Date())
+            comps.hour = minutes / 60
+            comps.minute = minutes % 60
+            if let date = Calendar.current.date(from: comps) { return date }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .cardStyle()
-    }
-
-    private func astroCell(_ label: String, _ value: String, icon: String) -> some View {
-        HStack(spacing: 6) {
-            Image(icon)
-                .resizable()
-                .interpolation(.high)
-                .aspectRatio(contentMode: .fit)
-                .frame(width: 28, height: 28)
-            VStack(alignment: .leading, spacing: 1) {
-                Text(label).font(.system(size: 11)).foregroundStyle(AppColor.textSecondary)
-                Text(value.isEmpty ? "--:--" : value)
-                    .font(.system(size: 13))
-                    .foregroundStyle(AppColor.textPrimary)
-                    .lineLimit(1)
-            }
-            Spacer(minLength: 0)
-        }
-        .frame(maxWidth: .infinity)
-    }
-
-    private func dayLength(_ sunrise: String, _ sunset: String) -> String {
-        func minutes(_ t: String) -> Int? {
-            let p = t.split(separator: ":").compactMap { Int($0) }
-            guard p.count == 2 else { return nil }
-            return p[0] * 60 + p[1]
-        }
-        guard let rise = minutes(sunrise), let set = minutes(sunset), set > rise else { return "--" }
-        let diff = set - rise
-        return "\(diff / 60)时\(diff % 60)分"
+        return Date()
     }
 
     private func airCard(_ air: WeatherAir?) -> some View {

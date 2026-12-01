@@ -25,7 +25,7 @@ struct RootView: View {
         case "day": return .day(today)
         case "shichen": return .shichen(today)
         case "baihua": return .baihua(today)
-        case "festivalList": return .festivalList
+        case "festivalList": return .festivalList(0)
         case "dateCalc": return .dateCalc
         case "auspicious": return .auspicious
         case "compass": return .compass(today)
@@ -39,6 +39,7 @@ struct RootView: View {
         case "reminders": return .reminderCenter
         case "chooseDay": return .chooseDay("嫁娶", true)
         case "anomaly": return .weatherAnomaly(Self.sampleAnomaly())
+        case "history": return .historyToday(today)
         default: return nil
         }
     }

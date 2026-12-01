@@ -209,4 +209,31 @@ final class FeatureParityTests: XCTestCase {
         XCTAssertTrue(text.contains("宜"))
         XCTAssertTrue(text.contains("忌"))
     }
+
+    // MARK: - 时历养生
+
+    /// 首页卡片：13:00–15:00 必须走「未时 13点–15点」短区间，
+    /// 且卡片短句与详情页宜忌分开（官方首页卡片与详情页文案不一致）。
+    func testWellnessHomeCardUsesShortRangeAndCardTips() {
+        var comps = DateComponents()
+        comps.year = 2026; comps.month = 12; comps.day = 1; comps.hour = 14
+        let date = Calendar.current.date(from: comps)!
+        let shichen = ShichenNow.current(date)
+        XCTAssertEqual(shichen.name, "未时")
+
+        let period = WellnessData.period(for: shichen)
+        XCTAssertEqual(period.homeRange, "13点–15点")
+        XCTAssertEqual(period.range, "13:00-15:00")
+        XCTAssertEqual(period.homeYi, ["宜轻量运动", "宜梳理思虑"])
+        XCTAssertEqual(period.homeJi, ["忌午睡过长", "忌剧烈运动"])
+        // 详情页仍用官方详情文案，不受首页卡片覆盖。
+        XCTAssertEqual(period.yi, ["宜消化午餐", "宜梳理思虑"])
+        XCTAssertEqual(period.ji, ["忌剧烈运动", "忌油腻辛辣"])
+    }
+
+    /// 子时跨日短区间格式：23:00–01:00 → 23点–01点。
+    func testWellnessZiHourHomeRange() {
+        let period = WellnessData.period(for: ShichenNow(name: "子时", action: "养胆", range: "23:00-01:00"))
+        XCTAssertEqual(period.homeRange, "23点–01点")
+    }
 }

@@ -1,0 +1,13 @@
+{
+  "images": [
+    {
+      "filename": "festival_cover_gongjiri.png",
+      "idiom": "universal",
+      "scale": "3x"
+    }
+  ],
+  "info": {
+    "author": "xcode",
+    "version": 1
+  }
+}

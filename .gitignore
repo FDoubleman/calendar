@@ -54,3 +54,4 @@ tools/install_phone.log
 
 # iOS 真机构建产物（install_device.sh）
 /ios/build-device*/
+/ios/build-lead/

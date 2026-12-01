@@ -5,7 +5,8 @@ enum AppRoute: Hashable {
     case day(SolarDate)
     case shichen(SolarDate)
     case baihua(SolarDate)
-    case festivalList
+    /// 节日与节气三 Tab（0=公众节日 / 1=节气 / 2=节假日）。
+    case festivalList(Int)
     case festivalDetail(String, SolarDate)
     case dateCalc
     case auspicious
@@ -20,6 +21,7 @@ enum AppRoute: Hashable {
     case reminderCenter
     case chooseDay(String, Bool)
     case weatherAnomaly(WeatherAnomaly)
+    case historyToday(SolarDate)
 }
 
 extension View {
@@ -40,7 +42,7 @@ private func destinationView(for route: AppRoute) -> some View {
     case .day(let date): DayOverviewView(date: date)
     case .shichen(let date): ShichenView(date: date)
     case .baihua(let date): BaihuaView(date: date)
-    case .festivalList: FestivalListView()
+    case .festivalList(let tab): FestivalListView(initialTab: tab)
     case .festivalDetail(let name, let date): FestivalDetailView(name: name, date: date)
     case .dateCalc: DateCalcView()
     case .auspicious: AuspiciousView()
@@ -55,6 +57,7 @@ private func destinationView(for route: AppRoute) -> some View {
     case .reminderCenter: ReminderCenterView()
     case .chooseDay(let term, let isYi): ChooseDayView(term: term, isYi: isYi)
     case .weatherAnomaly(let anomaly): WeatherAnomalyView(anomaly: anomaly)
+    case .historyToday(let date): HistoryTodayDetailView(date: date)
     }
 }
 

@@ -88,6 +88,27 @@ ICONS: list[tuple[str, str]] = [
     ("icon_weather_calendar_fog_n", "天气图标 20dp"),
     ("icon_weather_calendar_dust", "天气图标 20dp"),
     ("icon_weather_calendar_no", "天气图标 20dp"),
+    # —— 天气 15 日卡（iOS 原版新一套彩色图标，24pt 渲染）——
+    ("new_weather_sunny", "15 日卡天气图标"),
+    ("new_weather_sunny_n", "15 日卡天气图标"),
+    ("new_weather_mostlycloudy", "15 日卡天气图标"),
+    ("new_weather_mostlycloudy_n", "15 日卡天气图标"),
+    ("new_weather_cloudy", "15 日卡天气图标"),
+    ("new_weather_lightrain", "15 日卡天气图标"),
+    ("new_weather_rain", "15 日卡天气图标"),
+    ("new_weather_chancerain", "15 日卡天气图标"),
+    ("new_weather_chancerain_n", "15 日卡天气图标"),
+    ("new_weather_chancestorm", "15 日卡天气图标"),
+    ("new_weather_chancestorm_n", "15 日卡天气图标"),
+    ("new_weather_storm", "15 日卡天气图标"),
+    ("new_weather_snow", "15 日卡天气图标"),
+    ("new_weather_chancesnow", "15 日卡天气图标"),
+    ("new_weather_chancesnow_n", "15 日卡天气图标"),
+    ("new_weather_icyrain", "15 日卡天气图标"),
+    ("new_weather_fog", "15 日卡天气图标"),
+    ("new_weather_fog_n", "15 日卡天气图标"),
+    ("new_weather_dust", "15 日卡天气图标"),
+    ("new_weather_no", "15 日卡天气图标"),
 ]
 
 # 第二批：与 Android 版功能补齐相关的资源（原版 Material 位图）

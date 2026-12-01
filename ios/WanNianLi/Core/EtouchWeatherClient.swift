@@ -29,8 +29,35 @@ final class EtouchWeatherClient {
     private init() {}
 
     /// 一次请求拿到的原版扩展数据；字段缺省都是空集合。
+    /// 原版 `moon_phases[]` 一条：月升/月落/月相 + 升落「昨/今/明」标记。
+    /// 原版天气页「日出日落·月相」直接用这份数据（和风免费档经常缺 `moonrise`）。
+    struct MoonPhase {
+        var rise: String = ""
+        var set: String = ""
+        var name: String = ""
+        var riseFlag: Int = 0
+        var setFlag: Int = 0
+        var type: Int = 0
+        var icon: String = ""
+    }
+
+    /// 原版 `forecast15[]` 一条里的日出/日落。
+    struct SunTimes {
+        var rise: String = ""
+        var set: String = ""
+    }
+
     struct Extras {
         var aqiByDate: [Int: Int] = [:]        // epochDay -> aqi
+        var moonByDate: [Int: MoonPhase] = [:] // epochDay -> 月升月落/月相
+        /// 原版 `forecast15[].sunrise/sunset`，按日期索引。日出日落卡与 Android
+        /// `WeatherSunMoonView.initData` 一样直接取「今天」那条（`a1.D.get(a1.g())`）。
+        var sunByDate: [Int: SunTimes] = [:]
+        /// 原版 `hourfc[]`（24 条，从当前小时开始）。
+        var hourly: [WeatherHourly] = []
+        /// 今天（`forecast15` 中 date == 今天）的日出/日落小时，用于 24h 图标昼夜。
+        var sunriseHour: Int = 7
+        var sunsetHour: Int = 17
         var basicLife: [LifeIndexItem] = []
         var allLife: [LifeIndexItem] = []
         var xianhao: [XianhaoItem] = []
@@ -54,7 +81,20 @@ final class EtouchWeatherClient {
 
         var extras = Extras()
 
-        for item in (root["forecast15"] as? [[String: Any]]) ?? [] {
+        // 原版 24h 数据：`hourfc[]`，从当前小时开始；图标走 `new_weather_*`，
+        // 昼夜由今天 `forecast15` 的 sunrise/sunset 小时决定（原版 `isDay()`）。
+        let dayItems = (root["forecast15"] as? [[String: Any]]) ?? []
+        let todayKey = String(format: "%04d%02d%02d", today.year, today.month, today.day)
+        let todayForecast = dayItems.first { ($0["date"] as? String) == todayKey }
+        extras.sunriseHour = Self.hourOf(todayForecast?["sunrise"] as? String) ?? 7
+        extras.sunsetHour = Self.hourOf(todayForecast?["sunset"] as? String) ?? 17
+        extras.hourly = Self.parseHourly(
+            root["hourfc"] as? [[String: Any]],
+            sunriseHour: extras.sunriseHour,
+            sunsetHour: extras.sunsetHour
+        )
+
+        for item in dayItems {
             guard let dateText = item["date"] as? String, let date = Self.parseDate(dateText) else { continue }
             let aqi: Int?
             if let value = item["aqi"] as? Int {
@@ -68,6 +108,27 @@ final class EtouchWeatherClient {
             extras.aqiByDate[date.epochDay] = aqi
         }
 
+        for item in dayItems {
+            guard let dateText = item["date"] as? String, let date = Self.parseDate(dateText) else { continue }
+            let rise = (item["sunrise"] as? String) ?? ""
+            let set = (item["sunset"] as? String) ?? ""
+            guard !rise.isEmpty, !set.isEmpty else { continue }
+            extras.sunByDate[date.epochDay] = SunTimes(rise: rise, set: set)
+        }
+
+        for item in (root["moon_phases"] as? [[String: Any]]) ?? [] {
+            guard let dateText = item["date"] as? String, let date = Self.parseDate(dateText) else { continue }
+            extras.moonByDate[date.epochDay] = MoonPhase(
+                rise: item["rise_time"] as? String ?? "",
+                set: item["fall_time"] as? String ?? "",
+                name: item["name"] as? String ?? "",
+                riseFlag: Self.intValue(item["rise_time_flag"]),
+                setFlag: Self.intValue(item["fall_time_flag"]),
+                type: Self.intValue(item["type"]),
+                icon: item["moon_icon"] as? String ?? ""
+            )
+        }
+
         extras.basicLife = ((root["basic_life_indexes"] as? [[String: Any]]) ?? []).compactMap(Self.lifeItem)
         extras.allLife = ((root["all_life_indexes"] as? [[String: Any]]) ?? []).compactMap(Self.lifeItem)
         extras.xianhao = ((root["xianhao"] as? [[String: Any]]) ?? []).map(Self.xianhaoItem)
@@ -77,6 +138,96 @@ final class EtouchWeatherClient {
     }
 
     // MARK: - 解析
+
+    /// 原版 `hourfc[]` → 24h 卡片数据。
+    ///
+    /// 字段与原版 `d7/b.java` 一一对应：`time`（yyyyMMddHHmm）、`wthr`（温度整数）、
+    /// `type`/`type_desc`（天气类型/文案）、`wp`（风力）、`aqi`/`aqi_level_name`。
+    /// 图标按 `d1.m(type, isDay)` 映射到 `new_weather_*`，与原版 24h 卡一致。
+    static func parseHourly(
+        _ items: [[String: Any]]?,
+        sunriseHour: Int,
+        sunsetHour: Int
+    ) -> [WeatherHourly] {
+        guard let items else { return [] }
+        return items.compactMap { item in
+            guard let time = item["time"] as? String, time.count >= 12,
+                  let hour = Int(time.dropFirst(8).prefix(2)),
+                  (0...23).contains(hour) else { return nil }
+            let temp = intValue(item["wthr"])
+            // 原版 `WeatherHourView.e()` 只统计 <1000 的温度；异常值直接丢弃。
+            guard temp < 1000, temp > -100 else { return nil }
+            let type = intValue(item["type"])
+            let isDay = hour >= sunriseHour && hour < sunsetHour
+            let desc = (item["type_desc"] as? String).flatMap { $0.isEmpty ? nil : $0 }
+                ?? text(of: type)
+            let aqi = intValue(item["aqi"])
+            return WeatherHourly(
+                hour: hour,
+                temp: temp,
+                text: desc,
+                icon: newWeatherIcon(type, isDay: isDay),
+                pop: 0,
+                windScale: item["wp"] as? String ?? "",
+                aqi: aqi > 0 ? aqi : -1,
+                aqiCategory: item["aqi_level_name"] as? String ?? ""
+            )
+        }
+    }
+
+    /// 原版 `d1.m()`：天气类型 + 昼夜 → `new_weather_*` 图标（24h 卡专用）。
+    static func newWeatherIcon(_ type: Int, isDay: Bool) -> String {
+        switch type {
+        case 1: return isDay ? "new_weather_sunny" : "new_weather_sunny_n"
+        case 2: return isDay ? "new_weather_mostlycloudy" : "new_weather_mostlycloudy_n"
+        case 3: return isDay ? "new_weather_chancerain" : "new_weather_chancerain_n"
+        case 4: return isDay ? "new_weather_chancestorm" : "new_weather_chancestorm_n"
+        case 5: return "new_weather_storm"
+        case 6, 7: return "new_weather_icyrain"
+        case 8, 9: return "new_weather_lightrain"
+        case 10...18: return "new_weather_rain"
+        case 19: return isDay ? "new_weather_chancesnow" : "new_weather_chancesnow_n"
+        case 20...26: return "new_weather_snow"
+        case 27, 33: return isDay ? "new_weather_fog" : "new_weather_fog_n"
+        case 28...31: return "new_weather_dust"
+        case 34: return "new_weather_cloudy"
+        default: return "new_weather_no"
+        }
+    }
+
+    /// `type` 的兜底文案（`type_desc` 缺失时）。
+    static func text(of type: Int) -> String {
+        switch type {
+        case 1: return "晴"
+        case 2: return "多云"
+        case 3: return "阵雨"
+        case 4: return "雷阵雨"
+        case 5: return "暴雨"
+        case 6, 7: return "冻雨"
+        case 8, 9: return "小雨"
+        case 10...18: return "雨"
+        case 19: return "阵雪"
+        case 20...26: return "雪"
+        case 27, 33: return "雾"
+        case 28...31: return "浮尘"
+        case 34: return "阴"
+        default: return "未知"
+        }
+    }
+
+    /// `"07:16"` → 7。
+    static func hourOf(_ text: String?) -> Int? {
+        guard let text, text.count >= 2 else { return nil }
+        return Int(text.prefix(2))
+    }
+
+    private static func intValue(_ raw: Any?) -> Int {
+        if let value = raw as? Int { return value }
+        if let text = raw as? String {
+            return Int(text.trimmingCharacters(in: .whitespaces)) ?? 0
+        }
+        return 0
+    }
 
     private static func parseDate(_ text: String) -> SolarDate? {
         guard text.count >= 8 else { return nil }

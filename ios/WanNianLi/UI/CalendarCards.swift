@@ -1,115 +1,149 @@
 import SwiftUI
 
-/// 黄历摘要卡（书法大字 + 干支 + 周次 + 宜忌）。
+/// 黄历摘要卡（书法大字 + 节日/干支行 + 周次宜忌行）。
 ///
-/// 与 Android `AlmanacSummaryCard` 逐项对齐：纯色 `#FFF8EC` 卡底、内边距 10/10/10/6、
-/// 大字 30pt 书法、干支 13pt `#888`、周次 13pt `#222`（`第N周 周X [N天后]`）、
-/// 宜/忌用 18pt 官方印章位图 + 13pt 文本（今天 3 词/6 码点，其它日期 2 词/4 码点）。
+/// 以 iPhone 原版截图（2026-12-01，节日态）＋ Android 反编译布局为准：
+/// - 卡底 `#FFF8EC`、圆角 12pt、右上角 `bg_img_home_huangli_texture` 纹理（86×86pt 原图）；
+/// - 大字农历书法 29pt `#D64E2F`；第二行有节日时显示「·节日」列表（最多 3 个、8pt 间隔、
+///   3pt 圆点 #888 + 13pt #888），无节日时显示干支（13pt #888）；
+/// - 第三行周次 13pt #222 + 18pt 宜/忌印章 + 11pt 更多箭头；
+/// - 原版右上角是广告位（真机截图里的「日程查询」胶囊是服务端广告），本工程不复刻广告，
+///   故该位置留空。
 struct AlmanacSummaryCard: View {
     let date: SolarDate
+
+    @Environment(\.colorScheme) private var colorScheme
 
     private var detail: AlmanacDetail { AlmanacRepository.shared.detailOf(date) }
     private var isToday: Bool { date == .today }
 
+    /// 当日节日（官方摘要卡 `jieRi` 数组，最多展示 3 个）。
+    private var festivals: [String] {
+        FestivalRepository.shared.festivalsOf(detail.day).map(\.name)
+    }
+
     var body: some View {
         let d = detail
         VStack(alignment: .leading, spacing: 0) {
-            HStack(alignment: .center, spacing: 0) {
-                Text(Calligraphy.text(d.day.lunarDisplay))
-                    .font(Calligraphy.font(30))
-                    .foregroundStyle(AppColor.accentSoft)
-                    .accessibilityIdentifier("calendar.summary.lunar")
-                    .accessibilityLabel(d.day.lunarDisplay)
-                Spacer(minLength: 0)
-                scheduleButton
-            }
+            Text(Calligraphy.text(d.day.lunarDisplay))
+                .font(Calligraphy.font(29))
+                .tracking(0.7)
+                .foregroundStyle(AppColor.accentSoft)
+                .accessibilityIdentifier("calendar.summary.lunar")
+                .accessibilityLabel(d.day.lunarDisplay)
 
-            Spacer().frame(height: 7.6)
+            Spacer().frame(height: 10.0)
 
-            Text("\(d.day.ganzhi.year)年 \(d.day.ganzhi.month)月 \(d.day.ganzhi.day)日[属\(d.day.zodiac)]")
-                .font(.system(size: 13))
-                .tracking(0.25)
-                .foregroundStyle(Color(hex: 0x888888))
-                .padding(.leading, 2)
+            festivalRow
+                .frame(height: 16, alignment: .topLeading)
 
-            Spacer().frame(height: 7.4)
+            Spacer().frame(height: 10.4)
 
-            HStack(alignment: .top, spacing: 0) {
-                Text(summaryWeekLine)
-                    .font(.system(size: 13))
-                    .foregroundStyle(AppColor.textPrimary)
-                    .offset(x: 0.29, y: -2.57)
-                Spacer().frame(width: 12.8)
-                Image("home_summary_yi")
-                    .resizable()
-                    .interpolation(.high)
-                    .aspectRatio(contentMode: .fit)
-                    .frame(width: 18, height: 18)
-                Spacer().frame(width: 2)
-                Text(yiJiText(d.yi))
-                    .font(.system(size: 13))
-                    .foregroundStyle(AppColor.textPrimary)
-                    .lineLimit(1)
-                    .offset(y: -2.57)
-                Spacer().frame(width: 12.3)
-                Image("home_summary_ji")
-                    .resizable()
-                    .interpolation(.high)
-                    .aspectRatio(contentMode: .fit)
-                    .frame(width: 18, height: 18)
-                Spacer().frame(width: 2)
-                Text(yiJiText(d.ji))
-                    .font(.system(size: 13))
-                    .foregroundStyle(AppColor.textPrimary)
-                    .lineLimit(1)
-                    .offset(y: -2.57)
-                Spacer().frame(width: 1)
-                Image("ic_home_yi_ji_more")
-                    .resizable()
-                    .interpolation(.high)
-                    .aspectRatio(contentMode: .fit)
-                    .frame(width: 11, height: 11)
-            }
+            weekRow(d)
         }
         .padding(.leading, 10)
         .padding(.trailing, 10)
-        .padding(.top, 10)
-        .padding(.bottom, 6)
-        .background(Color.dynamic(light: 0xFFF8EC, dark: 0x2A2019))
-        .clipShape(RoundedRectangle(cornerRadius: Metrics.cardRadius, style: .continuous))
+        .padding(.top, 11.3)
+        .padding(.bottom, 7)
+        .background(summaryCardBackground)
+        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
         .padding(.horizontal, 10)
     }
 
-    private var scheduleButton: some View {
-        NavigationLink(value: AppRoute.schedule(iso(date))) {
-            HStack(spacing: 0) {
-                Image("home_summary_schedule")
-                    .resizable()
-                    .interpolation(.high)
-                    .aspectRatio(contentMode: .fit)
-                    .frame(width: 20, height: 20)
-                    .offset(x: -5.14)
-                Text("日程查询")
-                    .font(.system(size: 14))
-                    .foregroundStyle(Color(hex: 0x5C423A))
-                    .offset(x: -5.14)
-                Spacer().frame(width: 4)
-                Text("›")
-                    .font(.system(size: 14))
-                    .foregroundStyle(Color(hex: 0x5C423A))
-                    .offset(x: -4)
+    // MARK: - 第二行：节日列表 / 干支
+
+    @ViewBuilder private var festivalRow: some View {
+        if festivals.isEmpty {
+            Text(ganzhiLine)
+                .font(.system(size: 13))
+                .tracking(0.55)
+                .foregroundStyle(Color(hex: 0x888888))
+                .lineLimit(1)
+                .accessibilityIdentifier("calendar.summary.ganzhi")
+        } else {
+            HStack(spacing: 8) {
+                ForEach(Array(festivals.prefix(3).enumerated()), id: \.offset) { _, name in
+                    HStack(spacing: 2) {
+                        Circle()
+                            .fill(Color(hex: 0x888888))
+                            .frame(width: 3, height: 3)
+                        Text(name)
+                            .font(.system(size: 13))
+                            .tracking(0.8)
+                            .foregroundStyle(Color(hex: 0x888888))
+                            .lineLimit(1)
+                    }
+                }
+                Spacer(minLength: 0)
             }
-            .padding(.horizontal, 4)
-            .padding(.vertical, 3)
-            .background(Color(hex: 0xFFFDF8))
-            .clipShape(RoundedRectangle(cornerRadius: 3, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: 3, style: .continuous)
-                    .stroke(Color(hex: 0xF5EDE1), lineWidth: 0.5)
-            )
+            .accessibilityIdentifier("calendar.summary.festival")
         }
-        .buttonStyle(.plain)
-        .accessibilityIdentifier("calendar.summary.schedule")
+    }
+
+    /// 官方 `tv_festival`：`丙午年 己亥月 己酉日[属马]`（中间单空格）。
+    private var ganzhiLine: String {
+        let day = detail.day
+        return "\(day.ganzhi.year)年 \(day.ganzhi.month)月 \(day.ganzhi.day)日[属\(day.zodiac)]"
+    }
+
+    // MARK: - 第三行：周次 + 宜忌
+
+    private func weekRow(_ d: AlmanacDetail) -> some View {
+        HStack(alignment: .top, spacing: 0) {
+            Text(summaryWeekLine)
+                .font(.system(size: 13))
+                .foregroundStyle(AppColor.textPrimary)
+                .offset(x: 0.29, y: -2.57)
+            Spacer().frame(width: 10.0)
+            Image("home_summary_yi")
+                .resizable()
+                .interpolation(.high)
+                .aspectRatio(contentMode: .fit)
+                .frame(width: 18, height: 18)
+                // 官方 18dp 印章在行内垂直居中，比 13dp 文字高约 3.7pt；HStack 顶部对齐
+                // 会把印章压低，这里上移 3.7pt 对齐原版 ink。
+                .offset(y: -3.7)
+            Spacer().frame(width: 2)
+            Text(yiJiText(d.yi))
+                .font(.system(size: 13))
+                .foregroundStyle(AppColor.textPrimary)
+                .lineLimit(1)
+                .offset(y: -2.57)
+            Spacer().frame(width: 13.6)
+            Image("home_summary_ji")
+                .resizable()
+                .interpolation(.high)
+                .aspectRatio(contentMode: .fit)
+                .frame(width: 18, height: 18)
+                .offset(y: -3.7)
+            Spacer().frame(width: 2)
+            Text(yiJiText(d.ji))
+                .font(.system(size: 13))
+                .foregroundStyle(AppColor.textPrimary)
+                .lineLimit(1)
+                .offset(y: -2.57)
+            Spacer().frame(width: 7.4)
+            Image("ic_home_yi_ji_more")
+                .resizable()
+                .interpolation(.high)
+                .aspectRatio(contentMode: .fit)
+                .frame(width: 11, height: 11)
+        }
+    }
+
+    // MARK: - 卡底
+
+    private var summaryCardBackground: some View {
+        ZStack(alignment: .topTrailing) {
+            Color.dynamic(light: 0xFFF8EC, dark: 0x2A2019)
+            if colorScheme == .light {
+                // 官方 `res/drawable-xxhdpi/bg_img_home_huangli_texture.webp`（258px@3x = 86pt），
+                // CardView 内 ImageView `layout_gravity="end"` 原尺寸贴在右上角。
+                Image("bg_home_huangli_texture")
+                    .frame(width: 86, height: 86)
+                    .accessibilityHidden(true)
+            }
+        }
     }
 
     /// 官方 `summaryWeekLine`：`第N周 周X`，非今天追加 ` N 天后/天前`（单空格）。
@@ -137,10 +171,6 @@ struct AlmanacSummaryCard: View {
             used += count
         }
         return parts.isEmpty ? "暂无" : parts.joined(separator: " ")
-    }
-
-    private func iso(_ date: SolarDate) -> String {
-        String(format: "%04d-%02d-%02d", date.year, date.month, date.day)
     }
 }
 
@@ -197,14 +227,13 @@ struct MiniCardsRow: View {
     private var shichen: ShichenNow { ShichenNow.current() }
 
     var body: some View {
-        // 卡宽对齐官方 `HomeWeatherFunctionCardView.setDefaultWeights()`（jadx `:1776-1793`）：
-        // 2 个功能卡时天气槽 weight=2、功能区 weight=2 → 天气占整行一半、功能卡各占四分之一；
-        // 功能槽自带 5dp 左边距（`item_home_function_slot.xml` layout_marginStart）。
-        // 官方真机 1260px@3.5x 实测：天气 595px=170dp、功能卡各 280px=80dp、间距 18px≈5dp。
+        // 卡宽按 iPhone 原版截图实测：天气卡 186.2pt、功能卡各 92.9pt、间距 5pt
+        // （整行 382pt = 屏宽 402 - 左右 10pt）。
         HStack(spacing: 0) {
             Button { selection = 2 } label: { weatherCard }
                 .buttonStyle(.plain)
-                .frame(maxWidth: .infinity)
+                // 整行内容宽 = 屏宽-20；天气占 48.74%。（原版截图量测，非 50/50）
+                .containerRelativeFrame(.horizontal) { length, _ in length * 0.4874 - 9.75 }
 
             HStack(spacing: 0) {
                 NavigationLink(value: AppRoute.auspicious) {
@@ -214,6 +243,7 @@ struct MiniCardsRow: View {
                             .interpolation(.high)
                             .aspectRatio(contentMode: .fit)
                             .frame(height: 30)
+                            .padding(.leading, 4)
                     }
                 }
                 .buttonStyle(.plain)
@@ -228,21 +258,25 @@ struct MiniCardsRow: View {
                     }
                 } label: {
                     functionCard(title: shichen.action) {
-                        // 官方为「时辰书法 + 红色小方角标」（实测书法 ink 153×75px≈43.7×21.4dp，
-                        // 角标 23×27px≈6.6×7.7dp、红 #BA0C09、白字，垂直贴书法下沿）。
-                        HStack(alignment: .bottom, spacing: 3) {
-                            Text(Calligraphy.text(shichen.name))
-                                .font(Calligraphy.font(23))
+                        // 官方是服务端下发的手写书法图片（APK `HomePunchBarBean.shichen[].icon`）：
+                        // 毛笔字形 + 右下角红色小方角标。这里用 OFL 毛笔字体近似字形，
+                        // 横向压到原版 41.5pt 宽，角标按原版位置（x≈42.5、贴书法下沿）。
+                        ZStack(alignment: .topLeading) {
+                            Text(shichen.name)
+                                .font(Calligraphy.brushFont(26))
                                 .foregroundStyle(Color(hex: 0x0D0C0C))
+                                .scaleEffect(x: 0.86, y: 1.0, anchor: .leading)
+                                .offset(x: 2, y: 3.9)
                             Text(String(shichen.name.prefix(1)))
-                                .font(.system(size: 5.5))
+                                .font(.system(size: 5))
                                 .foregroundStyle(.white)
                                 .padding(.horizontal, 0.5)
                                 .padding(.vertical, 0.25)
                                 .background(Color(hex: 0xBA0C09))
-                                .clipShape(RoundedRectangle(cornerRadius: 1.5, style: .continuous))
-                                .padding(.bottom, 1)
+                                .clipShape(RoundedRectangle(cornerRadius: 1.2, style: .continuous))
+                                .offset(x: 47, y: 21.6)
                         }
+                        .frame(width: 58, height: 32, alignment: .topLeading)
                     }
                 }
                 .buttonStyle(.plain)
@@ -262,10 +296,17 @@ struct MiniCardsRow: View {
             VStack(spacing: 0) {
                 HStack(alignment: .bottom, spacing: 0) {
                     Text(weather.snapshot.map { "\($0.now.temp)°" } ?? "—°")
-                        .font(.system(size: 24, weight: .bold))
+                        .font(.system(size: 21, weight: .bold))
                         .foregroundStyle(Color(hex: 0x007AFF))
+                        .offset(y: -1)
                     Spacer()
-                    WeatherIconView(code: weather.snapshot?.now.icon ?? "104", size: 30)
+                    // 原版三小卡与天气页同一套彩色天气图标（`new_weather_*`）；
+                    // 此前误用了 APK 的扁平 `icon_weather_calendar_*`。
+                    Image(Weather15Icon.name(weather.snapshot?.now.icon ?? "104", night: false))
+                        .resizable()
+                        .interpolation(.high)
+                        .aspectRatio(contentMode: .fit)
+                        .frame(width: 30, height: 30)
                 }
                 Spacer(minLength: 0)
                 HStack(spacing: 2) {
@@ -291,7 +332,8 @@ struct MiniCardsRow: View {
                 }
             }
             .padding(.horizontal, 8)
-            .padding(.vertical, 6)
+            .padding(.top, 4.3)
+            .padding(.bottom, 7.5)
         }
     }
 
@@ -358,7 +400,7 @@ struct ShichenNow {
         case 9, 10: return .init(name: "巳时", action: "养脾", range: "09:00-11:00")
         case 11, 12: return .init(name: "午时", action: "养心", range: "11:00-13:00")
         case 13, 14: return .init(name: "未时", action: "清小肠", range: "13:00-15:00")
-        case 15, 16: return .init(name: "申时", action: "通膀胱", range: "15:00-17:00")
+        case 15, 16: return .init(name: "申时", action: "利膀胱", range: "15:00-17:00")
         case 17, 18: return .init(name: "酉时", action: "固肾", range: "17:00-19:00")
         case 19, 20: return .init(name: "戌时", action: "护心包", range: "19:00-21:00")
         default: return .init(name: "亥时", action: "养三焦", range: "21:00-23:00")
@@ -381,7 +423,7 @@ struct ToolsGrid: View {
             .padding(.horizontal, 14)
 
             HStack(spacing: 0) {
-                NavigationLink(value: AppRoute.festivalList) { tool(.toolFestival, "节日节气") }
+                NavigationLink(value: AppRoute.festivalList(0)) { tool(.toolFestival, "节日节气") }
                     .buttonStyle(.plain)
                 NavigationLink(value: AppRoute.dateCalc) { tool(.toolCalculator, "日期计算") }
                     .buttonStyle(.plain)
@@ -451,77 +493,5 @@ struct MonthPickerSheet: View {
         }
         .padding(.vertical, 20)
         .presentationDetents([.height(360)])
-    }
-}
-
-/// 近期节日：官方日历滚动区的「近期节日」列表（取未来 3 个）。
-struct UpcomingFestivalsCard: View {
-    let date: SolarDate
-
-    private var items: [(Festival, SolarDate)] {
-        var list = FestivalRepository.shared.festivalsOfYear(date.year)
-        list += FestivalRepository.shared.festivalsOfYear(date.year + 1)
-        var seen = Set<String>()
-        return list
-            .filter { $0.date >= date }
-            .filter { seen.insert("\($0.festival.name)-\($0.date.epochDay)").inserted }
-            .sorted { $0.date.epochDay < $1.date.epochDay }
-            .prefix(3)
-            .map { ($0.festival, $0.date) }
-    }
-
-    var body: some View {
-        if !items.isEmpty {
-            VStack(alignment: .leading, spacing: 0) {
-                HStack {
-                    Text("近期节日").font(.system(size: 16, weight: .medium)).foregroundStyle(AppColor.textPrimary)
-                    Spacer()
-                    NavigationLink(value: AppRoute.festivalList) {
-                        Text("更多 ›").font(.system(size: 11)).foregroundStyle(AppColor.textTertiary)
-                    }
-                    .buttonStyle(.plain)
-                }
-                .padding(.horizontal, 14)
-                .padding(.top, 12)
-                .padding(.bottom, 6)
-                ForEach(Array(items.enumerated()), id: \.offset) { _, item in
-                    NavigationLink(value: AppRoute.festivalDetail(item.0.name, item.1)) {
-                        HStack(spacing: 0) {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(String(format: "%02d-%02d", item.1.month, item.1.day))
-                                    .font(.system(size: 13, weight: .medium))
-                                    .foregroundStyle(AppColor.accentSoft)
-                                Text(LunarEngine.dayOf(item.1).weekName)
-                                    .font(.system(size: 10))
-                                    .foregroundStyle(AppColor.textTertiary)
-                            }
-                            .frame(width: 56, alignment: .leading)
-                            Text(item.0.name)
-                                .font(.system(size: 14))
-                                .foregroundStyle(AppColor.textPrimary)
-                                .lineLimit(1)
-                            Spacer()
-                            Text(daysText(item.1))
-                                .font(.system(size: 11))
-                                .foregroundStyle(AppColor.textSecondary)
-                            ApkIconView(.rowArrow)
-                        }
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 8)
-                    }
-                    .buttonStyle(.plain)
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(AppColor.cardBg)
-            .clipShape(RoundedRectangle(cornerRadius: Metrics.cardRadius, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: Metrics.cardRadius, style: .continuous).stroke(AppColor.warmCardBorder, lineWidth: 1))
-            .padding(.horizontal, 10)
-        }
-    }
-
-    private func daysText(_ d: SolarDate) -> String {
-        let days = d.epochDay - date.epochDay
-        return days == 0 ? "今天" : "\(days)天后"
     }
 }

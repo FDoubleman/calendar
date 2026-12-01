@@ -55,6 +55,9 @@ final class WeatherStore {
         var sunrise, sunset, moonrise, moonset, moonPhase: String
         var uvIndex, humidity, aqi: Int
         var precip: Double
+        /// 原版月升/月落「昨/今/明」标记；旧缓存没有该字段时按 0 处理。
+        var moonriseFlag: Int?
+        var moonsetFlag: Int?
     }
     struct StoredIndex: Codable { var type: Int; var name, category, text, level: String }
     struct StoredAir: Codable { var aqi: Int; var category: String; var pm25, pm10: Int; var primary: String }
@@ -156,7 +159,7 @@ final class WeatherStore {
             windDirNight: day.windDirNight, windScaleNight: day.windScaleNight,
             sunrise: day.sunrise, sunset: day.sunset, moonrise: day.moonrise, moonset: day.moonset,
             moonPhase: day.moonPhase, uvIndex: day.uvIndex, humidity: day.humidity, aqi: day.aqi,
-            precip: day.precip
+            precip: day.precip, moonriseFlag: day.moonriseFlag, moonsetFlag: day.moonsetFlag
         )
     }
 
@@ -169,7 +172,7 @@ final class WeatherStore {
             sunrise: day.sunrise, sunset: day.sunset, moonrise: day.moonrise, moonset: day.moonset,
             moonPhase: day.moonPhase, uvIndex: day.uvIndex, humidity: day.humidity,
             precip: day.precip, windDirNight: day.windDirNight, windScaleNight: day.windScaleNight,
-            aqi: day.aqi
+            aqi: day.aqi, moonriseFlag: day.moonriseFlag ?? 0, moonsetFlag: day.moonsetFlag ?? 0
         )
     }
 

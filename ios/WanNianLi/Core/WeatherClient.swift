@@ -34,11 +34,14 @@ struct WeatherDaily: Identifiable, Hashable {
     let iconNight: String
     let windDir: String
     let windScale: String
-    let sunrise: String
-    let sunset: String
-    let moonrise: String
-    let moonset: String
-    let moonPhase: String
+    /// 日出/日落：优先用原版 `forecast15[]`（与 Android `WeatherSunMoonView.showSunInfo` 同源），
+    /// 缺失时才保留和风值。
+    var sunrise: String
+    var sunset: String
+    /// 月升/月落/月相：和风免费档常缺 `moonrise`，由原版 `moon_phases[]` 覆盖（见 `WeatherRepository.withAstro`）。
+    var moonrise: String
+    var moonset: String
+    var moonPhase: String
     let uvIndex: Int
     let humidity: Int
     /// 降水量（mm），生活提示/异常统计用。
@@ -47,6 +50,9 @@ struct WeatherDaily: Identifiable, Hashable {
     var windScaleNight: String = ""
     /// 当天 AQI（和风 `air/5d` 补前 5 天；-1 表示无数据，徽标隐藏）。
     var aqi: Int = -1
+    /// 月升/月落相对「今天」的偏移（原版 `rise_time_flag` / `fall_time_flag`：-1 昨天 / 0 今天 / 1 明天）。
+    var moonriseFlag: Int = 0
+    var moonsetFlag: Int = 0
 
     var aqiLevel: Int {
         guard aqi >= 0 else { return -1 }
@@ -130,6 +136,20 @@ struct WeatherFull {
     var trend40: FortyDayTrend?
     var moreIndexUrl: String = ""
     var updateTime: Date = Date()
+
+    /// 今天的逐日预报（按本地日期匹配；原版 `a1.g()` 的等价实现）。
+    var todayDaily: WeatherDaily? {
+        let today = SolarDate.today
+        return daily.first { $0.date == today }
+    }
+
+    /// 快照是否属于「今天」。跨零点后旧的一天数据即使还没超过 TTL 也不能当今天用。
+    var isForToday: Bool { todayDaily != nil }
+
+    /// 10 分钟 TTL + 同一自然日，二者都满足才算可直接复用。
+    func isFresh(ttl: TimeInterval = WeatherRepository.defaultTTL, now: Date = Date()) -> Bool {
+        isForToday && now.timeIntervalSince(updateTime) < ttl
+    }
 }
 
 enum WeatherIconMap {
@@ -164,7 +184,11 @@ final class WeatherClient {
     private let geoURL = "https://geoapi.qweather.com"
     private let key = "5988e16bce934153b7692af4070391cc"
 
+    /// `coordinates` 会被多条异步链并发调用（天气页 + 日历天气卡同时冷启动），
+    /// 字典必须串行访问；同一城市的并发查询合并成一次请求。
     private var coordCache: [String: (lat: Double, lon: Double)] = [:]
+    private let coordLock = NSLock()
+    private var coordInFlight: [String: Task<(lat: Double, lon: Double)?, Never>] = [:]
 
     private let session: URLSession = {
         let config = URLSessionConfiguration.default
@@ -411,7 +435,32 @@ final class WeatherClient {
     /// 城市 ID → 经纬度（彩云等按 lon,lat 取数的接口用），复用 GeoAPI 并做进程内缓存。
     /// 与 Android `QWeatherClient.coordinates(cityId)` 同实现。
     func coordinates(cityId: String) async -> (lat: Double, lon: Double)? {
-        if let cached = coordCache[cityId] { return cached }
+        coordLock.lock()
+        if let cached = coordCache[cityId] {
+            coordLock.unlock()
+            return cached
+        }
+        if let running = coordInFlight[cityId] {
+            coordLock.unlock()
+            return await running.value
+        }
+        let task = Task<(lat: Double, lon: Double)?, Never> { [weak self] in
+            guard let self else { return nil }
+            return await self.fetchCoordinates(cityId: cityId)
+        }
+        coordInFlight[cityId] = task
+        coordLock.unlock()
+
+        let value = await task.value
+        coordLock.lock()
+        if let value { coordCache[cityId] = value }
+        coordInFlight[cityId] = nil
+        coordLock.unlock()
+        return value
+    }
+
+    /// GeoAPI 查经纬度（不做缓存，由 `coordinates` 串行化并合并并发请求）。
+    private func fetchCoordinates(cityId: String) async -> (lat: Double, lon: Double)? {
         var components = URLComponents(string: geoURL + "/v2/city/lookup")!
         components.queryItems = [
             URLQueryItem(name: "location", value: cityId),
@@ -425,9 +474,7 @@ final class WeatherClient {
               let loc = (json["location"] as? [[String: Any]])?.first,
               let latText = loc["lat"] as? String, let lonText = loc["lon"] as? String,
               let lat = Double(latText), let lon = Double(lonText) else { return nil }
-        let value = (lat: lat, lon: lon)
-        coordCache[cityId] = value
-        return value
+        return (lat: lat, lon: lon)
     }
 
     /// 逐小时空气质量（和风 `airquality/v1/hourly/{lat}/{lon}`）。
