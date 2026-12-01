@@ -41,8 +41,10 @@ echo "==> SDK: $(xcodebuild -showsdks | awk '/iphoneos/{print $2; exit}')"
 echo "==> Team: $TEAM_ID  Bundle: $BUNDLE_ID  Configuration: $CONFIGURATION"
 
 if [[ -z "$DEVICE_ID" ]]; then
+  # devicectl 表格列：Name / Hostname / Identifier / State / Model。
+  # 必须排除 unavailable（旧写法 /available/ 会命中它），并取第 3 列 Identifier。
   DEVICE_ID="$(xcrun devicectl list devices 2>/dev/null \
-    | awk '/iPhone/ && /available/ {print $4; exit}')"
+    | awk '/iPhone/ && /available/ && !/unavailable/ {print $3; exit}')"
 fi
 if [[ -z "$DEVICE_ID" ]]; then
   echo "没有找到已连接的 iPhone。请用 USB 连接、解锁并信任此电脑。"
